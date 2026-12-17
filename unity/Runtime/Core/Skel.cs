@@ -53,7 +53,7 @@ namespace Woora
         public void Settle(float at = 0, float seconds = 0)
         {
             Land(); primed = false; Dress(); carry = 0; Array.Clear(angle, 0, angle.Length); Array.Clear(speed, 0, speed.Length);
-            float enough = EndFades(at); if (seconds <= 0) seconds = enough;
+            float enough = EndFades(at); EndFaces(); if (seconds <= 0) seconds = enough;
             int n = (int)MathF.Round(seconds / Step);
             var was = Release(); for (int i = n; i > 0; i--) { Rewind((i - 1) * Step); Simulate(); } Physics = was;
             Rewind(0); Refresh();
@@ -67,7 +67,7 @@ namespace Woora
             for (int left = (int)((carry + 1e-6f) / Step); left > 0; left--)
             {
                 originX += pushX / left; originY += pushY / left; pushX -= pushX / left; pushY -= pushY / left;
-                StepTurn(); carry -= Step; StepVoices();
+                StepTurn(); carry -= Step; StepVoices(); StepFaces();
                 Simulate();
             }
             if (carry < 0) carry = 0;
@@ -81,7 +81,7 @@ namespace Woora
             Array.Clear(Channels, 0, Channels.Length); Array.Clear(controls, 0, controls.Length);
             MixVoices(ahead);
             for (int i = 0; i < manual.Length; i++) if (manual[i] != 0) Put(i, manual[i]);
-            driven = 0;
+            driven = 0; if (faces.Length > 0) MixFaces(ahead);
             for (int i = 0; i < controls.Length; i++)
             {
                 var c = Rig.Controls[i]; float v = Math.Min(c.Max, Math.Max(c.Min, controls[i])); controls[i] = v;
@@ -90,7 +90,7 @@ namespace Woora
             if (muted) Mute();
             if (Rig.Forms.Count > 0) PickForms();
         }
-        static float Ease(float u) { u = Math.Min(1, Math.Max(0, u)); return u * u * (3 - 2 * u); }
+        internal static float Ease(float u) { u = Math.Min(1, Math.Max(0, u)); return u * u * (3 - 2 * u); }
         void Put(int target, float v) { if (target < Rig.ChannelCount) Channels[target] += v; else controls[target - Rig.ChannelCount] += v; }
 
         /// <summary>Wind at a place: the same gust arrives later further to the right and nearer the tip.</summary>
@@ -107,7 +107,7 @@ namespace Woora
             Dress();
             Evaluate(carry); Pose(false, primed ? carry / Step : 1);
             posed++; // areas are worked out again when asked for
-            for (int i = 0; i < dirty.Length; i++) dirty[i] = true; PickOrder();
+            for (int i = 0; i < dirty.Length; i++) dirty[i] = true; PickOrder(); if (faces.Length > 0) PickFaces();
         }
 
         void Pose(bool simulate, float blend)

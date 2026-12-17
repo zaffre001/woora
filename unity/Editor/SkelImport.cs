@@ -26,10 +26,10 @@ namespace Woora.EditorTools
         public static GameObject Make(string rigPath)
         {
             var text = AssetDatabase.LoadAssetAtPath<TextAsset>(rigPath); if (text == null) throw new ArgumentException("no rig at " + rigPath);
-            string dir = Path.GetDirectoryName(rigPath).Replace('\\', '/'), atlasPath = dir + "/atlas.json"; var probe = Rig.Load(text.text, _ => new AlphaImage { W = 1, H = 1, A = new byte[] { 255 } });
+            string dir = Path.GetDirectoryName(rigPath).Replace('\\', '/'), atlasPath = dir + "/atlas.json"; var probe = Rig.Load(text.text, _ => new AlphaImage { W = 1, H = 1, A = new byte[] { 255 } }, true);
             if (!probe.Ok) throw new Exception(rigPath + " has errors:\n" + string.Join("\n", probe.Issues));
             string At(string image) => (probe.Images == "" ? dir : dir + "/" + probe.Images) + "/" + image;
-            var missing = probe.Layers.Select(l => At(l.Image)).Distinct().Where(p => !File.Exists(p)).ToList();
+            var missing = probe.Layers.Select(l => At(l.File)).Distinct().Where(p => !File.Exists(p)).ToList();
             if (missing.Count == 0) Pack(text.text, At, dir, atlasPath);
             else if (!File.Exists(atlasPath)) throw new Exception($"no picture at {missing[0]}, and no {atlasPath} to use instead");
             else Debug.Log($"Woora: {missing.Count} layer pictures are not in the project, using {atlasPath} as it is");
