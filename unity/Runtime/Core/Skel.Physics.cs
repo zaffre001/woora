@@ -51,7 +51,7 @@ namespace Skel2D
         /// <summary>Put the springs to rest for the current pose, wind and gravity, with no momentum. Clip time stays. For after a teleport, or when a hidden figure appears.</summary>
         public void ResetPhysics()
         {
-            Land(); originX = originY = pushX = pushY = 0; // nothing remembers the old place any more
+            Land(); Dress(); originX = originY = pushX = pushY = 0; // nothing remembers the old place any more
             Evaluate(0); var was = Release(); resting = true; Pose(true, 1); resting = false; Physics = was; primed = true; Refresh();
         }
 
@@ -115,23 +115,26 @@ namespace Skel2D
 
         void Swing(Bone b, int i, float gx, float gy, float target)
         {
+            if (!live[i]) { angle[i] = prevAngle[i] = rigid[i]; stretch[i] = prevStretch[i] = 0; return; } // stiff on its parent
             var sp = b.Chain.Spring; float wx = gx;
             if (figure != 0)
             {
                 float mx = Rig.Width * 0.5f, my = Rig.Height * 0.5f; wx = mx + cosF * (gx - mx) - sinF * (gy - my);
                 float x = cosF * gx - sinF * gy; gy = sinF * gx + cosF * gy; gx = x;
             }
-            gx += originX; gy += originY;
+            gx += originX; gy += originY; if (Carried(i, gx, gy)) return;
             float bend = b.WindRad * Math.Max(0, 1 + ChainChannel(b, Rig.ChainWind)), wind = Wind(wx, b.WindDelay), weight = b.GravityRad * Channels[Rig.GravityChannel];
             float dx = (b.TipX - b.X) / b.Length, dy = (b.TipY - b.Y) / b.Length;
-            if (!primed || resting)
+            if (!primed || resting || dressing > 0)
             {
                 px[i] = gx; py[i] = gy; vx[i] = vy[i] = ax[i] = ay[i] = 0; speed[i] = stretch[i] = stretchSpeed[i] = slack[i] = 0;
-                if (Physics == SkelPhysics.Off) target = rigid[i]; else if (resting) target = Rest(target, bend * wind, weight, dx, dy, sp.Stretch, out stretch[i]);
+                if (dressing > 0) { young[i] = Young; slack[i] = Fresh; } else young[i] = 0;
+                if (Physics == SkelPhysics.Off) target = rigid[i]; else if (resting || dressing > 0) target = Rest(target, bend * wind, weight, dx, dy, sp.Stretch, out stretch[i]);
                 angle[i] = prevAngle[i] = target; prevStretch[i] = stretch[i]; offset[i] = target - rigid[i]; return;
             }
             float nvx = (gx - px[i]) / Step, nvy = (gy - py[i]) / Step;
             if (sp.Limit > 0) { float v = MathF.Sqrt(nvx * nvx + nvy * nvy); if (v > sp.Limit) { nvx *= sp.Limit / v; nvy *= sp.Limit / v; } }
+            float feels = Feels(i, nvx, nvy);
             ax[i] += 0.25f * ((nvx - vx[i]) / Step - ax[i]); ay[i] += 0.25f * ((nvy - vy[i]) / Step - ay[i]);
             px[i] = gx; py[i] = gy; vx[i] = nvx; vy[i] = nvy;
             if (Physics != SkelPhysics.Run) { Stiff(i); return; }
@@ -146,7 +149,7 @@ namespace Skel2D
             Way(angle[i], dx, dy, out float tx, out float ty);
             // the whole chain's length, not the link's: short links would pass on more swing than they got, and whip
             float L = Math.Max(30, b.Chain.Length), w = b.Omega * Math.Max(0.05f, 1 + ChainChannel(b, Rig.ChainFreq)), k = w * w;
-            float drag = Math.Min(1 / Step, 2 * Math.Max(0, b.Damp + ChainChannel(b, Rig.ChainDamping)) * w), g = sp.Swing * Math.Max(0, 1 + ChainChannel(b, Rig.ChainSwing));
+            float drag = Math.Min(1 / Step, 2 * Math.Max(0, b.Damp + ChainChannel(b, Rig.ChainDamping)) * w), g = feels * sp.Swing * Math.Max(0, 1 + ChainChannel(b, Rig.ChainSwing));
             // A field pulling at a link stiffens it like a heavier pendulum. Past what one step can follow, everything but the drag
             // is weakened alike, which keeps the place of rest
             float field = k * (Math.Abs(bend * wind) + Math.Abs(weight)) + g * (drag * (Math.Abs(nvx) + Math.Abs(nvy)) + Math.Abs(ax[i]) + Math.Abs(ay[i])) / L;
