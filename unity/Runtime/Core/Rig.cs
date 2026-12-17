@@ -81,6 +81,7 @@ namespace Skel2D
         public int Count; public float[] Rest, Uv; public int[] Tris;
         public int[] BoneIx; public float[] Weight, Z;         // four per vertex
         public List<WarpUse> Warps = new List<WarpUse>();
+        public List<ShapeUse> Shapes = new List<ShapeUse>();
         public int GridX, GridY; public bool[] Filled;         // the mesh grid: which cells have anything in them
         internal string ClipName; internal Node Node;
     }
@@ -169,7 +170,7 @@ namespace Skel2D
         bool Name(string name, Node at)
         {
             if (name.Length == 0 || name.Contains(".")) { at.Error($"name \"{name}\" must not be empty or contain a dot"); return false; }
-            if (names.TryGetValue(name, out var other)) { at.Error($"name \"{name}\" is already used at {other.Path}", "bones, chains, warps and controls share one set of names"); return false; }
+            if (names.TryGetValue(name, out var other)) { at.Error($"name \"{name}\" is already used at {other.Path}", "bones, helpers, chains, ik, warps, shapes and controls share one set of names"); return false; }
             names[name] = at; return true;
         }
 

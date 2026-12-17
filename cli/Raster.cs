@@ -119,7 +119,7 @@ namespace Skel2D.Cli
     /// <summary>Lines, dots and text on top of a picture.</summary>
     public sealed class Pen
     {
-        readonly Picture p; public Pen(Picture pic) { p = pic; }
+        readonly Picture p; public Pen(Picture pic) { p = pic; } public int W => p.W; public int H => p.H;
         void Dot(int x, int y, uint rgb, float a)
         {
             if (x < 0 || y < 0 || x >= p.W || y >= p.H || a <= 0) return; int o = 4 * (y * p.W + x); float b = p.Px[o + 3] / 255f, n = a + b * (1 - a);

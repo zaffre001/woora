@@ -224,11 +224,11 @@ Shared options
             return any;
         }
         /// <summary>Layers with triangles that are turned over or badly squashed or drawn out, and where.</summary>
-        internal static IEnumerable<(Layer l, int bad, float x, float y)> Folded(Skel s)
+        internal static IEnumerable<(Layer l, int bad, float x, float y)> Folded(Skel s, bool warped = false)
         {
             foreach (var l in s.Rig.Layers)
             {
-                if (l.Warps.Count > 0) continue; var v = s.Vertices(l); int bad = 0; float wx = 0, wy = 0;
+                if (l.Warps.Count > 0 && !warped) continue; var v = s.Vertices(l); int bad = 0; float wx = 0, wy = 0;
                 for (int t = 0; t < l.Tris.Length; t += 3)
                 {
                     int a = l.Tris[t], b = l.Tris[t + 1], c = l.Tris[t + 2];
@@ -281,7 +281,7 @@ Shared options
 
         static int Range(string path)
         {
-            Load(path); var only = List("only"); var names = only ?? rig.Controls.Where(c => !c.Name.Contains('.')).Select(c => c.Name).ToArray(); if (names.Length == 0) throw new Fail("the rig has no controls; use --only channel,channel");
+            Load(path); var only = List("only"); var names = only ?? rig.Controls.Where(c => !c.Name.Contains('.')).Select(c => c.Name).Concat(LooseShapes()).ToArray(); if (names.Length == 0) throw new Fail("the rig has no controls; use --only channel,channel");
             var rows = new List<(string n, float[] v)>();
             foreach (var n in names)
             {

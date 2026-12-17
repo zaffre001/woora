@@ -193,10 +193,15 @@ namespace Skel2D
         public float[] Vertices(Layer l)
         {
             var o = verts[l.Index]; if (!dirty[l.Index]) return o;
-            dirty[l.Index] = false;
+            dirty[l.Index] = false; var rest = l.Rest;
+            if (l.Shapes.Count > 0) // o holds the shaped picture until each vertex is posed
+            {
+                Array.Copy(rest, o, o.Length); rest = o;
+                foreach (var s in l.Shapes) { float v = Channels[s.Channel]; if (v != 0) for (int k = 0; k < s.At.Length; k++) { o[2 * s.At[k]] += v * s.Dx[k]; o[2 * s.At[k] + 1] += v * s.Dy[k]; } }
+            }
             for (int i = 0; i < l.Count; i++)
             {
-                float x = l.Rest[2 * i], y = l.Rest[2 * i + 1], ox = 0, oy = 0;
+                float x = rest[2 * i], y = rest[2 * i + 1], ox = 0, oy = 0;
                 for (int w = 0; w < l.Warps.Count; w++) { float v = Channels[l.Warps[w].Channel]; if (v != 0) y += v * l.Warps[w].Dy[i]; }
                 for (int k = 4 * i; k < 4 * i + 4; k++)
                 {
