@@ -97,6 +97,7 @@ namespace Woora.Web
         [JSExport] internal static void SetColor(int f, string name, string color) => figures[f].Skel.Set(name, color);
         [JSExport] internal static void Wear(int f, string group, string option) => figures[f].Skel.Wear(group, option);
         [JSExport] internal static void Moved(int f, float dx, float dy) => figures[f].Skel.Moved(dx, dy);
+        [JSExport] internal static void Turned(int f, float degrees, float x, float y) => figures[f].Skel.Turned(degrees, x, y);
         [JSExport] internal static void Settle(int f, float at) => figures[f].Skel.Settle(at);
         [JSExport] internal static string Hit(int f, float x, float y) => figures[f].Skel.Hit(x, y);
     }
