@@ -1,6 +1,7 @@
 <!-- The core as WebAssembly. Needs the .NET 10 SDK and `dotnet workload install wasm-tools`. Build with web/build.sh. -->
 <Project Sdk="Microsoft.NET.Sdk.WebAssembly">
   <PropertyGroup>
+    <Vtuber Condition="'$(Vtuber)' == ''">false</Vtuber>
     <TargetFramework>net10.0</TargetFramework>
     <OutputType>Exe</OutputType>
     <AssemblyName>WooraWeb</AssemblyName>
@@ -22,5 +23,8 @@
   </PropertyGroup>
   <ItemGroup>
     <Compile Include="Bridge.cs;../unity/Runtime/Core/*.cs" />
+    <!-- the vtuber module, only with -p:Vtuber=true. A browser has no UDP, so the VMC tracker and any OSC stay out -->
+    <Compile Include="../unity-vtuber/Runtime/Core/*.cs" Exclude="../unity-vtuber/Runtime/Core/VmcTracker.cs;../unity-vtuber/Runtime/Core/Osc.cs" Condition="'$(Vtuber)' == 'true'" />
+    <Compile Include="vtuber/Bridge.Vtuber.cs" Condition="'$(Vtuber)' == 'true'" />
   </ItemGroup>
 </Project>

@@ -796,6 +796,7 @@ skel.Event += e => Sound(e.Name);                 // events of a clip (2.6.1). E
 skel.Play("idle", fade: 0.3f);                    // lane and add put clips on top of each other (2.6.2). Also Stop, Strength, PlayingOn
 skel.Set("blink", 1f);                            // added on top of the clip
 skel.Set("body.glow", "#ffffff");                 // a colour (2.16). null releases it
+skel.Cover("blink", 1f);                          // hides what the clips do with it, 0..1, so that Set takes its place. 0 gives it back
 skel.Update(deltaTime);
 skel.Moved(dx, dy)                                // pixels the figure itself moved along its own axes. Hair lags. More than 500 px in one Update counts as a teleport
 skel.Turned(degrees, x, y)                        // degrees the figure itself turned clockwise about (x, y) on the canvas. Bone angles stay;
@@ -901,6 +902,85 @@ $Hero.add_outfit("user://party/outfit.json")        # an outfit file (2.19). Giv
 - `blend`: `add` shares the draw call of the normal layers around it, so it costs nothing. `multiply` and `screen` need a blend state of their own: layers of the same mode that follow each other are one draw call, and the layers after them start another. One shadow in the middle of a figure makes three draw calls out of one, two shadows in a row still three.
 - With an opaque background and gamma colour space, Unity gives the same picture as the command line, to 1 step of 255. In linear colour space, Unity applies the same formulas to linear light, so half transparent edges, `add` and `screen` look a little different; this is so for `normal` too. In a transparent render texture, `screen` is as on the command line, but `multiply` and `add` do not change the alpha: where nothing is below, `multiply` draws nothing, and `add` leaves only light, which shows once the texture is drawn over something as premultiplied colour.
 
+### The VTuber module
+
+`unity-vtuber/` lets a figure follow a face and a voice. It is for VTuber apps and stands apart: **a game that only plays rigs does not contain it**, unless it is asked for. The core does not know it.
+
+| | without it, as usual | with it |
+|---|---|---|
+| Unity | `com.woora.runtime` alone | add `"com.woora.vtuber": "https://github.com/zaffre001/woora.git?path=/unity-vtuber#<release>"` to `Packages/manifest.json` |
+| Godot | `godot/build.sh` | `godot/build.sh --vtuber` |
+| Browser | `web/build.sh` | `web/build.sh --vtuber` |
+
+What follows what stands in a file of its own, `follow.json` beside `rig.json`. The rig does not mention it, so leave it out of a game.
+
+```jsonc
+{
+  "wooraFollow": 1,
+  "mirror": true,                  // optional, the default: like a mirror
+  "strength": 1,                   // optional, 0.1 to 5: for every link with full and most
+  "mouth": "both",                 // optional: face, voice, or both: the voice while somebody speaks, else the face
+  "controls": {                    // controls or channels of the rig
+    "turn":   { "from": "yaw", "full": 26, "most": 14 },                // most * tanh(strength * yaw / full): never past 14
+    "browR.y": { "from": "browR", "range": [-0.375, 0.625], "to": [3, -5] },    // a share of the way from 3 to -5
+    "smileMouth": { "from": "smile", "above": 0.6, "below": 0.45 },     // a switch: 1 above 0.6, 0 again below 0.45
+    "purse":  { "from": "smile", "range": [0.5, 0.85], "to": [1, 0], "with": "smileMouth" },   // 0 while that switch is off
+    "talk":   "talk"                                                    // the signal as it is
+  }
+}
+```
+
+| Signal | Value |
+|---|---|
+| `yaw` `pitch` `roll` | degrees from how the person sits: to the right of the screen, down, clockwise |
+| `x` `y` | centimetres to the right and down |
+| `lookX` `lookY` | where the eyes look, about -1 to 1 |
+| `brow`, `browL` `browR` | both brows or one: above 0 up, below 0 down |
+| `lidL` `lidR` | 0 open to 1 shut. Already a clean movement; use them as they are |
+| `smile` `puff` `talk` | 0 to 1: the smile, puffed cheeks, how far the mouth is open |
+| `mouthForm` | -1 round as in "oo" to 1 wide as in "ee" |
+
+- Left and right are the figure's own, and the mirror is in the signals already.
+- How the person sits in the first half second counts as looking straight ahead. `Recenter` takes it anew.
+- **Clips play on.** A followed control takes the place of what the clips do with it, with the channels it drives and with other controls that drive these, such as the `blink` of an idle clip. Hair, breath and arms go on. Without a face for 0.6 s everything goes back to the clips. In the core this is `skel.Cover(name, share)`.
+- A voice alone moves `talk` and `mouthForm`.
+- **Fitted to one voice**, the lip sync tells the vowels *ah, ee, oo, eh* and *oh* apart (`a i u e o`). Let the person hold each of them for about a second: `Learn` before each, `Learned` says when it is enough, `Finish` gives a `Voice`. Its text is a small file (`"wooraVoice": 1`) of numbers about the vowels, with no sound in it; keep it and give it back as `LipSync.Voice`. It holds for that person and microphone. `Voice.Told` says which vowels sounded alike. Not fitted, the lip sync only guesses round from wide.
+- A **take** is what a tracker saw, as numbers: `{ "wooraTake": 1, "names": ["yaw", "jawOpen", …], "frames": [[0, 1.5, 0.2], [0.033], …] }`. A frame begins with its time; one with nothing else has no face. Names are `yaw pitch roll x y`, the 52 shapes of ARKit, `voice` and `voiceForm`. `woora follow rig.json --take t.json` plays it on the figure, so it can be checked without a camera.
+
+**Unity**: add `SkelFollower` to the prefab and give it `follow.json`. With the source `Vmc` it hears a tracking app that sends the VMC protocol to port 39539 of this computer. For another tracker, fill a `Face` and call `See(face, seconds)`. `otherWay` and `strength` are on top of what the file says. `SkelVoice` beside it moves the mouth with the microphone; give it other sound with `Hear`. To fit it, call `Learn(0)` to `Learn(4)`, then `FinishLearning`; a kept voice goes into its field `voice` or to `UseVoice(text)`.
+
+**Godot**:
+
+```gdscript
+$Hero.follow("res://hero/follow.json")              # hears VMC on port 39539; a second argument names another, 0 none. false if it did not work
+$Hero.see({ "yaw": 12.0, "jawOpen": 0.4 }, delta)   # a tracker of your own; {} when nobody is there
+$Hero.hear(capture.get_buffer(n), AudioServer.get_mix_rate())   # lip sync, from an AudioEffectCapture
+$Hero.learn_vowel("a")                               # then i, u, e, o, each until learned() is 1, while hear gets the sound
+var mine = $Hero.finish_voice()                     # the voice as text, for use_voice(mine) the next time
+$Hero.recenter(); $Hero.unfollow()                  # also following(), follow_mirror(on), follow_strength(value)
+```
+
+**Browser**: `import { Follower, read } from './vtuber.js'`; `web/demo/face.html` shows it with MediaPipe. The `Follower` there has `learn`, `learned`, `finishVoice` and `useVoice`. With `?stream` the page has no panel and a transparent background.
+
+**Streaming with OBS** (28 or newer) needs no server and no plugin. The page with the camera stays in a normal browser, and OBS shows `web/demo/obs.html`, the figure alone on a transparent page. Between the two, `obs.js` uses the WebSocket server inside OBS on the same computer:
+
+1. In OBS, *Tools > WebSocket Server Settings*: switch the server on and copy the password.
+2. In `face.html`, open your own model: a file from `woora pack hero/rig.json -o hero.woora`. [Make a streaming model from your art](docs/vtuber-model.md) says how to come by one. Without it the figure of the demo is shown. Its clips, faces and outfits become buttons, and the part that is seen can be moved and zoomed.
+3. Under *Into OBS*: connect with that password, then *Put the figure into this scene*. Chrome asks once whether the page may reach this computer.
+4. Leave the page open while you stream. It goes on when other windows cover it, and connects again by itself when OBS was closed.
+
+```js
+import { Obs, Sender, receive } from './obs.js'
+const obs = await Obs.connect({ password, port: 4455, onclose })   // throws an Error with `why`: 'password', 'blocked' or 'absent'
+const source = await obs.place({ name: 'hero', url, shape: 1.3 })  // a browser source in the scene on the air
+const sender = new Sender({ gesture: '' }); sender.obs = obs       // the page with the camera
+await sender.give(source, await readModel(text))                   // a .woora file, with readModel from './model.js'. True once it is drawn in OBS
+sender.send(values, dt, voice); sender.set({ gesture: 'wave' }); sender.recenter()   // recenter together with the follower
+const link = receive({ follower, onstate, onmodel })               // the page in OBS: web/demo/obs.html is the example. link.shows(id) says which model is drawn
+```
+
+`load(canvas, { model })` in `woora.js` draws such a file too. Of the person only numbers are sent, never a picture or a sound, but every browser source of that OBS gets them. A model is sent encrypted, with a key in the address of its own source, so that other sources cannot read it; who can open OBS on that computer can. It stays on the computer: in the browser and in OBS. While a model is brought, for about a second, small dots in the upper left corner of the source tell which one is drawn. The password opens all of OBS: `face.html` keeps it in the browser only if asked to. OBS loads no page whose certificate nobody has signed, so to try your own build on one computer use `python3 web/serve.py --only-here`, which serves `http://localhost:8080`.
+
 ## 5. Commands
 
 | Command | What it does |
@@ -919,7 +999,9 @@ $Hero.add_outfit("user://party/outfit.json")        # an outfit file (2.19). Giv
 | `woora shake rig.json` | moves the whole figure and gives the response of the hair as numbers and a picture |
 | `woora video rig.json --clip idle -o idle.mp4` | makes a video (`.mp4`, `.webm` with transparency, `.gif`) or, for `-o folder/`, a set of transparent PNGs. `--show` draws the same overlays as in `view` |
 | `woora looks rig.json` | draws every outfit and every expression of each group in one picture |
+| `woora follow rig.json --take t.json` | plays what a face tracker saw on the figure, as a picture or a video (see The VTuber module). `--map` names the follow file, else `follow.json` beside the rig; `--clip` plays a clip with it. `woora check rig.json --map follow.json` checks the file against the rig |
 | `woora atlas rig.json` | packs the layers into an atlas. `woora atlas outfit.json` does so for an outfit file (2.19) |
+| `woora pack rig.json -o hero.woora` | the whole figure in one file: rig, atlas, pages and the `follow.json` beside it (or `--map`). `--crop` is the part a page shows at first. For the streaming page in section 4 |
 
 What `import` does with a PSD (8-bit RGB):
 

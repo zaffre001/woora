@@ -36,10 +36,10 @@ function program(gl) {
 }
 async function text(url) { const r = await fetch(url); if (!r.ok) throw new Error(`${url}: ${r.status}`); return r.text() }
 
-/** options: rig and atlas (urls of the files `woora atlas` goes with), crop [x, y, w, h] in picture pixels, auto: false to call frame(seconds) yourself. */
-export async function load(canvas, { rig, atlas, crop, auto = true }) {
-  const [{ core, heap }, rigText, atlasText] = await Promise.all([start(), text(rig), text(atlas)])
-  return new Figure(canvas, core, heap, core.Load(rigText, atlasText), new URL(atlas, document.baseURI), crop, auto).ready()
+/** options: rig and atlas (urls of the files `woora atlas` goes with), or model (what JSON.parse makes of a file of `woora pack`), crop [x, y, w, h] in picture pixels, auto: false to call frame(seconds) yourself. */
+export async function load(canvas, { rig, atlas, model, crop, auto = true }) {
+  const [{ core, heap }, rigText, atlasText] = await Promise.all([start(), model ? model.rig : text(rig), model ? model.atlas : text(atlas)]), id = core.Load(rigText, atlasText)
+  try { return await new Figure(canvas, core, heap, id, new URL(atlas ?? '', document.baseURI), crop, auto).ready(model?.pages) } catch (e) { core.Free(id); throw e }
 }
 
 export class Figure {
@@ -61,17 +61,17 @@ export class Figure {
     const [v, t, r, nv, nt] = core.Memory(id); this.at = { v, r, nv }
     gl.bufferData(gl.ARRAY_BUFFER, nv * 4, gl.DYNAMIC_DRAW); gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, new Uint32Array(this.heap(), t, nt), gl.STATIC_DRAW)
   }
-  /** Textures of page pictures, by their names and the place of their atlas.json. */
-  textures(names, base) {
+  /** Textures of page pictures, by their names and the place of their atlas.json, or from a model, which holds them as base64. */
+  textures(names, base, held) {
     const gl = this.gl
     return Promise.all(names.map(async name => {
-      const image = new Image(); image.src = new URL(name, base); await image.decode(); const t = gl.createTexture(); gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, t)
+      const image = new Image(); if (held && typeof held[name] !== 'string') throw new Error(`the model lacks its page ${name}`); image.src = held ? 'data:image/png;base64,' + held[name] : new URL(name, base); await image.decode(); const t = gl.createTexture(); gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, t)
       gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, gl.RGBA, gl.UNSIGNED_BYTE, image); gl.generateMipmap(gl.TEXTURE_2D)
       gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE); return t
     }))
   }
-  async ready() {
-    this.pages = this.ownPages = await this.textures(this.core.Pages(this.id), this.base); this.added = []
+  async ready(held) {
+    this.pages = this.ownPages = await this.textures(this.core.Pages(this.id), this.base, held); this.added = []
     if (this.auto) { let last; const tick = now => { if (this.id === null) return; this.frame(last === undefined ? 0 : (now - last) / 1000); last = now; this.next = requestAnimationFrame(tick) }; this.next = requestAnimationFrame(tick) }
     return this
   }
@@ -112,6 +112,8 @@ export class Figure {
   stop(lane = 0, fade = 0.2) { this.core.Stop(this.id, lane, fade) }
   /** A control or channel with a number, or a colour: set('cheeks.color', '#ff9090'), set('body.glow', null) */
   set(name, value) { if (typeof value === 'number') this.core.Set(this.id, name, value); else this.core.SetColor(this.id, name, value) }
+  /** An expression, as listed under "faces": face('smile'), face('wink', { group: 'eyes' }). face(null) leaves it to the clips again. */
+  face(name, { group = null, fade = -1 } = {}) { this.core.ShowFace(this.id, name, group, fade) }
   wear(group, option) { this.core.Wear(this.id, group, option) }
   /** Loads clothes from an outfit file and its atlas.json (urls) while everything plays on, and gives the name of the outfit. wear() then puts on its options. If the file does not fit, this throws and the figure stays as it is. */
   async addOutfit({ outfit, atlas }) {

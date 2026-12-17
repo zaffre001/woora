@@ -16,7 +16,7 @@ namespace Woora
             if (rig == Rig) return;
             var old = (Skel)MemberwiseClone(); var lanes = (float[])strength.Clone(); Start(rig); Array.Copy(lanes, strength, lanes.Length); // Start makes every array anew, so old keeps its own
 
-            foreach (var t in old.Rig.Targets) if (rig.Targets.TryGetValue(t.Key, out int i)) manual[i] = old.manual[t.Value];
+            foreach (var t in old.Rig.Targets) if (rig.Targets.TryGetValue(t.Key, out int i)) { manual[i] = old.manual[t.Value]; covered[i] = old.covered[t.Value]; if (covered[i] > 0) covers++; }
             for (int i = 0; i < worn.Length; i++)
             {
                 int g = old.Rig.SkinGroups.FindIndex(x => x.Name == rig.SkinGroups[i].Name); if (g < 0) continue; if (old.worn[g] < 0) { worn[i] = -1; continue; }

@@ -1,7 +1,8 @@
 <!-- Stops the search, so that the settings of the command line tool do not apply here. -->
 <Project>
   <PropertyGroup>
-    <BaseIntermediateOutputPath>$(MSBuildThisFileDirectory)../.build/obj/godot/</BaseIntermediateOutputPath>
-    <BaseOutputPath>$(MSBuildThisFileDirectory)../.build/bin/godot/</BaseOutputPath>
+    <Kind Condition="'$(Vtuber)' == 'true'">vtuber</Kind><Kind Condition="'$(Kind)' == ''">plain</Kind> <!-- each kind has its own objects, so that one build does not leave stale ones of the other -->
+    <BaseIntermediateOutputPath>$(MSBuildThisFileDirectory)../.build/obj/godot/$(Kind)/</BaseIntermediateOutputPath>
+    <BaseOutputPath>$(MSBuildThisFileDirectory)../.build/bin/godot/$(Kind)/</BaseOutputPath>
   </PropertyGroup>
 </Project>

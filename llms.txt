@@ -9,8 +9,10 @@ Install in Claude Code with `/plugin install woora --marketplace zaffre001/woora
 ## Use
 
 - [Rigging guide for agents](https://raw.githubusercontent.com/zaffre001/woora/main/skills/woora/SKILL.md): the steps from a PSD to a checked animation
+- [Streaming model guide for agents](https://raw.githubusercontent.com/zaffre001/woora/main/skills/woora/vtuber.md): from a PSD to a VTuber model that follows a face in OBS
+- [The same for people](https://github.com/zaffre001/woora/blob/main/docs/vtuber-model.md): how to prepare the art, what to ask an agent and what to check
 - [Specification](https://raw.githubusercontent.com/zaffre001/woora/main/SPEC.md): file format, commands, C# API, Unity and Godot
-- [Guide and specification in one file](https://zaffre001.github.io/woora/llms-full.txt): both of the above, about 85 KB
+- [Guide and specification in one file](https://zaffre001.github.io/woora/llms-full.txt): the guides for agents and the specification, about 120 KB
 - [README](https://raw.githubusercontent.com/zaffre001/woora/main/README.md): overview, requirements and licences
 
 ## Try

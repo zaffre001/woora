@@ -1,0 +1,23 @@
+// How the figure follows a face and a voice, for `woora follow` and the vtuber module. Games that only play the rig do not need this file
+// danmu has no mouth that opens, so nothing here follows the mouth: no talk, no mouthForm, no smile.
+{
+  "wooraFollow": 1,
+  "controls": {
+    // the head: the yaw, pitch and roll of the face, within the ranges of headTurn, headNod and headTilt
+    "headTurn": { "from": "yaw", "full": 26, "most": 12 },
+    "headNod":  { "from": "pitch", "full": 18, "most": 8 },
+    "headTilt": { "from": "roll", "full": 18, "most": 8 },
+    // a little body: the whole figure leans and steps with the head, as the body does in the claude example
+    "root.rot": { "from": "roll", "full": 40, "most": 2.5 },
+    "root.x":   { "from": "x", "full": 12, "most": 40 },
+    // the eyes look where the face looks
+    "lookX": { "from": "lookX", "full": 0.45, "most": 1 },
+    "lookY": { "from": "lookY", "full": 0.45, "most": 1 },
+    // each brow follows its own side of the face, so that one can go up alone
+    "browR.y": { "from": "browR", "range": [-0.375, 0.625], "to": [3, -5] },
+    "browL.y": { "from": "browL", "range": [-0.375, 0.625], "to": [3, -5] },
+    // the lids: each eye closes on its own side, as the tracker reports them
+    "lidR": "lidR",
+    "lidL": "lidL"
+  }
+}

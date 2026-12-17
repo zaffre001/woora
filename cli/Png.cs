@@ -77,7 +77,8 @@ namespace Woora.Cli
         static readonly uint[] Crc = MakeCrc();
         static uint[] MakeCrc() { var t = new uint[256]; for (uint n = 0; n < 256; n++) { uint c = n; for (int k = 0; k < 8; k++) c = (c & 1) != 0 ? 0xEDB88320 ^ (c >> 1) : c >> 1; t[n] = c; } return t; }
 
-        public static void Write(string path, Picture p)
+        public static void Write(string path, Picture p) { Directory.CreateDirectory(Path.GetDirectoryName(Path.GetFullPath(path))); File.WriteAllBytes(path, Bytes(p)); }
+        public static byte[] Bytes(Picture p)
         {
             int row = p.W * 4; var raw = new byte[(row + 1) * p.H];
             for (int y = 0; y < p.H; y++)
@@ -86,8 +87,7 @@ namespace Woora.Cli
                 for (int i = 0; i < row; i++) { int k = y * row + i; raw[o + 1 + i] = (byte)(p.Px[k] - (y == 0 ? (i >= 4 ? p.Px[k - 4] : 0) : p.Px[k - row])); }
             }
             var ms = new MemoryStream(); using (var z = new ZLibStream(ms, CompressionLevel.Optimal, true)) z.Write(raw, 0, raw.Length);
-            string dir = Path.GetDirectoryName(Path.GetFullPath(path)); Directory.CreateDirectory(dir);
-            using var f = File.Create(path); f.Write(Sig, 0, 8);
+            var f = new MemoryStream(); f.Write(Sig, 0, 8);
             void Chunk(string t, byte[] d)
             {
                 var b = new byte[d.Length + 12]; void Put(int at, uint v) { b[at] = (byte)(v >> 24); b[at + 1] = (byte)(v >> 16); b[at + 2] = (byte)(v >> 8); b[at + 3] = (byte)v; }
@@ -96,7 +96,7 @@ namespace Woora.Cli
                 Put(8 + d.Length, ~c); f.Write(b, 0, b.Length);
             }
             var h = new byte[13]; h[0] = (byte)(p.W >> 24); h[1] = (byte)(p.W >> 16); h[2] = (byte)(p.W >> 8); h[3] = (byte)p.W; h[4] = (byte)(p.H >> 24); h[5] = (byte)(p.H >> 16); h[6] = (byte)(p.H >> 8); h[7] = (byte)p.H; h[8] = 8; h[9] = 6;
-            Chunk("IHDR", h); Chunk("IDAT", ms.ToArray()); Chunk("IEND", new byte[0]);
+            Chunk("IHDR", h); Chunk("IDAT", ms.ToArray()); Chunk("IEND", new byte[0]); return f.ToArray();
         }
     }
 }

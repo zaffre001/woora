@@ -20,6 +20,8 @@ namespace Woora.Tests
         const string Bones = "\"bones\":{\"a\":{\"at\":[100,100],\"tip\":[200,100]},\"b\":{\"parent\":\"a\",\"at\":[200,100]}}";
         const string Layer = "\"layers\":[{\"name\":\"L\",\"at\":[100,100],\"bind\":\"a\"}]";
 
+        static partial void FollowTests(); static partial void LipSyncTests(); static partial void TrackerTests();
+
         static int Main()
         {
             // hierarchy: the parent turns a quarter clockwise on screen, the child another quarter
@@ -92,6 +94,7 @@ namespace Woora.Tests
             Ok("bad JSON names the line", Rig.Load("{\n \"woora\": 1\n \"canvas\": 2 }", null).Issues[0].Message.Contains("line 3"));
             IkTests(); HelperTests(); PhysicsTests(); SkinTests(); AtlasTests(); ShakeTests();
             OutfitTests(); MeshTests(); SpineTests(); PlayTests(); EaseTests(); OrderTests(); AreaTests(); WearTests(); StretchTests(); ShapeTests(); FormTests(); FormSwingTests(); FaceTests(); OpeningTests(); LatticeTests(); MotionTests(); HairTests(); TogetherTests(); DiffTests(); BlendTests(); PathTests(); OutsideTests();
+            FollowTests(); LipSyncTests(); TrackerTests();
             Console.WriteLine($"{passed} passed, {failed} failed"); return failed == 0 ? 0 : 1;
         }
     }

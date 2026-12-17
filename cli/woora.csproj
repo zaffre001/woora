@@ -4,6 +4,6 @@
     <StartupObject>Woora.Cli.Program</StartupObject>
   </PropertyGroup>
   <ItemGroup>
-    <Compile Include="*.cs;../unity/Runtime/Core/*.cs" />
+    <Compile Include="*.cs;../unity/Runtime/Core/*.cs;../unity-vtuber/Runtime/Core/*.cs" />
   </ItemGroup>
 </Project>

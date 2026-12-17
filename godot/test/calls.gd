@@ -45,6 +45,7 @@ func run(t):
 	for i in 200: f.advance(0.016)
 	var start := Time.get_ticks_usec(); for i in 200: f.advance(0.016)
 	print("       a frame of the claude figure takes %.2f ms" % ((Time.get_ticks_usec() - start) / 200000.0)); f.queue_free()
+	load("res://test/follow.gd").new().run(t) # the vtuber part, if this build has it
 	for i in 30: # nothing is left behind
 		made = t.show_figure("bear", Vector2i(64, 64)); made[1].free()
 

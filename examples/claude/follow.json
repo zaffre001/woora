@@ -1,0 +1,25 @@
+// How the figure follows a face and a voice, for `woora follow` and the vtuber module. Games that only play the rig do not need this file
+{
+  "wooraFollow": 1,
+  "controls": {
+    "turn":   { "from": "yaw", "full": 26, "most": 14 },
+    "nod":    { "from": "pitch", "full": 18, "most": 10 },
+    "tilt":   { "from": "roll", "full": 18, "most": 10 },
+    "body.rot": { "from": "roll", "full": 40, "most": 2.5 },
+    "body.x": { "from": "x", "full": 12, "most": 60 },
+    "lookX":  { "from": "lookX", "full": 0.45, "most": 1 },
+    "lookY":  { "from": "lookY", "full": 0.45, "most": 1 },
+    // each brow follows its own side of the face, so that one can go up alone
+    "browR.y": { "from": "browR", "range": [-0.375, 0.625], "to": [3, -5] },
+    "browL.y": { "from": "browL", "range": [-0.375, 0.625], "to": [3, -5] },
+    "lidR": "lidR",
+    "lidL": "lidL",
+    "happy": "smile",
+    // the mouth of the smile is another drawing, so it comes and goes at once
+    "smileMouth": { "from": "smile", "above": 0.6, "below": 0.45 },
+    "purse": { "from": "smile", "range": [0.5, 0.85], "to": [1, 0], "with": "smileMouth" },
+    "talk": "talk",
+    // how round ("oo") or wide ("ee") the mouth is, from the face or from the voice
+    "mouthForm": "mouthForm"
+  }
+}

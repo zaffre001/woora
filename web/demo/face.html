@@ -1,21 +1,25 @@
 <!DOCTYPE html>
-<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Follow my face · woora</title>
+<html lang="en"><meta charset="utf-8"><script>document.documentElement.classList.toggle('stream', new URLSearchParams(location.search).has('stream')) // ?stream: no panel, for window capture or OBS</script><meta name="viewport" content="width=device-width, initial-scale=1"><title>Follow my face · woora</title>
 <meta name="description" content="A 2D character that follows your face with the webcam, in the browser. The video stays in the page. Made with woora, open-source 2D skeletal animation.">
 <link rel="canonical" href="https://zaffre001.github.io/woora/demo/face.html">
 <meta property="og:type" content="website"><meta property="og:site_name" content="woora"><meta property="og:url" content="https://zaffre001.github.io/woora/demo/face.html"><meta property="og:title" content="Follow my face · woora"><meta property="og:description" content="A 2D character that follows your face with the webcam, in the browser. The video stays in the page. Made with woora, open-source 2D skeletal animation."><meta property="og:image" content="https://zaffre001.github.io/woora/img/danmu-bones.png">
-<!-- The page can talk to nobody but its own server and the two that the face tracker comes from. -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval' https://cdn.jsdelivr.net; style-src 'unsafe-inline'; connect-src 'self' https://cdn.jsdelivr.net/npm/@mediapipe/ https://storage.googleapis.com/mediapipe-models/; img-src 'self' blob: data:; media-src 'self' blob:; worker-src 'self' blob:">
+<!-- The page can talk to nobody but its own server, the two that the face tracker comes from, and this computer, for OBS. -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval' https://cdn.jsdelivr.net; style-src 'unsafe-inline'; connect-src 'self' https://cdn.jsdelivr.net/npm/@mediapipe/ https://storage.googleapis.com/mediapipe-models/ ws://127.0.0.1:*; img-src 'self' blob: data:; media-src 'self' blob:; worker-src 'self' blob:">
 <style>
   :root { color-scheme: light dark; --bg: #f4efe9; --panel: #fffaf5; --fg: #33251f; --soft: #77655b; --line: #cdbfb3; --on: #a8481f; --ink: #fff } @media (prefers-color-scheme: dark) { :root { --bg: #221c19; --panel: #2c2420; --fg: #f1e8e0; --soft: #b7a498; --line: #55473d; --on: #f0916a; --ink: #221c19 } }
   * { box-sizing: border-box } body { margin: 0; height: 100dvh; display: grid; grid-template-columns: 1fr 280px; background: var(--bg); color: var(--fg); font: 15px/1.5 system-ui, sans-serif; word-break: keep-all }
   #stage { position: relative; min-height: 0; overflow: hidden } canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block }
   aside { padding: 20px; overflow: auto; border-left: 1px solid var(--line); background: var(--panel); display: flex; flex-direction: column; gap: 16px } h1 { font-size: 20px; line-height: 1.3; margin: 0 } p { margin: 0 } .soft { color: var(--soft); font-size: 13px }
   button { font: inherit; color: inherit; background: none; border: 1px solid var(--line); border-radius: 8px; padding: 8px 14px; min-height: 40px; cursor: pointer } button.main { background: var(--on); border-color: var(--on); color: var(--ink); font-weight: 600 } button:disabled { opacity: .6; cursor: default } :focus-visible { outline: 2px solid var(--on); outline-offset: 2px }
-  .row { display: flex; flex-wrap: wrap; gap: 8px } label { display: flex; gap: 8px; align-items: center; min-height: 32px } label span { min-width: 72px } input { accent-color: var(--on) } input[type=range] { flex: 1; min-width: 0 } a { color: var(--on) }
+  .row { display: flex; flex-wrap: wrap; gap: 8px } label { display: flex; gap: 8px; align-items: center; min-height: 32px } label span { min-width: 72px } input { accent-color: var(--on) } input[type=range] { flex: 1; min-width: 0 } button[aria-pressed=true] { border-color: var(--on); box-shadow: inset 0 0 0 1px var(--on) } h2 { font-size: 15px; margin: 0 } section { border-top: 1px solid var(--line); padding-top: 16px; display: flex; flex-direction: column; gap: 10px } input[type=password], input[type=number] { font: inherit; color: inherit; background: var(--bg); border: 1px solid var(--line); border-radius: 8px; padding: 6px 10px; min-height: 40px; flex: 1; min-width: 0; width: 100% } a { color: var(--on) }
+  label.button { border: 1px solid var(--line); border-radius: 8px; padding: 8px 14px; min-height: 40px; cursor: pointer } label.button span { min-width: 0 } label.button input { position: absolute; opacity: 0; width: 1px; height: 1px } label.button:focus-within { outline: 2px solid var(--on); outline-offset: 2px } #stage { touch-action: none; cursor: grab } #stage.drop { outline: 3px dashed var(--on); outline-offset: -12px }
   video { position: absolute; left: 16px; top: 16px; width: clamp(150px, 30%, 340px); border-radius: 10px; border: 2px solid var(--panel); box-shadow: 0 4px 18px #0004; background: #0003; display: block } video.mirror { transform: scaleX(-1) } [hidden] { display: none !important } #stats { font-variant-numeric: tabular-nums }
   @media (max-width: 720px) { body { grid-template: 58dvh 1fr / 1fr } aside { border: 0; border-top: 1px solid var(--line) } video { left: 10px; top: 10px; width: 36% } }
+  #teach { border: 1px solid var(--line); border-radius: 10px; padding: 12px; display: flex; flex-direction: column; gap: 8px; align-items: center; text-align: center } #vowel { font-size: 56px; line-height: 1.1; font-weight: 700 } #vowel.wait { opacity: .35 } progress { width: 100%; accent-color: var(--on) }
+  /* ?stream: nothing but the figure on a transparent page. The colour scheme must be normal too, or the browser paints the page in its own colour */
+  :root.stream { color-scheme: normal; background: transparent } :root.stream body { background: transparent; grid-template: 100dvh / 1fr } :root.stream aside { display: none }
 </style>
-<div id="stage"><canvas aria-hidden="true"></canvas><video autoplay playsinline muted hidden></video></div>
+<div id="stage"><video autoplay playsinline muted hidden></video></div>
 <aside>
   <h1 data-t="title"></h1><p id="say" role="status"></p>
   <button class="main" id="go" data-t="start" disabled></button>
@@ -24,47 +28,128 @@
     <label style="margin-top:12px"><input type="checkbox" id="mirror" checked><span data-t="mirror"></span></label>
     <label><input type="checkbox" id="show" checked><span data-t="show"></span></label>
     <label><span data-t="strength"></span><input type="range" id="strength" min="0.5" max="2" step="0.05" value="1"></label>
+    <div class="row" style="margin-top:4px"><button id="record" data-t="record"></button></div><p class="soft" data-t="takeNote"></p>
   </div>
-  <div class="row" id="outfits"></div>
+  <label><input type="checkbox" id="mic"><span data-t="mic"></span></label>
+  <div class="row"><button id="tune" data-t="tune"></button><button id="untune" data-t="untune" hidden></button></div>
+  <div id="teach" hidden><p id="ask" role="status"></p><div id="vowel" aria-hidden="true"></div><progress id="heard" max="1" value="0"></progress><button id="quit" data-t="quit"></button></div>
+  <p class="soft" id="tuned" role="status"></p>
+  <section><h2 data-t="model"></h2><p class="soft" id="modelSay" role="status"></p><div class="row"><label class="button"><input type="file" id="file" accept=".woora"><span data-t="open"></span></label><button id="demo" data-t="demo" hidden></button></div><p class="soft"><a data-t="how" id="how" href="https://github.com/zaffre001/woora/blob/main/docs/vtuber-model.md"></a></p>
+    <label><span data-t="zoom"></span><input type="range" id="zoom" min="0" max="2.5" step="0.01" value="0"></label><div class="row"><button id="reset" data-t="reset"></button></div><p class="soft" data-t="drag"></p></section>
+  <section id="doing"><h2 data-t="gestures"></h2><div class="row" id="gestures"></div><div class="row" id="faces"></div><div class="row" id="outfits"></div></section>
+  <section><h2 data-t="obs"></h2><p class="soft" id="obsSay" role="status"></p>
+    <form id="obsForm" style="display:flex;flex-direction:column;gap:8px"><label><span data-t="password"></span><input type="password" id="password" autocomplete="off"></label><label><span data-t="port"></span><input type="number" id="port" min="1" max="65535" value="4455"></label>
+      <label><input type="checkbox" id="keep"><span data-t="keep"></span></label><div class="row"><button id="join" data-t="join"></button></div></form>
+    <div class="row" id="obsLive" hidden><button id="place" class="main" data-t="place"></button><button id="part" data-t="part"></button></div></section>
   <p class="soft" data-t="privacy"></p><p class="soft" id="stats"></p><p class="soft"><a href="./" data-t="back"></a></p>
 </aside>
 <script type="module">
-  import { load } from '../woora.js'
-  import { read, Follower } from './face.js'
+  import { read, Follower, Recorder } from '../vtuber.js'
+  import { Obs, Sender } from '../obs.js'
+  import { readModel, shelf } from '../model.js'
+  import { WIDE, demo, dress, ground, open } from './figure.js'
   const CDN = 'https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@1.4.0', MODEL = 'https://storage.googleapis.com/mediapipe-models/face_landmarker/face_landmarker/float16/1/face_landmarker.task'
   const T = {
-    en: { title: 'She follows your face', start: 'Turn on the camera', center: 'Take this as straight ahead', stop: 'Stop', mirror: 'Like a mirror', show: 'Show the camera', strength: 'Strength', back: 'Clips and controls', privacy: 'The video is read inside this page and is never sent or saved. The face tracker (MediaPipe) is downloaded from jsDelivr and Google when you start.',
+    en: { title: 'She follows your face', start: 'Turn on the camera', center: 'Take this as straight ahead', stop: 'Stop', mirror: 'Like a mirror', show: 'Show the camera', strength: 'Strength', back: 'Clips and controls', privacy: 'The video and the sound are read inside this page and are never sent or saved. With OBS connected, numbers about your movement go to the OBS on this computer. The face tracker (MediaPipe) is downloaded from jsDelivr and Google when you start.',
+      mic: 'Lip sync from the microphone', micDenied: 'The microphone is blocked. Allow it for this page in the browser settings, then switch it on again.', record: 'Record a take', recEnd: 'Stop and save the take', takeNote: 'A take holds only numbers. No picture of you is in it.',
+      tune: 'Fit to my voice', untune: 'Forget my voice', quit: 'Cancel', vowels: ['ah', 'ee', 'oo', 'eh', 'oh'], tuneNote: 'Say five vowels once, and the mouth tells them apart. Only numbers about your vowels are kept, in this browser.', hold: v => `Say “${v}” and hold it`, rest: 'Good. Pause for a moment', faint: 'I can hardly hear you. A little louder, or closer to the microphone.',
+      tunedOk: 'Fitted to your voice. It is kept in this browser.', tunedAlike: v => `Fitted, but ${v} sounded like another vowel. If the mouth looks wrong, do it again with clearer vowels.`,
+      gestures: 'Gestures and clothes', names: { wave: 'Wave', smile: 'Smile', shy: 'Shy', twinkle: 'Twinkle', hop: 'Hop', float: 'Float', sway: 'Sway' }, neutral: 'No expression',
+      model: 'My model', open: 'Open a model file', demo: 'Back to the demo figure', how: 'How to make one', zoom: 'Zoom', reset: 'Back to the first view', drag: 'Drag the figure to move it. OBS shows the same part.',
+      modelNote: 'Open or drop a .woora file. It stays on this computer: it is kept in this browser and, once OBS is connected, in OBS.', modelOn: n => `This is ${n}. It will be here again the next time.`, modelOnce: n => `This is ${n}. This browser could not keep it, so open the file again the next time.`, noFollow: 'It has no follow file, so it plays its clips but does not follow your face.', modelBad: 'The model cannot be drawn: ',
+      modelWhy: { other: 'This is not a woora model. Live2D, PSD and picture files have to be made into one first.', newer: 'A newer woora wrote this file. Reload the page, and try again.' },
+      giving: 'Bringing the model to OBS…', given: 'The model is in OBS.', later: 'The model was sent. It shows as soon as its scene in OBS is on.', deaf: 'The figure in OBS does not answer. Remove its source in OBS, and put the figure into the scene anew.',
+      obs: 'Into OBS', password: 'Password', port: 'Port', keep: 'Remember the password in this browser', join: 'Connect to OBS', place: 'Put the figure into this scene', part: 'Disconnect', obsNote: 'In OBS on this computer: Tools > WebSocket Server Settings. Switch the server on, and copy the password from Show Connect Info. It opens all of OBS, so it is used only for this connection.',
+      joining: 'Connecting. If the browser asks whether this page may reach this computer, allow it.', joined: 'Connected. Leave this page open while you stream. It may be covered by other windows.', placed: 'The figure is in the scene. Move and scale it in OBS as you like.', there: 'The figure is in this scene already.', again: 'The connection to OBS has ended. Trying again…',
+      obsWhy: { password: 'OBS did not take the password. Copy it again from Show Connect Info.', blocked: 'The browser keeps this page from reaching OBS. Allow access to this computer for this page in the browser settings, then connect again.', absent: 'OBS does not answer. Is it running, with its WebSocket server on and the same port?' },
       hello: 'Turn your head, blink, wink, smile and talk, and she does it too.', tracker: 'Getting the face tracker…', ask: 'Allow the camera in the window your browser shows.', look: 'Look straight ahead for a moment.', on: 'Following you.', lost: 'No face in sight. Come closer, or turn on a light.', denied: 'The camera is blocked. Allow it for this page in the browser settings, then try again.', none: 'No camera found. Connect one and try again.', insecure: 'Browsers give the camera only to https pages. Open this page with web/serve.py, or on the computer it runs on as localhost.', busy: 'The camera cannot be opened. Another program may be using it.', fail: 'Could not start: ', stats: (f, t) => `${f} frames a second, ${t} ms to find the face` },
-    ko: { title: '내 얼굴을 따라 움직여요', start: '카메라 켜기', center: '지금 자세를 정면으로', stop: '멈추기', mirror: '거울처럼', show: '카메라 화면 보기', strength: '움직임 크기', back: '클립과 조절값 데모', privacy: '영상은 이 페이지 안에서만 읽고, 보내거나 저장하지 않아요. 얼굴 인식 도구(MediaPipe)는 시작할 때 jsDelivr와 Google에서 내려받아요.',
+    ko: { title: '내 얼굴을 따라 움직여요', start: '카메라 켜기', center: '지금 자세를 정면으로', stop: '멈추기', mirror: '거울처럼', show: '카메라 화면 보기', strength: '움직임 크기', back: '클립과 조절값 데모', privacy: '영상과 소리는 이 페이지 안에서만 읽고, 보내거나 저장하지 않아요. OBS에 연결하면 움직임을 나타내는 숫자만 이 컴퓨터의 OBS로 보내요. 얼굴 인식 도구(MediaPipe)는 시작할 때 jsDelivr와 Google에서 내려받아요.',
+      mic: '마이크 소리로 입 모양 맞추기', micDenied: '마이크가 막혀 있어요. 브라우저 설정에서 이 페이지에 마이크를 허용한 뒤 다시 켜 주세요.', record: '동작 기록하기', recEnd: '기록 끝내고 저장하기', takeNote: '기록에는 숫자만 들어가요. 얼굴 사진은 들어 있지 않아요.',
+      tune: '내 목소리에 맞추기', untune: '맞춘 목소리 지우기', quit: '그만두기', vowels: ['아', '이', '우', '에', '오'], tuneNote: '모음 다섯 개를 한 번씩 소리 내면 입 모양이 더 정확해져요. 모음의 특징을 나타내는 숫자만 이 브라우저에 저장해요.', hold: v => `“${v}” 하고 길게 소리 내 주세요`, rest: '좋아요. 잠깐 멈춰 주세요', faint: '소리가 잘 안 들려요. 조금 더 크게, 마이크 가까이에서 내 주세요.',
+      tunedOk: '내 목소리에 맞췄어요. 이 브라우저에 저장했어요.', tunedAlike: v => `맞췄지만 “${v}” 소리가 다른 모음과 비슷하게 들렸어요. 입 모양이 어색하면 또박또박 다시 해 보세요.`,
+      gestures: '동작과 옷', names: { wave: '손 흔들기', smile: '웃기', shy: '부끄러워하기', twinkle: '반짝이기', hop: '폴짝 뛰기', float: '둥실둥실', sway: '흔들흔들' }, neutral: '표정 없음',
+      model: '내 모델', open: '모델 파일 열기', demo: '데모 캐릭터로 돌아가기', how: '모델 만드는 방법', zoom: '확대', reset: '처음 화면으로', drag: '캐릭터를 끌어서 옮길 수 있어요. OBS에도 같은 부분이 나와요.',
+      modelNote: '.woora 파일을 열거나 화면에 끌어다 놓으세요. 모델은 이 컴퓨터 밖으로 나가지 않아요. 이 브라우저에 저장되고, OBS에 연결하면 OBS에도 저장돼요.', modelOn: n => `${n} 모델이에요. 다음에 열어도 그대로 있어요.`, modelOnce: n => `${n} 모델이에요. 이 브라우저에 저장하지 못해서, 다음에는 파일을 다시 열어야 해요.`, noFollow: '따라 하기 설정이 없어서 동작만 하고 얼굴은 따라 하지 않아요.', modelBad: '모델을 그릴 수 없어요: ',
+      modelWhy: { other: 'woora 모델 파일이 아니에요. Live2D, PSD, 그림 파일은 먼저 woora 모델로 만들어야 해요.', newer: '더 새로운 woora로 만든 파일이에요. 페이지를 새로 고친 뒤 다시 열어 주세요.' },
+      giving: 'OBS로 모델을 보내고 있어요…', given: 'OBS에 모델이 나왔어요.', later: '모델을 보냈어요. OBS에서 캐릭터가 있는 장면을 켜면 나와요.', deaf: 'OBS의 캐릭터 화면이 응답하지 않아요. OBS에서 캐릭터 소스를 지운 뒤 다시 넣어 주세요.',
+      obs: 'OBS에 띄우기', password: '비밀번호', port: '포트', keep: '이 브라우저에 비밀번호 기억하기', join: 'OBS에 연결', place: '지금 장면에 캐릭터 넣기', part: '연결 끊기', obsNote: '이 컴퓨터의 OBS에서 도구 → WebSocket 서버 설정을 열어 서버를 켜고, 연결 정보 보기에서 비밀번호를 복사해 주세요. OBS 전체를 조작할 수 있는 비밀번호라서 이 연결에만 써요.',
+      joining: '연결하고 있어요. 이 컴퓨터에 접근해도 되는지 브라우저가 물으면 허용해 주세요.', joined: '연결됐어요. 방송하는 동안 이 페이지를 닫지 마세요. 다른 창에 가려져도 괜찮아요.', placed: '장면에 캐릭터를 넣었어요. 위치와 크기는 OBS에서 바꾸면 돼요.', there: '이 장면에 이미 캐릭터가 있어요.', again: 'OBS와 연결이 끊겼어요. 다시 연결하고 있어요…',
+      obsWhy: { password: 'OBS가 비밀번호를 받지 않았어요. 연결 정보 보기에서 다시 복사해 주세요.', blocked: '브라우저가 OBS 연결을 막고 있어요. 브라우저 설정에서 이 페이지가 이 컴퓨터에 접근하도록 허용한 뒤 다시 연결해 주세요.', absent: 'OBS가 응답하지 않아요. OBS가 켜져 있는지, WebSocket 서버를 켰는지, 포트가 같은지 확인해 주세요.' },
       hello: '고개를 돌리고, 눈을 깜빡이고, 웃고, 말해 보세요. 캐릭터가 따라 해요.', tracker: '얼굴 인식 도구를 받고 있어요…', ask: '브라우저가 띄운 창에서 카메라를 허용해 주세요.', look: '잠깐 정면을 봐 주세요.', on: '따라 하고 있어요.', lost: '얼굴이 보이지 않아요. 가까이 오거나 불을 켜 보세요.', denied: '카메라가 막혀 있어요. 브라우저 설정에서 이 페이지에 카메라를 허용한 뒤 다시 눌러 주세요.', none: '카메라를 찾지 못했어요. 연결한 뒤 다시 눌러 주세요.', insecure: '브라우저는 https 페이지에만 카메라를 허용해요. web/serve.py로 열거나, 서버가 있는 컴퓨터에서 localhost로 열어 주세요.', busy: '카메라를 열 수 없어요. 다른 프로그램이 쓰고 있을 수 있어요.', fail: '시작하지 못했어요: ', stats: (f, t) => `초당 ${f}프레임, 얼굴 찾기 ${t}ms` }
   }, lang = navigator.language.startsWith('ko') ? 'ko' : 'en', t = T[lang], $ = q => document.querySelector(q), video = $('video'), say = s => { if ($('#say').textContent !== s) $('#say').textContent = s }
-  document.documentElement.lang = lang; document.title = t.title + ' · woora'; for (const e of document.querySelectorAll('[data-t]')) e.textContent = t[e.dataset.t]; say(t.hello)
+  const gap = v => v > 0 && v < 1 ? v : 1 / 30 // seconds between two pictures of the camera, or a guess after a pause
+  const picture = () => video.getVideoPlaybackQuality?.().totalVideoFrames || video.currentTime // changes with each picture of the camera. The time alone runs on between two pictures in Chrome
+  document.documentElement.lang = lang; document.title = t.title + ' · woora'; for (const e of document.querySelectorAll('[data-t]')) e.textContent = t[e.dataset.t]; if (lang === 'ko') $('#how').href = $('#how').href.replace('.md', '.ko.md'); say(t.hello)
 
-  let figure, tracker, stream, follow = new Follower(), seen = -1, last = 0, lost = 0, following = false, held = {}, clock = 0, n = 0, spent = 0, finds = 0, since = performance.now()
-  try { figure = window.figure = await load($('canvas'), { rig: 'claude/rig.json', atlas: 'claude/atlas.json', crop: [520, 300, 640, 700], auto: false }) } catch (e) { say(t.fail + e.message); throw e }
-  figure.play('idle', { fade: 0 }); $('#go').disabled = false
-  for (const o of figure.outfits) { const [group, name] = o.split('='), b = document.createElement('button'); b.textContent = name; let on = false; b.onclick = () => { on = !on; figure.wear(group, group === 'scarf' && !on ? 'none' : name) }; on = group === 'scarf'; $('#outfits').append(b) }
+  let stage = document.documentElement.classList.contains('stream') // ?stream: only the figure, and the camera starts by itself
+  let figure, follow, tracker, stream = null, audio = null, rec = null, voice = [-1, 0], seen = -1, taken = 0, last = 0, lost = 0, n = 0, spent = 0, finds = 0, since = performance.now()
+  const sender = new Sender({ wear: {}, face: {}, gesture: '', mirror: true, strength: 1 }), choose = state => { sender.set(state); dress(shown, sender.state) }
+  const press = (b, on) => b.setAttribute('aria-pressed', on), add = (to, text) => { const b = document.createElement('button'); b.textContent = text; $(to).append(b); return b }
+  let shown = null, release = null, until = 0 // the model that is drawn, and when a gesture that is done once is over
 
-  function apply(want, dt) { // eases in and out, so that losing the face is no jump
-    const k = 1 - Math.exp(-dt / 0.15); clock += dt
-    for (const name in want) held[name] ??= 0
-    for (const name in held) { const v = following ? want[name] ?? 0 : 0; held[name] = following && settled > 0.4 || name === 'smileMouth' ? v : held[name] + k * (v - held[name]); figure.set(name, held[name]) }
-    figure.set('breath', following ? 0.5 + 0.5 * Math.sin(clock * 2.1) : 0)
+  // Draws a model in the place of the one before. If it has errors, the one before stays
+  async function show(model) {
+    const next = await open($('#stage'), model); if (!$('#teach').hidden) quit(); shown?.close(); shown = next; figure = window.figure = next.figure; follow = next.follow; until = 0; if (audio) { follow.listen(audio.ctx.sampleRate); recall() }
+    for (const id of ['#gestures', '#faces', '#outfits']) $(id).replaceChildren(); let view = null; try { const k = JSON.parse(localStorage.getItem(VIEW)); if (k?.id === model.id) view = k } catch { /* nothing kept */ }
+    const base = ground(model), clips = Object.keys(model.clips).filter(c => c !== base), all = clips.map(c => add('#gestures', t.names[c] ?? c)); clips.forEach((c, i) => {
+      press(all[i], false); all[i].onclick = () => { const on = sender.state.gesture !== c; choose({ gesture: on ? c : '' }); all.forEach((b, k) => press(b, on && k === i)); until = on && !model.clips[c].loop ? performance.now() + 1000 * model.clips[c].length : 0; release = all[i] } })
+    groups('#outfits', model.outfits, 'none', 'wear'); groups('#faces', model.faces, null, 'face'); $('#doing').hidden = !$('#gestures').children.length && !$('#faces').children.length && !$('#outfits').children.length
+    $('#mirror').checked = follow.mirror; $('#strength').value = follow.strength; sender.set({ model: model.id, wear: {}, face: {}, gesture: '', mirror: follow.mirror, strength: follow.strength }); look(view?.x ?? 0, view?.y ?? 0, view?.zoom ?? 0); $('#demo').hidden = model.id === ''; center(); give()
   }
-  let want = {}, settled = 0
-  function tick(now) {
-    const dt = Math.min(0.1, (now - last) / 1000 || 0); last = now
-    if (tracker && stream && video.readyState >= 2 && video.currentTime !== seen) {
-      const step = seen < 0 ? 0 : clamp(video.currentTime - seen); seen = video.currentTime; const a = performance.now(); let face = null
-      try { face = read(tracker.detectForVideo(video, a)) } catch (e) { console.error(e) } spent += performance.now() - a; finds++
-      if (face) { lost = 0; if (!following) { following = true; settled = 0; figure.stop(0, 0.4) } want = follow.next(face, step); say(follow.zero ? t.on : t.look) } else lost += step || 1 / 30
+  // Of several options one is on. The one that is on can be taken off, unless the figure always wears one of them
+  function groups(to, all, off, key) {
+    for (const [group, { options, start }] of Object.entries(all)) {
+      let now = start ?? off; const names = options.filter(n => key !== 'face' || n !== 'neutral'), bs = names.map(n => add(to, n)), show = () => bs.forEach((b, i) => press(b, names[i] === now)); show()
+      bs.forEach((b, i) => b.onclick = () => { if (now === names[i]) { if (start && names.length > 1 && key === 'wear') return; now = off } else now = names[i]; show(); choose({ [key]: { ...sender.state[key], [group]: now } }) })
     }
-    if (following) { settled += dt; if (lost > 0.6 || !stream) { following = false; figure.play('idle', { fade: 0.6 }); if (stream) say(t.lost) } } else if (stream && tracker && lost > 2) say(t.lost)
-    if (following) Object.assign(want, follow.blink(dt)); apply(want, dt); figure.frame(dt); n++
+  }
+  // The part of the picture that is seen, here and in OBS: moved by x and y, in picture pixels, and e^zoom as large as at first
+  const VIEW = 'woora-view'; let at = { x: 0, y: 0, zoom: 0 }
+  function look(x, y, zoom) {
+    const [vx, vy, vw, vh] = shown.model.view, k = Math.exp(-zoom), w = vw * k, h = vh * k, cx = Math.min(figure.width, Math.max(0, vx + vw / 2 + x)), cy = Math.min(figure.height, Math.max(0, vy + vh / 2 + y)); at = { x: cx - vx - vw / 2, y: cy - vy - vh / 2, zoom }
+    $('#zoom').value = zoom; choose({ crop: [cx - w / 2, cy - h / 2, w, h].map(v => Math.round(v * 10) / 10) }); try { localStorage.setItem(VIEW, JSON.stringify({ id: shown.model.id, ...at })) } catch { /* a browser that keeps nothing */ }
+  }
+  const zoomed = z => Math.min(+$('#zoom').max, Math.max(+$('#zoom').min, z)); let hold = null
+  $('#zoom').oninput = e => look(at.x, at.y, +e.target.value); $('#reset').onclick = () => look(0, 0, 0); $('#stage').addEventListener('wheel', e => { e.preventDefault(); if (shown) look(at.x, at.y, zoomed(at.zoom - e.deltaY / 500)) }, { passive: false })
+  $('#stage').onpointerdown = e => { if (!shown) return; hold = [e.clientX, e.clientY, at.x, at.y]; $('#stage').setPointerCapture(e.pointerId) }; $('#stage').onpointerup = $('#stage').onpointercancel = () => hold = null
+  $('#stage').onpointermove = e => { if (!hold) return; const k = devicePixelRatio / figure.scale; look(hold[2] - (e.clientX - hold[0]) * k, hold[3] - (e.clientY - hold[1]) * k, at.zoom) }
+
+  // A model is a file that the person has. It is read here and kept in this browser, and goes to nobody but the OBS of this computer
+  const sayModel = s => { $('#modelSay').textContent = s }
+  async function take(file) {
+    if (!file) return; try { const m = await readModel(await file.text()); await show(m); sayModel(((await shelf.put(m.text)) ? t.modelOn : t.modelOnce)(m.name) + (m.follow ? '' : ' ' + t.noFollow)) } catch (e) { console.error(e); sayModel(t.modelWhy[e.why] ?? t.modelBad + String(e.message).split('\n').slice(0, 3).join(' / ')) } // the console has all of it
+  }
+  $('#file').onchange = e => { take(e.target.files[0]); e.target.value = '' }; $('#demo').onclick = async () => { try { await show(await demo()); await shelf.put(null); sayModel(t.modelNote) } catch (e) { sayModel(t.fail + e.message) } }
+  addEventListener('dragover', e => { e.preventDefault(); $('#stage').classList.add('drop') }); addEventListener('dragleave', e => { if (!e.relatedTarget) $('#stage').classList.remove('drop') }); addEventListener('drop', e => { e.preventDefault(); $('#stage').classList.remove('drop'); take(e.dataTransfer.files[0]) })
+
+  // brings the model that is drawn here to OBS, if its page is there
+  async function give(source) {
+    const obs = sender.obs; if (!obs) return
+    try { source ??= await obs.find(PAGE); if (!source) return; tell(t.giving); const done = await sender.give(source, shown.model.id ? shown.model : null, () => tell(t.later)); if (done !== null && sender.obs === obs) tell(done ? t.given + ' ' + t.joined : t.deaf) } catch (e) { console.error(e); if (sender.obs === obs) tell(t.fail + e.message) }
+  }
+  const PAGE = new URL('obs.html', location.href.split(/[?#]/)[0]).href
+
+  // Looks at the camera. A covered page is not drawn, but the stream must go on: so a worker calls this too, as browsers do not slow its clock down
+  let sent = 0
+  function watch() {
+    if (until && performance.now() > until) { until = 0; press(release, false); choose({ gesture: '' }) }
+    if (tracker && stream && video.readyState >= 2 && picture() !== seen) {
+      const a = performance.now(), step = seen < 0 ? 0 : gap((a - taken) / 1000); seen = picture(); taken = a; let values = null
+      try { values = read(tracker.detectForVideo(video, a)) } catch (e) { console.error(e) }
+      spent += performance.now() - a; finds++
+      follow.see(values, step); rec?.add(values, step, ...voice); sender.send(values, step, voice); sent = performance.now()
+      lost = values ? 0 : lost + (step || 1 / 30)
+      if (values) say(follow.state === 2 ? t.on : t.look)
+    }
+    if (stream && tracker && lost > 2) say(t.lost)
+    if (sender.obs && !(stream && tracker) && performance.now() - sent > 30) { sent = performance.now(); sender.send(null, 0.03, voice) } // without a camera, the voice and the gestures still go to OBS
+  }
+  const ticker = new Worker(URL.createObjectURL(new Blob(['setInterval(() => postMessage(0), 15)'], { type: 'text/javascript' }))); ticker.onmessage = () => { if (document.hidden) watch() }
+  function tick(now) {
+    const dt = Math.min(0.1, (now - last) / 1000 || 0); last = now; watch()
+    follow.step(dt); figure.frame(dt); n++
     if (now - since > 1000) { $('#stats').textContent = finds ? t.stats(Math.round(1000 * n / (now - since)), (spent / finds).toFixed(1)) : ''; n = spent = finds = 0; since = now } requestAnimationFrame(tick)
   }
-  const clamp = v => v > 0 && v < 1 ? v : 1 / 30
-  requestAnimationFrame(tick)
 
   async function start() {
     $('#go').disabled = true
@@ -77,11 +162,85 @@
         const options = delegate => ({ baseOptions: { modelAssetPath: MODEL, delegate }, runningMode: 'VIDEO', numFaces: 1, outputFaceBlendshapes: true, outputFacialTransformationMatrixes: true })
         try { tracker = await FaceLandmarker.createFromOptions(files, options('GPU')) } catch { tracker = await FaceLandmarker.createFromOptions(files, options('CPU')) } }
       if (!stream) return $('#go').disabled = false // stopped while it was loading
-      seen = -1; lost = 0; follow.recenter(); say(t.look)
+      seen = -1; lost = 0; center(); say(t.look)
     } catch (e) { stop(); console.error(e); say({ NotAllowedError: t.denied, NotFoundError: t.none, NotReadableError: t.busy, InsecureError: t.insecure }[e.name] ?? t.fail + e.message) }
     $('#go').disabled = false
   }
-  function stop() { stream?.getTracks().forEach(x => x.stop()); stream = null; video.srcObject = null; video.hidden = true; $('#go').hidden = false; $('#live').hidden = true; say(t.hello) }
-  const view = () => { video.hidden = !stream || !$('#show').checked; video.classList.toggle('mirror', $('#mirror').checked) }
-  $('#go').onclick = start; $('#stop').onclick = stop; $('#center').onclick = () => follow.recenter(); $('#mirror').onchange = e => { follow.mirror = e.target.checked; view() }; $('#show').onchange = view; $('#strength').oninput = e => { follow.strength = +e.target.value }
+  // Stop turns off the camera and the microphone, and ends a take that is being recorded
+  function stop() {
+    stream?.getTracks().forEach(x => x.stop()); stream = null; video.srcObject = null; $('#go').hidden = false; $('#live').hidden = true; view()
+    if (rec) finish(); $('#mic').checked = false; unlisten(); say(t.hello)
+  }
+  const view = () => { video.hidden = !stream || stage || !$('#show').checked; video.classList.toggle('mirror', $('#mirror').checked) }
+
+  // the microphone is asked for only when it is switched on. Its sound stays in this page: the samples go to the follower and nowhere else
+  async function listen(on) {
+    if (!on) return unlisten()
+    try {
+      const s = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true } })
+      if (!$('#mic').checked) return s.getTracks().forEach(x => x.stop()) // switched off while the browser was asking
+      unlisten(); const ctx = new AudioContext(), node = ctx.createScriptProcessor(1024, 1, 1), quiet = ctx.createGain() // ScriptProcessor is old, but needs no file of its own, so the page's rules stay as they are
+      quiet.gain.value = 0; follow.listen(ctx.sampleRate); recall(); node.onaudioprocess = e => { voice = follow.sound(e.inputBuffer.getChannelData(0)) }
+      ctx.createMediaStreamSource(s).connect(node); node.connect(quiet); quiet.connect(ctx.destination); ctx.resume(); audio = { s, ctx }
+    } catch (e) { console.error(e); $('#mic').checked = false; say(e.name === 'NotAllowedError' ? t.micDenied : t.fail + e.message) }
+  }
+  function unlisten() { teaching++; $('#teach').hidden = true; $('#tune').disabled = false; if (audio) { audio.s.getTracks().forEach(x => x.stop()); audio.ctx.close() } audio = null; voice = [-1, 0] }
+
+  // Fitting to a voice: the five vowels are said once each. What is kept is a few numbers for each vowel, in this browser alone
+  const KEPT = 'woora-voice', store = { get: () => { try { return localStorage.getItem(KEPT) || '' } catch { return '' } }, set: v => { try { v ? localStorage.setItem(KEPT, v) : localStorage.removeItem(KEPT) } catch { /* a browser that keeps nothing: it is fitted until the page is closed */ } } }
+  function recall() { const text = store.get(); try { follow.useVoice(text) } catch (e) { console.error(e); store.set('') } told(store.get() ? t.tunedOk : t.tuneNote) }
+  function told(text) { $('#tuned').textContent = text; $('#untune').hidden = !store.get() }
+  let teaching = 0 // counts up when a lesson begins or ends, so that one that was given up stops by itself
+  async function teach() {
+    $('#tune').disabled = true; if (!audio) { $('#mic').checked = true; await listen(true) } if (!audio) return void ($('#tune').disabled = false) // listen has said why
+    const me = ++teaching, wait = ms => new Promise(r => setTimeout(r, ms)), on = () => me === teaching; $('#teach').hidden = false; follow.useVoice('') // learned as if for the first time
+    try {
+      for (const [i, vowel] of Follower.vowels.entries()) {
+        $('#heard').value = 0; $('#vowel').textContent = t.vowels[i]; $('#vowel').className = 'wait'; if (i) $('#ask').textContent = t.rest
+        for (let still = 0; on() && still < (i ? 400 : 100); still = voice[0] < 0.1 ? still + 50 : 0) await wait(50) // the end of the vowel before must not be taken for this one
+        if (!on()) return
+        follow.learn(vowel); $('#vowel').className = ''; $('#ask').textContent = t.hold(t.vowels[i])
+        for (let ms = 0, got = 0; on() && follow.learned < 1; ms += 50) { await wait(50); if (!on()) return; if (follow.learned > got) { got = follow.learned; ms = 0; $('#ask').textContent = t.hold(t.vowels[i]) } else if (ms > 6000) $('#ask').textContent = t.faint; $('#heard').value = got }
+        if (!on()) return
+        follow.learn('')
+      }
+      const { text, told: well } = follow.finishVoice(), worst = well.indexOf(Math.min(...well)); store.set(text); told(well[worst] < 0.85 ? t.tunedAlike(t.vowels[worst]) : t.tunedOk)
+    } catch (e) { console.error(e); if (on()) recall(); told(t.fail + e.message) }
+    if (on()) { teaching++; $('#teach').hidden = true; $('#tune').disabled = false }
+  }
+  function quit() { teaching++; $('#teach').hidden = true; $('#tune').disabled = false; if (audio) { follow.learn(''); recall() } }
+  told(store.get() ? t.tunedOk : t.tuneNote); $('#tune').onclick = teach; $('#quit').onclick = quit; $('#untune').onclick = () => { store.set(''); if (audio) follow.useVoice(''); told(t.tuneNote) }
+
+  function center() { follow.recenter(); sender.recenter() }
+
+  // OBS on this computer. The password stays in this page, and in this browser if that is wished
+  const KEY = 'woora-obs', tell = s => { $('#obsSay').textContent = s }; let wanted = 0 // counts up with each wish, so that an older one gives up
+  try { const k = JSON.parse(localStorage.getItem(KEY)); if (k) { $('#password').value = k.password; $('#port').value = k.port; $('#keep').checked = true } } catch { /* nothing kept */ }
+  async function join(again) {
+    const me = again ?? ++wanted, password = $('#password').value.trim(), port = +$('#port').value || 4455; $('#join').disabled = true; if (!again) tell(t.joining)
+    try {
+      const obs = await Obs.connect({ password, port, onclose: () => { sender.obs = null; $('#place').disabled = true; tell(t.again); setTimeout(() => me === wanted && join(me), 2000) } }); if (me !== wanted) return obs.close()
+      sender.obs = obs; sender.set({}); $('#obsForm').hidden = true; $('#obsLive').hidden = false; $('#place').disabled = false; tell(t.joined); give()
+      try { $('#keep').checked ? localStorage.setItem(KEY, JSON.stringify({ password, port })) : localStorage.removeItem(KEY) } catch { /* a browser that keeps nothing */ }
+    } catch (e) { if (me !== wanted) return; if (again && e.why === 'absent') return void setTimeout(() => me === wanted && join(me), 2000); part(); tell(t.obsWhy[e.why] ?? t.fail + e.message) }
+    $('#join').disabled = false
+  }
+  function part() { wanted++; sender.obs?.close(); sender.obs = null; $('#join').disabled = false; $('#obsForm').hidden = false; $('#obsLive').hidden = true; tell(t.obsNote) }
+  tell(t.obsNote); $('#obsForm').onsubmit = e => { e.preventDefault(); join() }; $('#part').onclick = part
+  $('#place').onclick = async () => { $('#place').disabled = true; try { const source = await sender.obs.place({ name: 'woora', url: PAGE, shape: WIDE }); await give(source); if ($('#obsSay').textContent.startsWith(t.given)) tell(source.fresh ? t.placed : t.there) } catch (e) { tell(t.fail + e.message) } $('#place').disabled = !sender.obs }
+
+  // a take is numbers only: it is saved as a file on this computer, and nothing is sent
+  function finish() {
+    const text = rec.text(); rec = null; $('#record').textContent = t.record
+    const url = URL.createObjectURL(new Blob([text], { type: 'application/json' })), a = Object.assign(document.createElement('a'), { href: url, download: 'woora-take.json' })
+    a.click(); setTimeout(() => URL.revokeObjectURL(url), 10000)
+  }
+  $('#go').onclick = start; $('#stop').onclick = stop; $('#center').onclick = center; $('#mirror').onchange = e => { choose({ mirror: e.target.checked }); view() }; $('#show').onchange = view; $('#strength').oninput = e => { choose({ strength: +e.target.value }) }
+  $('#mic').onchange = e => listen(e.target.checked)
+  $('#record').onclick = () => { if (rec) return finish(); rec = new Recorder(); $('#record').textContent = t.recEnd }
+  addEventListener('keydown', e => { if (e.key === 'Escape' && stage) { stage = false; history.replaceState(null, '', location.pathname + location.hash); document.documentElement.classList.remove('stream'); view() } }) // the panel comes back
+  view(); let first = null; try { const kept = await shelf.get(); if (kept) first = await readModel(kept) } catch (e) { console.error(e) } sayModel(t.modelNote)
+  try { if (first) { await show(first); sayModel(t.modelOn(first.name) + (first.follow ? '' : ' ' + t.noFollow)) } } catch (e) { console.error(e); first = null; sayModel(t.modelBad + e.message) }
+  try { if (!first) await show(await demo()) } catch (e) { say(t.fail + e.message); throw e }
+  $('#go').disabled = false; requestAnimationFrame(tick); if (stage) start()
 </script></html>

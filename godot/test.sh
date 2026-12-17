@@ -6,6 +6,7 @@ rm -rf $rigs; mkdir -p $rigs
 add() { mkdir -p "$rigs/$1"; cp "$2/rig.json" "$rigs/$1"; ../woora atlas "$2/rig.json" -o "$rigs/$1" >/dev/null; }
 pose() { local name="$1" rig="$2" from="$3"; shift 3; ../woora view "$from" "$@" -o "$rigs/$name.want.png" >/dev/null; printf '%s\t%s' "$name" "$rig" >> $rigs/poses.txt; printf '\t%s' "$@" >> $rigs/poses.txt; echo >> $rigs/poses.txt; }
 add claude ../examples/claude; add danmu ../danmu; add bear ../examples/bear; add robot ../examples/robot; add snake ../examples/snake
+[ -f ../examples/claude/follow.json ] && cp ../examples/claude/follow.json $rigs/claude/ # the follow file of claude, for test/follow.gd: only a build with the vtuber part reads it
 # an outfit file, with an atlas of its own
 mkdir -p $rigs/party; cp ../examples/bear/party/outfit.json $rigs/party; ../woora atlas ../examples/bear/party/outfit.json -o $rigs/party >/dev/null
 # the same figure with every way to mix, one of them on a clipped layer
