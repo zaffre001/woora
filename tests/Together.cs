@@ -50,6 +50,23 @@ namespace Skel2D.Tests
             s = new Skel(rig); s.Wear("cloak", "red"); s.Wear("bag", "small"); s.Play("walk"); s.Play("wave", 0, 1); s.Settle(); int n = 0; s.Event += e => n++; void Frame() { s.Update(1 / 60f); foreach (var l in rig.Layers) s.Vertices(l); s.Hit(200, 150); s.Point("held", out _, out _, out _); }
             for (int i = 0; i < 100; i++) Frame(); long bytes = GC.GetAllocatedBytesForCurrentThread(); for (int i = 0; i < 300; i++) Frame(); Near("a frame allocates nothing", GC.GetAllocatedBytesForCurrentThread() - bytes, 0, 0); Ok("with events on the way", n > 5);
 
+            // an area that only bends in some clothes is looked at in them
+            const string Elbow = "'bones':{'up':{'at':[100,200]},'low':{'parent':'up','at':[200,200],'tip':[300,200]}},'layers':[{'name':'A','at':[100,150],'bind':'up'}],'areas':{'arm':{'bind':{'base':'up','limb':['low'],'fade':20},'polygon':[[110,150],[300,150],[300,250],[110,250]]}},'controls':{'fold':{'range':[0,1],'drive':{'low.rot':-170}}}";
+            foreach (bool dressed in new[] { false, true })
+            {
+                var l = new List<string>(); Program.CheckAreas(Rigged(J(Elbow + (dressed ? ",'skins':{'g':{'default':null,'options':{'on':{'with':['low']}}}}" : ""))), (at, why, hint) => l.Add(at + ": " + why));
+                Ok($"an outline that folds, {(dressed ? "in an outfit" : "always")}", l.Count == 1 && l[0].Contains("at fold=1" + (dressed ? ", with g=on" : "")), string.Join(" | ", l));
+            }
+            var mix = Rigged(J("'bones':{'b':{'at':[100,100]}},'helpers':{'soft':{'parent':'b','at':[110,110],'spring':{}}},'layers':[{'name':'A','at':[100,100],'bind':{'base':'b','zones':{'soft':[105,105,8,8]}}},{'name':'B','at':[100,100],'bind':'b'}],'skins':{'fur':{'default':'x','options':{'x':['A'],'y':{'show':['A'],'hide':['B']}}},'jelly':{'default':null,'options':{'on':{'with':['soft']}}}}"));
+            Ok("a small part that another group sets loose", !Doubts(mix).Exists(x => x.StartsWith("layers.A")), string.Join(" | ", Doubts(mix)));
+
+            // numbers that would overflow, and gaps in lists
+            void Bad(string what, string extra, string path, string says) => Error(what, J("'bones':{'b':{'at':[100,100]}},'layers':[{'name':'A','at':[100,100],'bind':'b'}]," + extra), path, says);
+            Bad("a huge push", "'shapes':{'p':{'layers':['A'],'points':[[150,150,1e39,0]]}}", "shapes.p.points[0]", "out of range"); Bad("a huge ellipse", "'areas':{'a':{'bind':'b','ellipse':[1e39,160,5,5]}}", "areas.a.ellipse", "out of range"); Bad("a point far away", "'points':{'q':{'bone':'b','at':[1e30,300]}}", "points.q.at", "out of range");
+            Bad("a hole in a polygon", "'areas':{'a':{'bind':'b','polygon':[[100,100],[140,100],null,[140,140]]}}", "areas.a.polygon[2]", "got nothing"); Bad("an empty zone", "'areas':{'a':{'bind':{'base':'b','zones':{'b':null}},'ellipse':[100,160,5,5]}}", "areas.a.bind.zones.b", "got nothing");
+            var big = Rigged(J("'bones':{'b':{'at':[100,100]}},'layers':[{'name':'A','at':[100,100],'bind':'b'}],'shapes':{'p':{'layers':['A'],'points':[[150,150,9e8,9e8]]}},'areas':{'a':{'bind':'b','ellipse':[9e8,-9e8,5,5]}},'points':{'q':{'bone':'b','at':[-9e8,9e8]}}")); s = new Skel(big); s.Set("p", 1); s.Set("b.rot", 33); s.Update(0); s.Point("q", out ox, out oy, out a); Ok("the largest numbers still work", !s.Vertices(big.Layers[0]).Concat(s.Area("a")).Append(ox).Append(oy).Append(a).Any(x => float.IsNaN(x) || float.IsInfinity(x)));
+            var past = Load(J("'bones':{'b':{'at':[100,100]}},'layers':[{'name':'A','at':[100,100],'bind':'b'}],'clips':{'c':{'length':2,'events':{'step':[3]}}}")); Ok("one error for a time past the end", past.Issues.Count == 1 && past.Issues[0].Message.Contains("out of range"), string.Join(" | ", past.Issues));
+
             // what is written for one moment happens in one frame: event, order key and step key
             int late = 0, told = 0;
             foreach (float fps in new[] { 30f, 60f, 144f }) for (int k = 0; k < 20; k++)

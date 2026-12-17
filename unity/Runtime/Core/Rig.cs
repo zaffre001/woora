@@ -357,6 +357,7 @@ namespace Skel2D
                 foreach (var z in bind["zones"].Fields())
                 {
                     var e = z.Value.Nums(4, "an ellipse [x, y, rx, ry]"); if (e != null && e[2] > 0 && e[3] > 0) r.Zones.Add((Find(z.Key, z.Value), e));
+                    else if (!z.Value.Exists) z.Value.Error("expected an ellipse [x, y, rx, ry], got nothing");
                     else if (e != null && !layer) z.Value.Error("the radii of a zone must be positive");
                 }
                 bind.Done();

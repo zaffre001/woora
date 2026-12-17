@@ -66,13 +66,15 @@ namespace Skel2D.Cli
         }
 
         /// <summary>Outfits that between them wear every option that brings something, as a choice for each group. The first is the default one.</summary>
-        static List<Skin[]> Fittings()
+        static List<Skin[]> Fittings() => Fittings(rig);
+        static List<Skin[]> Fittings(Rig rig)
         {
             var bring = rig.SkinGroups.Select(g => g.Options.Where(o => o != Usual(g) && Brought(rig, o).Any()).ToList()).ToList(); var all = new List<Skin[]>();
             for (int i = 0; i == 0 || bring.Any(b => b.Count >= i); i++) all.Add(rig.SkinGroups.Select((g, k) => i > 0 && bring[k].Count >= i ? bring[k][i - 1] : Usual(g)).ToArray());
             return all;
         }
-        static Skel Dressed(Skin[] fit) { var s = new Skel(rig); for (int g = 0; g < fit.Length; g++) s.Wear(rig.SkinGroups[g].Name, fit[g].Name); return s; }
+        static Skel Dressed(Skin[] fit) => Dressed(rig, fit);
+        static Skel Dressed(Rig rig, Skin[] fit) { var s = new Skel(rig); for (int g = 0; g < fit.Length; g++) s.Wear(rig.SkinGroups[g].Name, fit[g].Name); return s; }
 
         /// <summary>Reports a problem of one fitting, unless an earlier one had it too. The numbers and times in the message may differ.</summary>
         static Action<string, string, string> In(Skin[] fit, HashSet<string> said, Action<string, string, string> add) => (at, m, hint) =>
@@ -134,11 +136,12 @@ namespace Skel2D.Cli
                 }
                 foreach (var f in off)
                 {
-                    // a layer that is always there may well have a part that moves only in some clothes, like a foot in high heels
-                    if (!worn && shares[l.Index].Where(p => above[p.Key].Intersect(f.Value).Any()).Sum(p => p.Value) < 0.5f) continue;
+                    // a layer that is always there, or that belongs to another group, may well have a part that moves only in some clothes, like a foot in high heels
+                    bool apart = !groups.Any(g => g.Options.Any(o => Shows(o, l)) && g.Options.Any(o => f.Value.Any(t => Brings(rig, o, t))));
+                    if (apart && shares[l.Index].Where(p => above[p.Key].Intersect(f.Value).Any()).Sum(p => p.Value) < 0.5f) continue;
                     string what = string.Join(", ", f.Value.Select(t => $"\"{NameOf(rig, t)}\"")); bool one = f.Value.Count == 1;
                     add("layers." + l.Name, $"the layer is visible while {what}, which {(one ? "moves" : "move")} it, {(one ? "is" : "are")} off: {(f.Key == "" ? "in the default outfit" : "with " + f.Key)}",
-                        worn ? $"list {what} under \"with\" in every option that shows the layer" : "show the layer only in the options that bring " + (one ? "it" : "them"));
+                        worn && !apart ? $"list {what} under \"with\" in every option that shows the layer" : "show the layer only in the options that bring " + (one ? "it" : "them"));
                 }
             }
 

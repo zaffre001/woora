@@ -335,7 +335,7 @@ Shared options
                 if (b.Chain != null && b.Link != b.Chain.Count - 1) continue; string n = b.Chain?.Name ?? b.Name;
                 if (only != null && !only.Contains(n)) continue; if (!s.Active(b)) { if (only == null) continue; MustMove(s, n, "--points"); } r.Add((n, b.Index, b.TipX, b.TipY));
             }
-            if (only != null) foreach (var o in only) if (!r.Any(q => q.Item1 == o)) throw new Fail($"--points: no bone or chain named \"{o}\""); return r;
+            if (only != null) foreach (var o in only) if (!r.Any(q => q.Item1 == o)) throw new Fail($"--points: no bone or chain named \"{o}\". " + (rig.Points.Find(p => p.Name == o) is AttachPoint p ? $"It is an attachment point: name its bone, {rig.Bones[p.Bone].Chain?.Name ?? rig.Bones[p.Bone].Name}" : Names.Hint(o, rig.Bones.Select(b => b.Chain?.Name ?? b.Name)))); return r;
         }
         static float[][] Points(Skel s, List<(string name, int bone, float x, float y)> t) => t.Select(q => { s.BonePoint(q.bone, q.x, q.y, out var x, out var y); return new[] { x, y }; }).ToArray();
         static float Dist(float[] a, float[] b) => MathF.Sqrt((a[0] - b[0]) * (a[0] - b[0]) + (a[1] - b[1]) * (a[1] - b[1]));

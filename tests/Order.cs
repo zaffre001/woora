@@ -101,6 +101,7 @@ namespace Skel2D.Tests
             // rigging problems
             List<string> Say(string body) => OrderDoubts(Load(body)); string All(List<string> l) => string.Join(" | ", l);
             Same("sound orders have no warnings", All(Say(Ordered("\"c\":" + OrderClip(keys) + ",\"d\":" + OrderClip("[[0,{}]]") + ",\"e\":{\"length\":1}"))), "");
+            var still = Load(Ordered("\"c\":" + OrderClip("[[0.4,{\"arm\":{\"front\":\"body\"}}]]"))); Ok("an order that changes nothing", still.Ok && still.Issues.Count == 1 && still.Issues[0].Path == "clips.c.order" && still.Issues[0].Message.Contains("already is"), string.Join(" | ", still.Issues));
             Same("a key that changes nothing", All(Say(Ordered(twice))), "clips.c.order[2]: the key changes nothing: the order is the same as from the key before it");
             Same("a layer behind its mask", All(Say(Solo(masked, "[[0,{}],[1,{\"mask\":{\"front\":\"wall\"}}]]"))), "clips.c.order[1]: layer \"spot\" is now behind \"mask\", which it clips to, and is covered by it");
             Same("moved together", All(Say(Solo(masked, "[[0,{}],[1,{\"mask\":{\"front\":\"wall\"},\"spot\":{\"front\":\"mask\"}}]]"))), "");

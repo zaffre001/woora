@@ -42,8 +42,12 @@ namespace Skel2D.Cli
             {
                 foreach (var a in rig.Areas) if (!told[a.Index] && Crossing(s.Area(a), a.Count, out var x, out var y)) { told[a.Index] = true; add("areas." + a.Name, $"the outline crosses itself {when}, near ({x:0}, {y:0})", "give each side of the joint an area of its own, or use a wider fade"); }
             }
-            foreach (var c in rig.Controls.Where(c => !c.Name.Contains('.'))) foreach (var v in new[] { c.Min, c.Max }) if (v != 0) { var s = new Skel(rig); s.Set(c.Name, v); s.Settle(); Look(s, $"at {c.Name}={v:0.##}"); }
-            foreach (var c in rig.Clips.Values) { var s = new Skel(rig); s.Play(c.Name); s.Settle(); const int n = 24; for (int f = 0; f < n; f++) { if (f > 0) Run(s, c.Length / n); Look(s, $"in clip \"{c.Name}\" at {c.Length * f / n:0.##}s"); } }
+            foreach (var fit in Fittings(rig)) // what an option brings bends areas too
+            {
+                string wear = Wearing(rig.SkinGroups, fit); if (wear != "") wear = ", with " + wear;
+                foreach (var c in rig.Controls.Where(c => !c.Name.Contains('.'))) foreach (var v in new[] { c.Min, c.Max }) if (v != 0) { var s = Dressed(rig, fit); s.Set(c.Name, v); s.Settle(); Look(s, $"at {c.Name}={v:0.##}{wear}"); }
+                foreach (var c in rig.Clips.Values) { var s = Dressed(rig, fit); s.Play(c.Name); s.Settle(); const int n = 24; for (int f = 0; f < n; f++) { if (f > 0) Run(s, c.Length / n); Look(s, $"in clip \"{c.Name}\" at {c.Length * f / n:0.##}s{wear}"); } }
+            }
         }
 
         /// <summary>Whether an outline crosses itself, and where. The tiny loops that a fold leaves in the crook of a joint do not count.</summary>

@@ -31,6 +31,7 @@ namespace Skel2D
                     if (!at.IsNum) { i.Error("expected a time, or [time, number or text]", "a value goes with its time: [[0.4, 12], [0.9, \"heavy\"]]"); continue; }
                     var e = new ClipEvent { Name = f.Key, Time = at.Num(0, 0, c.Length), Plain = !i.IsArr };
                     if (pair[1].IsStr) e.Text = pair[1].Str(); else if (pair[1].IsNum) e.Number = pair[1].Num(0); else if (!e.Plain) { pair[1].Error("an event can pass along a number or a text"); continue; }
+                    if ((double)at.V > c.Length) { last = e.Time; continue; } // Num has said so
                     if (c.Loop && e.Time == c.Length) { at.Error("the end of a looping clip is the same moment as its start", "write 0"); continue; }
                     if (e.Time <= last) { i.Error("event times must increase"); continue; }
                     last = e.Time; all.Add(e);

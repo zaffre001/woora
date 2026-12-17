@@ -46,6 +46,9 @@ namespace Skel2D
                 keys.RemoveAt(keys.Count - 1);
             }
             c.Order = keys.ToArray();
+            // keys of {} alone are of use: on an upper lane they bring the rig's own order back
+            if (keys.TrueForAll(k => k.Layers.SequenceEqual(Enumerable.Range(0, Layers.Count))) && n.Items().Exists(k => k.IsArr && k.Items()[1].V is JObj o && o.Keys.Count > 0))
+                n.Warn("the order changes nothing: every layer is moved to where it already is", "layers are listed from back to front");
         }
 
         /// <summary>The whole order that one key stands for: the rig's, with the moves applied as they are written.</summary>
