@@ -70,7 +70,7 @@ namespace Woora.Tests
             string L(string v) => Bones + ",\"layers\":[{\"name\":\"L\",\"at\":[100,100],\"bind\":\"a\",\"blend\":" + v + "}]";
             Error("misspelled mode", L("\"mulitply\""), "layers[0].blend", "unknown blend mode \"mulitply\"did you mean \"multiply\"?"); Error("a mode there is not", L("\"overlay\""), "layers[0].blend", "use normal, multiply, add or screen"); Error("an empty mode", L("\"\""), "layers[0].blend", "use normal, multiply, add or screen"); Error("no text", L("2"), "layers[0].blend", "expected text");
 
-            PsdTests();
+            PsdTests(); PsdInfoTests();
         }
 
         static void PsdTests()

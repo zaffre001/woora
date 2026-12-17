@@ -760,7 +760,7 @@ When the object is moved or turned, hair lags, then hangs toward the bottom of t
 
 | Command | What it does |
 |---|---|
-| `woora import picture.psd -o folder` | writes the layers as PNG and a starter rig |
+| `woora import picture.psd -o folder` | writes the layers as PNG and a starter rig, and names what it could not take over (below) |
 | `woora review rig.json` | `check`, `range`, `sheet`, `trace` and `shake` in one go: one report and one picture |
 | `woora diff before.json after.json` | tells what looks or moves differently after an edit, and what does not |
 | `woora check rig.json` | reports format errors and rigging problems as JSON |
@@ -774,6 +774,20 @@ When the object is moved or turned, hair lags, then hangs toward the bottom of t
 | `woora video rig.json --clip idle -o idle.mp4` | makes a video (`.mp4`, `.webm` with transparency, `.gif`) or, for `-o folder/`, a set of transparent PNGs. `--show` draws the same overlays as in `view` |
 | `woora looks rig.json` | draws every outfit and every expression of each group in one picture |
 | `woora atlas rig.json` | packs the layers into an atlas |
+
+What `import` does with a PSD (8-bit RGB):
+
+| In the PSD | In the rig |
+|---|---|
+| layer mask, opacity and fill, also those of folders | worked into the alpha of the PNG; the report says `maskInPicture` and `opacityInPicture` |
+| clipping to a layer | `clip` |
+| hidden layer, or a layer in a hidden folder | `"hidden": true` |
+| multiply, linear dodge (add), screen | `blend` |
+| other blend modes, and modes of folders | drawn as normal, listed under `blendModesLost` |
+| effects (shadow, stroke…), adjustment layers, feathered mask edges, blend-if, clipping to or of a folder, vector masks that are not in the pixels | not taken over, listed under `lost` |
+| layers without pixels | left out, listed under `emptyLayersSkipped` |
+
+The opacity of a folder is given to each layer in it, so where its layers overlap, more shows through than in the painting program. If `rig.json` is there already, only the PNGs are written: `clip` and `hidden` are then in the report alone.
 
 Every command that draws accepts `--wear outfit=casual,hat=none` and `--face smile`, or for each group `--face eyes=wink,mouth=smile`. `--show ik` marks limbs and targets, `--show helpers` the helper joints and the bones they follow, `--show areas` the areas and points, `--show vertices` the mesh vertices, and `--show forms` the points of the forms. What is off in the current outfit is not drawn.
 

@@ -11,7 +11,9 @@ namespace Woora.Cli
 
         /// <summary>The fields of two objects as one, so that what a rig does not use need not be named in its report. B may be null.</summary>
         sealed class Both { public object A, B; }
-        static IEnumerable<(string name, object value)> FieldsOf(object o) => o is Both b ? FieldsOf(b.A).Concat(b.B == null ? Enumerable.Empty<(string, object)>() : FieldsOf(b.B)) : o.GetType().GetProperties().Select(p => (p.Name, p.GetValue(o)));
+        /// <summary>An object whose fields are only known while running.</summary>
+        sealed class Fields { public List<(string, object)> All; }
+        static IEnumerable<(string name, object value)> FieldsOf(object o) => o is Fields f ? f.All : o is Both b ? FieldsOf(b.A).Concat(b.B == null ? Enumerable.Empty<(string, object)>() : FieldsOf(b.B)) : o.GetType().GetProperties().Select(p => (p.Name, p.GetValue(o)));
 
         static object InfoFaces()
         {

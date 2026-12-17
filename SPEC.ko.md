@@ -760,7 +760,7 @@ skel.Point("hand", out x, out y, out angle)       // 부착 점의 자리와 방
 
 | 명령 | 하는 일 |
 |---|---|
-| `woora import 그림.psd -o 폴더` | 레이어를 PNG로 꺼내고 시작용 리그를 쓴다 |
+| `woora import 그림.psd -o 폴더` | 레이어를 PNG로 꺼내고 시작용 리그를 쓴다. 옮기지 못한 것은 이름을 적어 알려 준다(아래) |
 | `woora review rig.json` | `check`, `range`, `sheet`, `trace`, `shake`를 한 번에 한다. 보고서 하나와 그림 한 장이 나온다 |
 | `woora diff 이전.json 이후.json` | 고친 뒤 모양이나 움직임이 달라진 것과 그대로인 것을 알려 준다 |
 | `woora check rig.json` | 형식 오류와 리깅 문제를 JSON으로 알려 준다 |
@@ -774,6 +774,20 @@ skel.Point("hand", out x, out y, out angle)       // 부착 점의 자리와 방
 | `woora video rig.json --clip idle -o idle.mp4` | 영상(`.mp4`, 투명한 `.webm`, `.gif`)을 만든다. `-o 폴더/`면 투명 PNG 묶음을 만든다. `--show`로 `view`와 같은 표시를 겹쳐 그린다 |
 | `woora looks rig.json` | 묶음마다 모든 의상과 표정을 한 장에 그린다 |
 | `woora atlas rig.json` | 레이어를 아틀라스로 묶는다 |
+
+`import`가 PSD(8비트 RGB)를 옮기는 방식:
+
+| PSD | 리그 |
+|---|---|
+| 레이어 마스크, 불투명도, 칠 불투명도(폴더에 건 것도) | PNG의 알파에 넣는다. 보고서에 `maskInPicture`, `opacityInPicture`로 나온다 |
+| 레이어에 건 클리핑 | `clip` |
+| 숨긴 레이어, 숨긴 폴더 안의 레이어 | `"hidden": true` |
+| 곱하기, 선형 닷지(추가), 스크린 | `blend` |
+| 다른 블렌드 모드, 폴더에 건 모드 | normal로 그리고 `blendModesLost`에 적는다 |
+| 효과(그림자, 획 등), 조정 레이어, 마스크 가장자리 페더, 혼합 조건(blend-if), 폴더에 걸거나 폴더를 거는 클리핑, 픽셀에 들어 있지 않은 벡터 마스크 | 옮기지 못하고 `lost`에 적는다 |
+| 픽셀이 없는 레이어 | 빼고 `emptyLayersSkipped`에 적는다 |
+
+폴더의 불투명도는 안의 레이어마다 따로 건다. 그래서 레이어가 겹친 곳은 그림 프로그램에서보다 더 비친다. `rig.json`이 이미 있으면 PNG만 새로 쓰므로, `clip`과 `hidden`은 보고서에만 나온다.
 
 그리는 명령에는 모두 `--wear outfit=casual,hat=none`과 `--face smile`을 줄 수 있다. 묶음마다 정하려면 `--face eyes=wink,mouth=smile`로 쓴다. `--show ik`는 팔다리와 목표를, `--show helpers`는 보조 관절과 그것이 따라가는 뼈, `--show areas`는 영역과 점, `--show vertices`는 메시 정점, `--show forms`는 form의 점을 표시한다. 지금 의상에서 꺼진 것은 그리지 않는다.
 
