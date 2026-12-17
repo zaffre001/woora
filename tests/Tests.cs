@@ -90,7 +90,7 @@ namespace Skel2D.Tests
             Error("two layers", Bones + ",\"layers\":[{\"name\":\"L\",\"at\":[0,0],\"bind\":\"a\"},{\"name\":\"L\",\"at\":[0,0],\"bind\":\"a\"}]", "layers[1]", "already a layer");
             Ok("a layer may share a bone's name", Load(Bones + ",\"layers\":[{\"name\":\"a\",\"at\":[0,0],\"bind\":\"a\"}]").Ok);
             Ok("bad JSON names the line", Rig.Load("{\n \"skel2d\": 1\n \"canvas\": 2 }", null).Issues[0].Message.Contains("line 3"));
-            IkTests(); SkinTests(); AtlasTests();
+            IkTests(); PhysicsTests(); SkinTests(); AtlasTests(); ShakeTests();
             Console.WriteLine($"{passed} passed, {failed} failed"); return failed == 0 ? 0 : 1;
         }
     }

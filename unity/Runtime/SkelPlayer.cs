@@ -23,6 +23,7 @@ namespace Skel2D
         public Color tint = Color.white;
         public float pixelsPerUnit = 100, speed = 1;
         [Tooltip("How much moving this object swings hair and cloth.")] public float inertia = 1;
+        [Tooltip("Turning this object swings hair and cloth too, and they hang toward the world's down.")] public bool feelTurning = true;
 
         /// <summary>The running figure: Skel.Set("blink", 1), Skel.Play("idle", 0.3f) ...</summary>
         public Skel Skel { get { if (skel == null) Build(); return skel; } }
@@ -30,6 +31,10 @@ namespace Skel2D
         public void Set(string name, float value) => Skel.Set(name, value);
         /// <summary>Change one group of clothes. null or "none" takes it off.</summary>
         public void Wear(string group, string option) => Skel.Wear(group, option);
+        /// <summary>Run, Hold (chains keep the shape they have now) or Off (chains are stiff).</summary>
+        public SkelPhysics Physics { get => Skel.Physics; set => Skel.Physics = value; }
+        /// <summary>Put hair and cloth to rest where the object is now. Call it after a teleport, which is then not felt.</summary>
+        public void ResetPhysics() { var s = Skel; last = transform.position; Turn(s); s.ResetPhysics(); }
         /// <summary>Put a bone's pivot at a place in the world, such as a foot on the ground.</summary>
         public void MoveTo(string bone, Vector3 world)
         {
@@ -44,7 +49,7 @@ namespace Skel2D
         struct Run { public Material Mat; public int First, Count; }
         enum Use { Draw, MaskOn, Masked, MaskOff }
 
-        Skel skel; Atlas sheet; Mesh mesh; bool stale, arranged; Vector3 last;
+        Skel skel; Atlas sheet; Mesh mesh; bool stale, arranged; Vector3 last; float angle; int side; // where the object was, and how it was turned, when skel was last told
         bool[] drawable, easy, shown;                          // per layer; easy: clipped in the shader, without the stencil
         Vertex[] verts; int[] tris; Piece[] pieces; Run[] runs; Material[][] lists; int vertCount, triCount, pieceCount, runCount;
         Material[] mats; readonly List<(Shader, Texture2D, Use)> held = new List<(Shader, Texture2D, Use)>();
@@ -54,7 +59,7 @@ namespace Skel2D
             new VertexAttributeDescriptor(VertexAttribute.TexCoord0, VertexAttributeFormat.Float32, 2), new VertexAttributeDescriptor(VertexAttribute.TexCoord1, VertexAttributeFormat.Float32, 4)
         };
 
-        void OnEnable() { if (skel == null && rig != null) Build(); last = transform.position; }
+        void OnEnable() { if (skel == null) { if (rig != null) Build(); } else ResetPhysics(); }
         void OnDisable() { Clear(); }
         void OnValidate() { stale = true; } // edited in the inspector
 
@@ -80,7 +85,7 @@ namespace Skel2D
             if (!r.Ok) return;
             var s = new Skel(r); if (!string.IsNullOrEmpty(clip)) s.Play(clip);
             foreach (var o in outfits) try { s.Wear(o.group, string.IsNullOrEmpty(o.option) ? null : o.option); } catch (ArgumentException e) { Debug.LogError($"{name}: {e.Message}", this); }
-            s.Settle();
+            last = transform.position; angle = 0; side = 0; Turn(s); s.Settle();
 
             int n = r.Layers.Count, nv = 0, nt = 0; drawable = new bool[n]; easy = new bool[n]; shown = new bool[n];
             foreach (var l in r.Layers)
@@ -159,13 +164,32 @@ namespace Skel2D
             }
         }
 
-        void LateUpdate() { if (!Application.isPlaying) { if (stale && rig != null) Build(); } else if (skel != null) Advance(Time.deltaTime); }
+        void LateUpdate() { if (!Application.isPlaying) { if (stale && rig != null) Build(); else if (skel != null && Turn(skel)) { skel.ResetPhysics(); Draw(); } } else if (skel != null) Advance(Time.deltaTime); }
 
         /// <summary>Move time forward and redraw. Called by itself every frame in play mode.</summary>
         public void Advance(float seconds)
         {
+            Turn(Skel); // first: Moved is along the axes the figure has after it
             var d = transform.InverseTransformVector(transform.position - last) * (pixelsPerUnit * inertia); last = transform.position;
             Skel.Moved(d.x, -d.y); Skel.Update(seconds * speed); Draw();
+        }
+
+        /// <summary>Tell the springs how far the object has turned about the figure's origin since the last time. False if it has not.</summary>
+        bool Turn(Skel s)
+        {
+            float was = angle; int old = side; if (!feelTurning) { angle = 0; side = 0; } else Facing(transform.localToWorldMatrix, ref angle, ref side);
+            float d = angle - was; d -= 360 * Mathf.Round(d / 360); if (d == 0) return false;
+            if (side != old) d += d > 0 ? 360 : -360; // mirrored in one go: more than a quarter turn is a jump, which the springs do not feel
+            s.Turned(d, s.Rig.Width * 0.5f, s.Rig.Height); return true;
+        }
+
+        /// <summary>The clockwise angle on screen of the object's up axis, in degrees, as the figure has it before it is mirrored, and side: -1 when it is mirrored, else 1.
+        /// A left-right flip of an upright figure is no turn. Both stay as they are while the figure is seen edge-on, where they say nothing.</summary>
+        static void Facing(in Matrix4x4 m, ref float angle, ref int side)
+        {
+            float det = m.m00 * m.m11 - m.m01 * m.m10, full = (m.m00 * m.m00 + m.m10 * m.m10 + m.m20 * m.m20) * (m.m01 * m.m01 + m.m11 * m.m11 + m.m21 * m.m21);
+            if (!(det * det > 1e-4f * full)) return;
+            side = det < 0 ? -1 : 1; angle = side * Mathf.Atan2(m.m01, m.m11) * Mathf.Rad2Deg;
         }
 
         public void Draw()

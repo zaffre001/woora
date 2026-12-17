@@ -21,31 +21,32 @@
   },
 
   "chains": {
-    // 앞쪽 머리. 앞머리는 뻣뻣하고 옆머리는 길게 늘어진다
+    // 앞쪽 머리. 앞머리는 뻣뻣하고 옆머리는 길게 늘어진다.
+    // limit은 세게 움직여도 앞머리가 눈을 덮지 않게 한다. 평소 움직임(초당 100px 아래)에는 걸리지 않는다
     "bangR": { "parent": "head", "path": [[520, 190], [505, 300], [510, 395]], "bones": 2, "depth": 14,
-               "spring": { "freq": 2.4, "soft": 0.8, "damping": 0.3, "hang": 0.1, "swing": 0.8, "wind": 1.5 } },
+               "spring": { "freq": 2.4, "soft": 0.8, "damping": 0.34, "hang": 0.1, "swing": 0.8, "wind": 1.5, "gravity": 4, "limit": 260 } },
     "bangC": { "parent": "head", "path": [[615, 190], [615, 300], [625, 385]], "bones": 2, "depth": 14,
-               "spring": { "freq": 2.2, "soft": 0.8, "damping": 0.3, "hang": 0.1, "swing": 0.8, "wind": 1.8 } },
+               "spring": { "freq": 2.2, "soft": 0.8, "damping": 0.32, "hang": 0.1, "swing": 0.8, "wind": 1.8, "gravity": 4, "limit": 240 } },
     "bangL": { "parent": "head", "path": [[700, 190], [760, 290], [798, 370], [770, 465]], "bones": 3, "depth": 14,
-               "spring": { "freq": 2.0, "soft": 0.7, "damping": 0.3, "hang": 0.1, "swing": 0.8, "wind": 1.8 } },
+               "spring": { "freq": 2.0, "soft": 0.7, "damping": 0.32, "hang": 0.1, "swing": 0.8, "wind": 1.8, "gravity": 6, "limit": 260 } },
     "lockR": { "parent": "head", "path": [[405, 300], [415, 450], [470, 600], [480, 720], [430, 830], [375, 930]], "bones": 7, "depth": 14,
-               "spring": { "freq": 1.25, "soft": 0.6, "damping": 0.28, "hang": 0.55, "swing": 1, "wind": 4 } },
+               "spring": { "freq": 1.3, "soft": 0.58, "damping": 0.35, "hang": 0.55, "swing": 1.1, "wind": 4.5, "gravity": 16, "stretch": 0.25, "limit": 800 } },
     "lockL": { "parent": "head", "path": [[845, 270], [835, 450], [815, 620], [805, 760], [875, 860], [905, 945]], "bones": 7, "depth": 14,
-               "spring": { "freq": 1.15, "soft": 0.6, "damping": 0.28, "hang": 0.55, "swing": 1, "wind": 4 } },
+               "spring": { "freq": 1.12, "soft": 0.6, "damping": 0.38, "hang": 0.55, "swing": 1.1, "wind": 4.5, "gravity": 16, "stretch": 0.25, "limit": 800 } },
     // 뒷머리
     "backR": { "parent": "head", "path": [[385, 330], [350, 600], [300, 850], [240, 1100], [240, 1280]], "bones": 7, "depth": { "offset": -10, "dome": -0.3 },
-               "spring": { "freq": 0.95, "soft": 0.55, "damping": 0.3, "hang": 0.75, "swing": 0.9, "wind": 3 } },
+               "spring": { "freq": 0.98, "soft": 0.52, "damping": 0.34, "hang": 0.75, "swing": 1, "wind": 3.5, "gravity": 14, "stretch": 0.2 } },
     "backC": { "parent": "head", "path": [[640, 400], [640, 1280]], "bones": 5, "depth": { "offset": -10, "dome": -0.3 },
-               "spring": { "freq": 0.9, "soft": 0.6, "damping": 0.35, "hang": 0.75, "swing": 0.8, "wind": 2 } },
+               "spring": { "freq": 0.9, "soft": 0.6, "damping": 0.38, "hang": 0.75, "swing": 0.9, "wind": 2, "gravity": 8, "stretch": 0.2 } },
     "backL": { "parent": "head", "path": [[900, 330], [950, 600], [1000, 850], [1060, 1100], [1060, 1280]], "bones": 7, "depth": { "offset": -10, "dome": -0.3 },
-               "spring": { "freq": 0.9, "soft": 0.55, "damping": 0.3, "hang": 0.75, "swing": 0.9, "wind": 3 } },
+               "spring": { "freq": 0.86, "soft": 0.55, "damping": 0.37, "hang": 0.75, "swing": 1, "wind": 3.5, "gravity": 14, "stretch": 0.2 } },
     // 리본
     "ribbon": { "parent": "head", "path": [[905, 350], [945, 420], [940, 500], [950, 565]], "bones": 3, "depth": { "offset": -20, "dome": 0 },
-               "spring": { "freq": 1.7, "soft": 0.7, "damping": 0.22, "hang": 0.4, "swing": 1.2, "wind": 5 } },
+               "spring": { "freq": 1.7, "soft": 0.7, "damping": 0.28, "hang": 0.4, "swing": 1.2, "wind": 5, "gravity": 12, "limit": 420 } },
     "tieR": { "parent": "chest", "path": [[655, 670], [610, 770], [575, 890]], "bones": 3,
-               "spring": { "freq": 1.3, "soft": 0.8, "damping": 0.3, "hang": 0.7, "swing": 0.8, "wind": 2 } },
+               "spring": { "freq": 1.3, "soft": 0.8, "damping": 0.3, "hang": 0.5, "swing": 0.7, "wind": 2, "gravity": 6, "limit": 240 } },
     "tieL": { "parent": "chest", "path": [[662, 670], [705, 770], [740, 890]], "bones": 3,
-               "spring": { "freq": 1.25, "soft": 0.8, "damping": 0.3, "hang": 0.7, "swing": 0.8, "wind": 2 } }
+               "spring": { "freq": 1.25, "soft": 0.8, "damping": 0.3, "hang": 0.5, "swing": 0.7, "wind": 2, "gravity": 6, "limit": 240 } }
   },
 
   "layers": [
