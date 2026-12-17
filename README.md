@@ -35,7 +35,7 @@ All but one of these come from one generated figure and one file, [examples/clau
 </tr>
 <tr>
 <td align="center" valign="top" width="33%"><img src="docs/features/turn.gif" width="240" alt="Head turn from one picture"><br><b>Head turn from one picture</b><br><code>volume</code> on the head bone<br><code>look</code></td>
-<td align="center" valign="top" width="33%"><img src="docs/features/face.gif" width="240" alt="Blinking and smiling"><br><b>Blinking and smiling</b><br><code>warps</code> for the lids, <code>shapes</code> for the mouth, other eyes swapped in while shut<br><code>smile</code></td>
+<td align="center" valign="top" width="33%"><img src="docs/features/face.gif" width="240" alt="Blinking and smiling"><br><b>Blinking and smiling</b><br><code>warps</code> for the lids, another drawing of the mouth swapped in while the eyes are shut<br><code>smile</code></td>
 <td align="center" valign="top" width="33%"><img src="docs/features/arm.gif" width="240" alt="Raised arm"><br><b>Raised arm</b><br>another drawing of the arm, a <code>hidden</code> layer that takes over<br><code>wave</code></td>
 </tr>
 <tr>
