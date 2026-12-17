@@ -60,17 +60,18 @@ namespace Woora
         /// <summary>The figure if it is there now. Does not build it, so a broken one is not tried again every frame.</summary>
         internal Skel Running => skel;
 
-        // Clip.xy: this point in the picture that clips, x = -1 for none. Clip.zw: 0..1 over the clipped picture's own mesh.
+        // Clip.xy: this point in the picture that clips, x = -1 for none, and 8 more for a layer that adds. Clip.zw: 0..1 over the clipped picture's own mesh.
         [StructLayout(LayoutKind.Sequential)] struct Vertex { public Vector3 Pos; public Color32 Color; public Vector2 Uv; public Vector4 Clip; }
         /// <summary>Part of the mesh: the triangles of Shape, showing the picture of Paint. They differ only for a clipped layer.</summary>
         struct Piece { public Layer Shape, Paint; public int Start; }
         struct Run { public Material Mat; public int First, Count; }
         enum Use { Draw, MaskOn, Masked, MaskOff }
+        enum Mix { Plain, Light, Multiply, Screen }            // Light: normal and add in one material, for a figure that has add. Any other keeps Plain
 
-        Skel skel; Atlas sheet; Mesh mesh; bool stale, arranged; Vector3 last; float angle; int side; // where the object was, and how it was turned, when skel was last told
+        Skel skel; Atlas sheet; Mesh mesh; bool stale, arranged, light; Vector3 last; float angle; int side; // where the object was, and how it was turned, when skel was last told
         bool[] drawable, easy, shown;                          // per layer; easy: clipped in the shader, without the stencil
         Vertex[] verts; int[] tris; Piece[] pieces; Run[] runs; Material[][] lists; int vertCount, triCount, pieceCount, runCount, orderSeen;
-        Material[] mats; readonly List<(Shader, Texture2D, Use)> held = new List<(Shader, Texture2D, Use)>();
+        Material[] mats; readonly List<(Shader, Texture2D, Use, Mix)> held = new List<(Shader, Texture2D, Use, Mix)>();
         static readonly VertexAttributeDescriptor[] Format =
         {
             new VertexAttributeDescriptor(VertexAttribute.Position, VertexAttributeFormat.Float32, 3), new VertexAttributeDescriptor(VertexAttribute.Color, VertexAttributeFormat.UNorm8, 4),
@@ -113,7 +114,7 @@ namespace Woora
                 var m = l.Clip < 0 ? null : r.Layers[l.Clip]; drawable[l.Index] = l.Count > 0 && (m == null || m.Count > 0); if (!drawable[l.Index]) continue;
                 easy[l.Index] = m != null && Rigid(r, l) && PageOf(l) == PageOf(m); nv += l.Count + (m == null ? 0 : m.Count); nt += l.Tris.Length + (m == null ? 0 : m.Tris.Length);
             }
-            verts = new Vertex[nv]; tris = new int[nt]; pieces = new Piece[2 * n]; runs = new Run[3 * n]; lists = new Material[3 * n + 1][]; mats = new Material[4 * sheet.Pages.Count]; arranged = false;
+            verts = new Vertex[nv]; tris = new int[nt]; pieces = new Piece[2 * n]; runs = new Run[3 * n]; lists = new Material[3 * n + 1][]; mats = new Material[16 * sheet.Pages.Count]; arranged = false; light = r.Layers.Exists(l => l.Blend == Blend.Add);
             mesh = new Mesh { name = rig.name, hideFlags = HideFlags.HideAndDontSave, indexFormat = nv > 65535 ? IndexFormat.UInt32 : IndexFormat.UInt16 };
             mesh.MarkDynamic(); mesh.SetVertexBufferParams(nv, Format); mesh.SetVertexBufferData(verts, 0, 0, nv); // Unity reads the buffer before the first Draw fills it
             if (isActiveAndEnabled) GetComponent<MeshFilter>().sharedMesh = mesh; // built while it is off, it is shown once it is on
@@ -131,19 +132,27 @@ namespace Woora
         // ---- materials, shared by every player that shows the same page ----
 
         sealed class Shared { public Material Mat; public int Uses; }
-        static readonly Dictionary<(Shader, Texture2D, Use), Shared> pool = new Dictionary<(Shader, Texture2D, Use), Shared>();
-        Material Mat(int page, Use use)
+        static readonly Dictionary<(Shader, Texture2D, Use, Mix), Shared> pool = new Dictionary<(Shader, Texture2D, Use, Mix), Shared>();
+        Material Mat(int page, Use use, Mix mix = Mix.Plain)
         {
-            int i = 4 * page + (int)use; if (mats[i] != null) return mats[i];
-            var k = (shader != null ? shader : Shader.Find("Woora/Layer"), pages[page], use);
+            int i = 16 * page + 4 * (int)mix + (int)use; if (mats[i] != null) return mats[i];
+            var k = (shader != null ? shader : Shader.Find("Woora/Layer"), pages[page], use, mix);
             if (!pool.TryGetValue(k, out var p))
             {
                 p = pool[k] = new Shared { Mat = new Material(k.Item1) { name = pages[page].name, mainTexture = pages[page], hideFlags = HideFlags.HideAndDontSave } };
                 if (use == Use.Masked) p.Mat.SetFloat("_StencilComp", (float)CompareFunction.Equal);
                 if (use == Use.MaskOn || use == Use.MaskOff) { p.Mat.EnableKeyword("SKEL_MASK"); p.Mat.SetFloat("_ColorMask", 0); p.Mat.SetFloat("_StencilOp", (float)(use == Use.MaskOn ? StencilOp.Replace : StencilOp.Zero)); }
+                if (mix != Mix.Plain)
+                {
+                    p.Mat.EnableKeyword("SKEL_BLEND"); void Set(string name, BlendMode how) => p.Mat.SetFloat(name, (float)how);
+                    Set("_SrcBlend", mix == Mix.Multiply ? BlendMode.DstColor : BlendMode.One); if (mix == Mix.Screen) Set("_DstBlend", BlendMode.OneMinusSrcColor);
+                    if (mix == Mix.Multiply) { Set("_SrcAlpha", BlendMode.Zero); Set("_DstAlpha", BlendMode.One); } // where nothing is below, there is nothing to darken
+                }
             }
             p.Uses++; held.Add(k); return mats[i] = p.Mat;
         }
+
+        Mix MixOf(Layer l) => l.Blend == Blend.Multiply ? Mix.Multiply : l.Blend == Blend.Screen ? Mix.Screen : light ? Mix.Light : Mix.Plain;
 
         // ---- the mesh ----
 
@@ -174,7 +183,7 @@ namespace Woora
 
         void Add(Layer shape, Layer paint, Use use)
         {
-            var mat = Mat(PageOf(paint), use); pieces[pieceCount++] = new Piece { Shape = shape, Paint = paint, Start = vertCount };
+            var mat = Mat(PageOf(paint), use, use == Use.MaskOn ? Mix.Plain : MixOf(paint)); float add = paint.Blend == Blend.Add ? 8 : 0; pieces[pieceCount++] = new Piece { Shape = shape, Paint = paint, Start = vertCount };
             if (runCount > 0 && runs[runCount - 1].Mat == mat && use != Use.MaskOn) runs[runCount - 1].Count += shape.Tris.Length;
             else runs[runCount++] = new Run { Mat = mat, First = triCount, Count = shape.Tris.Length };
             for (int i = 0; i < shape.Tris.Length; i++) tris[triCount++] = shape.Tris[i] + vertCount;
@@ -182,7 +191,7 @@ namespace Woora
             for (int i = 0; i < shape.Count; i++)
             {
                 ref var v = ref verts[vertCount++]; var uv = new Vector2((e.X + shape.Uv[2 * i]) / p.W, 1 - (e.Y + shape.Uv[2 * i + 1]) / p.H);
-                v.Uv = uv; v.Clip = clipped ? new Vector4(uv.x, uv.y, 0, 0) : new Vector4(-1, 0, 0, 0);
+                v.Uv = uv; v.Clip = clipped ? new Vector4(uv.x + add, uv.y, 0, 0) : new Vector4(add - 1, 0, 0, 0);
             }
         }
 

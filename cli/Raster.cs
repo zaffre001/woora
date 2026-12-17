@@ -105,13 +105,19 @@ namespace Woora.Cli
                             if (outMask != null) { outMask[p] += A * (1 - outMask[p]); continue; }
                             int d = 4 * p; float r = 1 - A;
                             for (int ch = 0; ch < 3; ch++)
-                                fb[d + ch] = fb[d + ch] * r + ((i00 < 0 ? 0 : P[i00 + ch] * m00) + (i10 < 0 ? 0 : P[i10 + ch] * m10) + (i01 < 0 ? 0 : P[i01 + ch] * m01) + (i11 < 0 ? 0 : P[i11 + ch] * m11)) * k;
+                            {
+                                float S = ((i00 < 0 ? 0 : P[i00 + ch] * m00) + (i10 < 0 ? 0 : P[i10 + ch] * m10) + (i01 < 0 ? 0 : P[i01 + ch] * m01) + (i11 < 0 ? 0 : P[i11 + ch] * m11)) * k;
+                                fb[d + ch] = l.Blend == Blend.Normal ? fb[d + ch] * r + S : Mix(l.Blend, fb[d + ch], fb[d + 3], S, A);
+                            }
                             fb[d + 3] = fb[d + 3] * r + A;
                         }
                     }
                 }
             });
         }
+        /// <summary>One colour of the layer, S, over what is below, D, both multiplied by their alphas a and b. These are the W3C formulas: where nothing is below, every
+        /// mode shows the layer as it is. Only add is cut off after the sum and not before, as a graphics card does it.</summary>
+        static float Mix(Blend how, float D, float b, float S, float a) => how == Blend.Multiply ? D * (1 - a) + S * D + S * (1 - b) : how == Blend.Add ? Math.Min(b + a * (1 - b), D + S) : D + S - S * D;
         static int Own(long ex, long ey) => ex > 0 || ex == 0 && ey > 0 ? 0 : 1;  // an edge belongs to one of its two triangles
         static int At(Tex t, int x, int y) => x < 0 || y < 0 || x >= t.W || y >= t.H ? -1 : 4 * (y * t.W + x);
     }

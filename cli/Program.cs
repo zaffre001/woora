@@ -48,7 +48,7 @@ Shared options
         static Dictionary<string, string> opt = new Dictionary<string, string>();
         static readonly string[] Known = { "o", "set", "clip", "t", "only", "frames", "points", "gain", "fps", "loops", "crop", "size", "bg", "layers", "hide", "show", "wear", "max", "pad", "pot", "over", "hit" };
 
-        static int Main(string[] argv)
+        internal static int Main(string[] argv)
         {
             CultureInfo.DefaultThreadCurrentCulture = CultureInfo.CurrentCulture = CultureInfo.InvariantCulture;
             Console.OutputEncoding = new UTF8Encoding(false);
@@ -149,26 +149,30 @@ Shared options
         // ---- commands ----
         static int Import(string src)
         {
-            string dir = Opt("o") ?? throw new Fail("import needs -o <folder>"); var layers = new List<PsdLayer>(); int W, H;
+            string dir = Opt("o") ?? throw new Fail("import needs -o <folder>"); var layers = new List<PsdLayer>(); var folders = new List<PsdLayer>(); int W, H;
             if (Directory.Exists(src))
             {
                 W = H = 0;
                 foreach (var f in Directory.GetFiles(src, "*.png").OrderBy(x => x, StringComparer.Ordinal)) { var p = Png.Read(f); W = Math.Max(W, p.W); H = Math.Max(H, p.H); layers.Add(new PsdLayer { Name = Path.GetFileNameWithoutExtension(f), Image = p }); }
                 if (layers.Count == 0) throw new Fail("the folder has no PNG files");
             }
-            else if (File.Exists(src)) layers = Psd.Read(src, out W, out H); else throw new Fail($"no file or folder at {src}");
+            else if (File.Exists(src)) layers = Psd.Read(src, out W, out H, folders); else throw new Fail($"no file or folder at {src}");
             string rigPath = Path.Combine(dir, "rig.json"); bool keep = File.Exists(rigPath);
-            Directory.CreateDirectory(Path.Combine(dir, "layers")); var used = new HashSet<string>(); var rows = new List<string>(); var list = new List<object>(); var empty = new List<string>();
+            Directory.CreateDirectory(Path.Combine(dir, "layers")); var used = new HashSet<string>(); var rows = new List<string>(); var list = new List<object>(); var empty = new List<string>(); var lost = new List<string>();
             foreach (var l in layers)
             {
                 string name = l.Name.Replace('.', '_').Trim(); if (name.Length == 0) name = "layer"; string u = name; for (int k = 2; !used.Add(u); k++) u = $"{name} {k}";
                 var b = l.Image.Bounds(); if (b == null) { empty.Add(u); continue; }
                 string png = string.Concat(u.Select(c => c < 32 || " <>:\"/\\|?*".IndexOf(c) >= 0 ? '_' : c)) + ".png";
                 Png.Write(Path.Combine(dir, "layers", png), l.Image.Cut(b[0], b[1], b[2], b[3])); int x = l.X + b[0], y = l.Y + b[1];
-                rows.Add($"    {{ \"name\": {Quote(u)}, \"image\": {Quote(png)}, \"at\": [{x}, {y}], \"bind\": \"root\" }}"); list.Add(new { name = u, image = png, at = new[] { x, y }, size = new[] { b[2], b[3] }, hidden = l.Hidden });
+                string blend = Psd.Blend(l.Mode, out string mode); if (blend == null) { blend = "normal"; lost.Add($"layer \"{u}\": {mode}"); }
+                rows.Add($"    {{ \"name\": {Quote(u)}, \"image\": {Quote(png)}, \"at\": [{x}, {y}], \"bind\": \"root\"{(blend == "normal" ? "" : $", \"blend\": \"{blend}\"")} }}");
+                if (blend == "normal") list.Add(new { name = u, image = png, at = new[] { x, y }, size = new[] { b[2], b[3] }, hidden = l.Hidden }); else list.Add(new { name = u, image = png, at = new[] { x, y }, size = new[] { b[2], b[3] }, hidden = l.Hidden, blend });
             }
             if (!keep) File.WriteAllText(rigPath, $"{{\n  \"woora\": 1,\n  \"canvas\": [{W}, {H}],\n  \"images\": \"layers\",\n  \"bones\": {{\n    \"root\": {{ \"at\": [{W / 2}, {H}] }}\n  }},\n  \"layers\": [\n{string.Join(",\n", rows)}\n  ]\n}}\n");
-            Out(new { rig = rigPath, rigWritten = !keep, canvas = new[] { W, H }, emptyLayersSkipped = empty, layersBackToFront = list }); return 0;
+            foreach (var f in folders) if (Psd.Blend(f.Mode, out string mode) != "normal") lost.Add($"folder \"{f.Name}\": {mode}");
+            if (lost.Count == 0) Out(new { rig = rigPath, rigWritten = !keep, canvas = new[] { W, H }, emptyLayersSkipped = empty, layersBackToFront = list });
+            else Out(new { rig = rigPath, rigWritten = !keep, canvas = new[] { W, H }, emptyLayersSkipped = empty, blendModesLost = lost, note = "a rig has no such blend modes, and folders have none, so these are drawn as normal. Choose multiply, add or screen for a layer, or paint the effect into the picture", layersBackToFront = list }); return 0;
         }
         static string Quote(string s) { var b = new StringBuilder(); Write(b, s, 0); return b.ToString(); }
 
@@ -180,7 +184,7 @@ Shared options
                 canvas = new[] { rig.Width, rig.Height },
                 bones = rig.Bones.Where(b => b.Chain == null && b.Helper == null).Select(b => new { name = b.Name, parent = b.Parent < 0 ? null : rig.Bones[b.Parent].Name, channels = string.Join(" ", Rig.BoneChannels.Take(b.Volume == null ? 5 : 7)) }),
                 chains = rig.Chains.Select(c => new { name = c.Name, parent = rig.Bones[rig.Bones[c.First].Parent].Name, bones = c.Count, length = MathF.Round(c.Length), channels = string.Join(" ", Rig.ChainChannels) }),
-                layers = rig.Layers.Select(l => new { name = l.Name, at = new[] { l.X, l.Y }, size = new[] { l.W, l.H }, vertices = l.Count, boundTo = string.Join(" ", Bound(l)), clip = l.Clip < 0 ? null : rig.Layers[l.Clip].Name }),
+                layers = rig.Layers.Select(InfoLayer),
                 ik = InfoIk(),
                 helpers = InfoHelpers(),
                 skins = InfoSkins(),
@@ -194,6 +198,11 @@ Shared options
                 clips = rig.Clips.Values.Select(c => new { name = c.Name, length = c.Length, loop = c.Loop, tracks = string.Join(" ", c.Tracks.Select(t => t.Name)), events = InfoEvents(c), order = InfoOrder(c) })
             });
             return 0;
+        }
+        static object InfoLayer(Layer l)
+        {
+            var at = new[] { l.X, l.Y }; var size = new[] { l.W, l.H }; string boundTo = string.Join(" ", Bound(l)), clip = l.Clip < 0 ? null : rig.Layers[l.Clip].Name;
+            return l.Blend == Blend.Normal ? new { name = l.Name, at, size, vertices = l.Count, boundTo, clip } : (object)new { name = l.Name, at, size, vertices = l.Count, boundTo, clip, blend = l.Blend.ToString().ToLowerInvariant() };
         }
         static IEnumerable<string> Bound(Layer l) { var s = new List<string>(); for (int i = 0; i < 4 * l.Count; i++) if (l.Weight[i] > 0.001f) { var b = rig.Bones[l.BoneIx[i]]; string n = b.Chain?.Name ?? b.Name; if (!s.Contains(n)) s.Add(n); } return s; }
 
