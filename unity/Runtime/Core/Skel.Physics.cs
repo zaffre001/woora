@@ -80,7 +80,7 @@ namespace Skel2D
                 for (int i = 0; i < px.Length; i++)
                 {
                     px[i] -= x; py[i] -= y; Rotate(ref px[i], ref py[i]); px[i] += x + pushX; py[i] += y + pushY;
-                    Rotate(ref vx[i], ref vy[i]); Rotate(ref ax[i], ref ay[i]); slack[i] = Fresh;
+                    Rotate(ref vx[i], ref vy[i]); Rotate(ref ax[i], ref ay[i]); slack[i] = Fresh; if (facing.Length > 0) facing[i] += turn;
                 }
                 Land(); originX += pushX; originY += pushY;
             }

@@ -9,15 +9,35 @@
     "chest": { "parent": "root", "at": [640, 1240], "tip": [655, 690],
                "volume": { "center": [650, 960], "radius": [430, 420, 130] } },
     "ribs":  { "parent": "chest", "at": [650, 1180], "tip": [650, 900] },
-    "shoulderR": { "parent": "chest", "at": [520, 720], "tip": [330, 720] },
-    "shoulderL": { "parent": "chest", "at": [790, 720], "tip": [1010, 720] },
+    "shoulderR": { "parent": "girdle", "at": [520, 720], "tip": [330, 720] },
+    "shoulderL": { "parent": "girdle", "at": [790, 720], "tip": [1010, 720] },
     "neck":  { "parent": "chest", "at": [668, 660], "tip": [662, 570] },
     "head":  { "parent": "neck", "at": [662, 560], "tip": [620, 60],
                "volume": { "center": [635, 340], "radius": [300, 360, 200] } },
-    "browR": { "parent": "head", "at": [506, 335], "depth": 10 },
-    "browL": { "parent": "head", "at": [714, 298], "depth": 10 },
     "irisR": { "parent": "head", "at": [546, 415] },
     "irisL": { "parent": "head", "at": [733, 378] }
+  },
+
+  // 동작에 넣지 않아도 스스로 움직인다. 비교: view --set headTilt=8,collar.mix=-1
+  "helpers": {
+    // 어깨선. 고개를 기울이면 그쪽 어깨가 마중 나오고, 고개를 돌리면 조금 따라 나간다
+    "girdle": { "parent": "chest", "at": [655, 760], "tip": [655, 690], "rotate": { "head": -0.3 },
+                "react": [{ "from": "head.turn", "to": "x", "keys": [[-12, -7], [0, 0], [12, 7]] }, { "from": "head.nod", "to": "y", "keys": [[-8, -5], [0, 0], [8, 6]] }] },
+    // 눈썹은 눈동자를 따라간다. 위를 보면 많이 올라가고 아래를 보면 조금 내려온다
+    "browR": { "parent": "head", "at": [506, 335], "depth": 10,
+               "react": [{ "from": "irisR.y", "to": "y", "keys": [[-3, -8], [0, 0], [3, 3]] }, { "from": "irisR.x", "to": "x", "keys": [[-5, -2], [0, 0], [5, 2]] }] },
+    "browL": { "parent": "head", "at": [714, 298], "depth": 10,
+               "react": [{ "from": "irisL.y", "to": "y", "keys": [[-3, -8], [0, 0], [3, 3]] }, { "from": "irisL.x", "to": "x", "keys": [[-5, -2], [0, 0], [5, 2]] }] },
+    // 목 깃은 목과 머리가 기울어진 것의 일부만 따라간다
+    "collar":  { "parent": "chest", "at": [668, 650], "tip": [664, 580], "rotate": { "neck": 0.5, "head": 0.2 }, "place": { "head": 0.15 } },
+    // KGC2010 발표의 어깨 구성. 승모근은 목과 어깨 사이에 있으면서 어깨를 바라보고, 흉근은 어깨를 바라보기만 한다. 나머지는 부모인 chest를 따른다
+    "trapR": { "parent": "chest", "at": [590, 690], "tip": [530, 705], "place": { "shoulderR": 0.5 }, "aim": { "target": "shoulderR", "mix": 0.5 } },
+    "trapL": { "parent": "chest", "at": [735, 690], "tip": [785, 705], "place": { "shoulderL": 0.5 }, "aim": { "target": "shoulderL", "mix": 0.5 } },
+    "pecR":  { "parent": "chest", "at": [640, 900], "tip": [560, 780], "aim": { "target": "shoulderR", "mix": 0.35 } },
+    "pecL":  { "parent": "chest", "at": [660, 900], "tip": [750, 780], "aim": { "target": "shoulderL", "mix": 0.35 } },
+    // 헐렁한 소매는 어깨보다 조금 늦게 온다
+    "sleeveR": { "parent": "shoulderR", "at": [322, 960], "tip": [322, 1100], "spring": { "freq": 2.2, "damping": 0.45, "max": 9, "sag": 3 } },
+    "sleeveL": { "parent": "shoulderL", "at": [992, 960], "tip": [992, 1100], "spring": { "freq": 2.0, "damping": 0.45, "max": 9, "sag": 3 } }
   },
 
   "chains": {
@@ -56,14 +76,16 @@
     { "name": "neck", "image": "neck.png", "at": [586, 462], "bind": { "base": "chest", "zones": { "neck": [665, 480, 400, 190] } } },
     { "name": "body", "image": "body.png", "at": [282, 563],
       "bind": { "base": "chest", "zones": {
-        "neck": [668, 560, 170, 110],
+        "collar": [668, 590, 170, 110], "sleeveR": [322, 980, 75, 230], "sleeveL": [992, 980, 75, 230],
+        "trapR": [550, 690, 110, 70], "trapL": [780, 690, 110, 70], "pecR": [500, 830, 150, 130], "pecL": [810, 830, 150, 130],
         "shoulderR": [330, 760, 230, 320], "shoulderL": [1005, 760, 230, 320],
         "ribs": [650, 1000, 330, 260],
         "tieR_2": [610, 780, 60, 80], "tieR_3": [578, 885, 60, 90],
         "tieL_2": [712, 780, 60, 80], "tieL_3": [738, 885, 60, 90] } }, "mesh": 22 },
     { "name": "body navy", "image": "body_navy.png", "at": [282, 563],
       "bind": { "base": "chest", "zones": {
-        "neck": [668, 560, 170, 110],
+        "collar": [668, 590, 170, 110], "sleeveR": [322, 980, 75, 230], "sleeveL": [992, 980, 75, 230],
+        "trapR": [550, 690, 110, 70], "trapL": [780, 690, 110, 70], "pecR": [500, 830, 150, 130], "pecL": [810, 830, 150, 130],
         "shoulderR": [330, 760, 230, 320], "shoulderL": [1005, 760, 230, 320],
         "ribs": [650, 1000, 330, 260],
         "tieR_2": [610, 780, 60, 80], "tieR_3": [578, 885, 60, 90],
@@ -117,6 +139,7 @@
     "lookX":  { "range": [-1, 1], "drive": { "irisR.x": 5, "irisL.x": 5 } },
     "lookY":  { "range": [-1, 1], "drive": { "irisR.y": 3, "irisL.y": 3 } },
     "breath": { "range": [0, 1], "drive": { "chest.sy": 0.007, "ribs.sx": 0.012, "ribs.sy": 0.012, "shoulderR.y": -3, "shoulderL.y": -3, "shoulderR.rot": 0.8, "shoulderL.rot": -0.8 } },
+    "shrug":  { "range": [0, 1], "drive": { "shoulderR.y": -24, "shoulderL.y": -24, "shoulderR.rot": 3, "shoulderL.rot": -3 } },
     "headTurn": { "range": [-12, 12], "drive": { "head.turn": 1, "neck.rot": 0.08 } },
     "headNod":  { "range": [-8, 8], "drive": { "head.nod": 1 } },
     "headTilt": { "range": [-8, 8], "drive": { "head.rot": 0.65, "neck.rot": 0.35 } }
@@ -139,6 +162,41 @@
         "chest.rot":  { "wave": [[0.45, 1, 0.1]], "noise": { "amp": 0.15, "cycles": [2, 3], "seed": 2 } },
         "root.x":     { "wave": [[3, 1, 0.12]] },
         "wind":       { "base": 0.15, "noise": { "amp": 0.75, "cycles": [1, 4], "seed": 12 } }
+      }
+    },
+    // 3초. 어깨를 으쓱했다 내린다. 승모근, 흉근, 깃, 소매는 여기에 없다
+    "shrug": {
+      "length": 3, "loop": true,
+      "tracks": {
+        "shrug":    { "keys": [[0.3, 0], [0.8, 1], [1.4, 1], [2.1, 0]] },
+        "headTilt": { "keys": [[0.3, 0], [0.9, 4], [1.5, 4], [2.3, 0]] },
+        "headNod":  { "keys": [[0.3, 0], [0.9, 2], [2.1, 0]] },
+        "blink":    { "pulse": { "at": [0.6], "shape": [[0, 0], [0.09, 1], [0.13, 1], [0.32, 0]] } }
+      }
+    },
+    // 6초. 시선이 먼저 가고 고개가 따라간다. 움직임은 이것뿐이고 눈썹, 어깨선, 깃, 소매, 머리카락은 스스로 따라온다
+    "gaze": {
+      "length": 6, "loop": true,
+      "tracks": {
+        "lookX":    { "keys": [[0.3, 0], [0.55, 1], [1.6, 0.5], [2.6, 0.5], [2.85, -1], [3.9, -0.5], [5, -0.5], [5.4, 0]] },
+        "lookY":    { "keys": [[0.3, 0], [0.55, -1], [1.6, -0.7], [2.6, -0.7], [2.85, 0.8], [3.9, 0.5], [5, 0.5], [5.4, 0]] },
+        "headTurn": { "keys": [[0.4, 0], [1.4, 10], [2.7, 10], [3.8, -10], [5, -10], [5.8, 0]] },
+        "headNod":  { "keys": [[0.4, 0], [1.4, -5], [2.7, -5], [3.8, 5], [5, 5], [5.8, 0]] },
+        "headTilt": { "keys": [[0.5, 0], [1.6, 7], [2.8, 7], [4, -7], [5, -7], [5.9, 0]] },
+        "blink":    { "pulse": { "at": [0.35, 2.65, 5.1], "shape": [[0, 0], [0.09, 1], [0.13, 1], [0.32, 0]] } }
+      }
+    },
+    // 4초. 몸을 좌우로 싣고 고개를 기울인다. 깃, 소매, 머리카락은 따라올 뿐 여기에 없다
+    "sway": {
+      "length": 4, "loop": true,
+      "tracks": {
+        "root.x":    { "wave": [[16, 1, 0]] },
+        "chest.rot": { "wave": [[1.6, 1, 0.04]] },
+        "chest.turn": { "wave": [[3, 1, 0.05]] },
+        "headTilt":  { "wave": [[6, 1, 0.45]] },
+        "headTurn":  { "wave": [[5, 1, 0.1]] },
+        "breath":    { "base": 0.5, "wave": [[0.5, 1, 0.75]] },
+        "blink":     { "pulse": { "at": [1.1, 3.2], "shape": [[0, 0], [0.09, 1], [0.13, 1], [0.32, 0]] } }
       }
     }
   }

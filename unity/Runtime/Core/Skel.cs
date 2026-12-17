@@ -37,7 +37,7 @@ namespace Skel2D
             manual = new float[rig.ChannelCount + rig.Controls.Count];
             rot = new float[n];
             sinT = new float[n]; cosT = new float[n]; sinN = new float[n]; cosN = new float[n];
-            StartPhysics(); StartIk(); StartSkins();
+            StartPhysics(); StartIk(); StartHelpers(); StartSkins();
             verts = new float[rig.Layers.Count][]; dirty = new bool[verts.Length];
             for (int i = 0; i < verts.Length; i++) verts[i] = new float[2 * rig.Layers[i].Count];
             Refresh();
@@ -123,7 +123,7 @@ namespace Skel2D
             return v;
         }
 
-        void Simulate() { Array.Copy(angle, prevAngle, angle.Length); Array.Copy(stretch, prevStretch, stretch.Length); Evaluate(0); Pose(true, 1); primed = true; }
+        void Simulate() { Array.Copy(angle, prevAngle, angle.Length); Array.Copy(stretch, prevStretch, stretch.Length); Array.Copy(softX, prevSoftX, softX.Length); Array.Copy(softY, prevSoftY, softY.Length); Evaluate(0); Pose(true, 1); primed = true; }
 
         /// <summary>Pose for drawing: clip at the exact time, springs between their last two steps.</summary>
         void Refresh()
@@ -169,9 +169,15 @@ namespace Skel2D
                 else
                 {
                     if (b.Ik != null) SolveIk(b.Ik, gx, gy);
-                    r += ikTurn[i]; rot[i] = parentRot + r;
-                    float s = MathF.Sin(r), k = MathF.Cos(r), sx = 1 + Channels[c + 3], sy = 1 + Channels[c + 4];
+                    Aid aid = default; if (b.Helper != null) { aid = Assist(b, simulate, blend, parentRot, ref gx, ref gy); r += aid.Rot; } else r += ikTurn[i];
+                    rot[i] = parentRot + r;
+                    float s = MathF.Sin(r), k = MathF.Cos(r), sx = 1 + Channels[c + 3] + aid.Sx, sy = 1 + Channels[c + 4] + aid.Sy;
                     m.A = k * sx; m.B = s * sx; m.C = -s * sy; m.D = k * sy;
+                    if (aid.Long != 0)
+                    {
+                        float dx = aid.Ux, dy = aid.Uy, ex = aid.Long * (m.A * dx + m.C * dy), ey = aid.Long * (m.B * dx + m.D * dy), wx = aid.Wide * (m.C * dx - m.A * dy), wy = aid.Wide * (m.D * dx - m.B * dy);
+                        m.A += ex * dx - wx * dy; m.B += ey * dx - wy * dy; m.C += ex * dy + wx * dx; m.D += ey * dy + wy * dx;
+                    }
                     if (p >= 0)
                     {
                         var q = World[p]; float A = q.A * m.A + q.C * m.B, B = q.B * m.A + q.D * m.B, C = q.A * m.C + q.C * m.D, D = q.B * m.C + q.D * m.D;

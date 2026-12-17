@@ -1,0 +1,65 @@
+{
+  "skel2d": 1,
+  "canvas": [640, 600],
+  "images": "layers",
+  "notes": "Helper joints. Clips move only body, head, upper and lower; elbows, biceps, neck and belly follow by themselves. Each arm is one picture. R is on the right of the screen. Compare: view --set curlR=1,elbowR.mix=-1,bicepsR.mix=-1",
+
+  "bones": {
+    "root":   { "at": [320, 560], "tip": [320, 520] },
+    "body":   { "parent": "root", "at": [320, 500], "tip": [320, 270] },
+    "head":   { "parent": "body", "at": [320, 250], "tip": [320, 100] },
+    "upperR": { "parent": "body", "at": [415, 300], "tip": [505, 300] },
+    "lowerR": { "parent": "upperR", "at": [505, 271], "tip": [600, 300] },
+    "upperL": { "parent": "body", "at": [225, 300], "tip": [135, 300] },
+    "lowerL": { "parent": "upperL", "at": [135, 271], "tip": [40, 300] }
+  },
+
+  "helpers": {
+    // on the pivot of the forearm, at the inside of the elbow: rounds the fold off with a curve and fills out the other side
+    "elbowR": { "parent": "upperR", "at": [505, 271], "tip": [505, 241], "bend": "lowerR" },
+    "elbowL": { "parent": "upperL", "at": [135, 271], "tip": [135, 241], "bend": "lowerL" },
+    // swells as the arm folds
+    "bicepsR": { "parent": "upperR", "at": [455, 300], "tip": [455, 270], "react": [{ "from": "lowerR.rot", "to": "sy", "keys": [[-130, 0.2], [0, 0]] }] },
+    "bicepsL": { "parent": "upperL", "at": [185, 300], "tip": [185, 270], "react": [{ "from": "lowerL.rot", "to": "sy", "keys": [[0, 0], [130, 0.2]] }] },
+    // between body and head
+    "neck":   { "parent": "body", "at": [320, 258], "tip": [320, 230], "place": { "head": 0.5 }, "rotate": { "head": 0.5 } },
+    // a little soft: lags and comes back, hardly swinging through
+    "belly":  { "parent": "body", "at": [320, 415], "tip": [320, 385], "spring": { "freq": 3.4, "damping": 0.4, "swing": 0.7, "max": 8, "sag": 4 } }
+  },
+
+  "layers": [
+    { "name": "legs", "at": [212, 470], "bind": "root" },
+    { "name": "body", "at": [196, 242], "bind": { "base": "body", "zones": { "belly": [320, 420, 130, 125] } } },
+    { "name": "arm R", "image": "arm_R.png", "at": [381, 260], "mesh": 4, "bind": { "base": "upperR", "limb": ["elbowR", "lowerR"], "fade": 50, "zones": { "bicepsR": [455, 300, 45, 60] } } },
+    { "name": "arm L", "image": "arm_L.png", "at": [14, 260], "mesh": 4, "bind": { "base": "upperL", "limb": ["elbowL", "lowerL"], "fade": 50, "zones": { "bicepsL": [185, 300, 45, 60] } } },
+    { "name": "scarf", "at": [236, 236], "bind": "neck" },
+    { "name": "head", "at": [212, 66], "bind": "head" }
+  ],
+
+  "controls": {
+    "curlR": { "range": [0, 1], "drive": { "lowerR.rot": -90 } },
+    "curlL": { "range": [0, 1], "drive": { "lowerL.rot": 90 } }
+  },
+
+  "clips": {
+    "flex": {
+      "length": 3,
+      "tracks": {
+        "curlR": { "keys": [[0, 0], [0.7, 1], [1.2, 1], [1.8, 0]] },
+        "curlL": { "delay": 1.5, "keys": [[0, 0], [0.7, 1], [1.2, 1], [1.8, 0]] },
+        "upperR.rot": 14, "upperL.rot": -14,
+        "head.rot": { "wave": [[4, 1, 0.1]] }
+      }
+    },
+    "bounce": {
+      "length": 1.6,
+      "tracks": {
+        "body.y": { "wave": [[9, 2, 0]] },
+        "body.rot": { "wave": [[2.5, 1, 0]] },
+        "head.y": { "wave": [[3, 2, 0.9]] },
+        "upperR.rot": { "base": 28, "wave": [[5, 2, 0.9]] }, "upperL.rot": { "base": -28, "wave": [[-5, 2, 0.9]] },
+        "lowerR.rot": { "base": -40, "wave": [[5, 2, 0.8]] }, "lowerL.rot": { "base": 40, "wave": [[-5, 2, 0.8]] }
+      }
+    }
+  }
+}

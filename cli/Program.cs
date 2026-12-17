@@ -36,7 +36,7 @@ Shared options
   --bg <rrggbb|none>   background, default ffffff
   --layers a,b         draw only these layers      --hide a,b   leave these out
   --wear outfit=casual,hat=none                    what to wear
-  --show bones,names,grid,mesh,volume,ik           overlays (view)";
+  --show bones,names,grid,mesh,volume,ik,helpers   overlays (view)";
 
         static Dictionary<string, string> opt = new Dictionary<string, string>();
         static readonly string[] Known = { "o", "set", "clip", "t", "only", "frames", "points", "gain", "fps", "loops", "crop", "size", "bg", "layers", "hide", "show", "wear", "max", "pad", "pot" };
@@ -163,10 +163,11 @@ Shared options
             Out(new
             {
                 canvas = new[] { rig.Width, rig.Height },
-                bones = rig.Bones.Where(b => b.Chain == null).Select(b => new { name = b.Name, parent = b.Parent < 0 ? null : rig.Bones[b.Parent].Name, channels = string.Join(" ", Rig.BoneChannels.Take(b.Volume == null ? 5 : 7)) }),
+                bones = rig.Bones.Where(b => b.Chain == null && b.Helper == null).Select(b => new { name = b.Name, parent = b.Parent < 0 ? null : rig.Bones[b.Parent].Name, channels = string.Join(" ", Rig.BoneChannels.Take(b.Volume == null ? 5 : 7)) }),
                 chains = rig.Chains.Select(c => new { name = c.Name, parent = rig.Bones[rig.Bones[c.First].Parent].Name, bones = c.Count, length = MathF.Round(c.Length), channels = string.Join(" ", Rig.ChainChannels) }),
                 layers = rig.Layers.Select(l => new { name = l.Name, at = new[] { l.X, l.Y }, size = new[] { l.W, l.H }, vertices = l.Count, boundTo = string.Join(" ", Bound(l)), clip = l.Clip < 0 ? null : rig.Layers[l.Clip].Name }),
                 ik = InfoIk(),
+                helpers = InfoHelpers(),
                 skins = InfoSkins(),
                 everywhere = "wind gravity",
                 warps = rig.Warps,
@@ -185,7 +186,7 @@ Shared options
             {
                 var bound = new HashSet<string>(rig.Layers.SelectMany(Bound));
                 foreach (var c in rig.Chains) if (!bound.Contains(c.Name)) Add("chains." + c.Name, "no layer is bound to this chain");
-                CheckIk((a, m, h) => Add(a, m, h)); CheckSkins((a, m, h) => Add(a, m, h));
+                CheckHelpers(bound, (a, m, h) => Add(a, m, h)); CheckIk((a, m, h) => Add(a, m, h)); CheckSkins((a, m, h) => Add(a, m, h));
                 foreach (var l in rig.Layers)
                 {
                     var p = Pic(l.Image); int L = 0, R = 0, T = 0, B = 0;
@@ -242,7 +243,7 @@ Shared options
         static readonly uint[] Hue = { 0xE6194B, 0x3CB44B, 0x0082C8, 0xF58231, 0x911EB4, 0x008080, 0xF032E6, 0x808000, 0x9A6324, 0x000080 };
         static void Overlay(Picture p, Skel s, View v, string[] show)
         {
-            foreach (var x in show) if (!new[] { "bones", "names", "grid", "mesh", "volume", "ik" }.Contains(x)) throw new Fail($"--show: unknown overlay \"{x}\". use bones, names, grid, mesh, volume, ik");
+            foreach (var x in show) if (!new[] { "bones", "names", "grid", "mesh", "volume", "ik", "helpers" }.Contains(x)) throw new Fail($"--show: unknown overlay \"{x}\". use bones, names, grid, mesh, volume, ik, helpers");
             var pen = new Pen(p); float X(float x) => (x - v.X) * v.Scale; float Y(float y) => (y - v.Y) * v.Scale;
             if (show.Contains("grid"))
             {
@@ -257,6 +258,7 @@ Shared options
                 foreach (var b in rig.Bones.Where(b => b.Volume != null))
                     for (int i = 0; i < 48; i++) { float a0 = i * MathF.PI / 24, a1 = (i + 1) * MathF.PI / 24; var m = s.World[b.Index]; float x0 = b.Volume.Cx + b.Volume.Rx * MathF.Cos(a0), y0 = b.Volume.Cy + b.Volume.Ry * MathF.Sin(a0), x1 = b.Volume.Cx + b.Volume.Rx * MathF.Cos(a1), y1 = b.Volume.Cy + b.Volume.Ry * MathF.Sin(a1); pen.Line(X(m.X(x0, y0)), Y(m.Y(x0, y0)), X(m.X(x1, y1)), Y(m.Y(x1, y1)), 0x00A0A0, 2); }
             if (show.Contains("ik")) OverlayIk(pen, s, X, Y);
+            if (show.Contains("helpers")) OverlayHelpers(pen, s, X, Y);
             if (show.Contains("bones") || show.Contains("names"))
             {
                 int hue = 0; string last = null;
@@ -292,6 +294,7 @@ Shared options
             int t = rig.Targets[n]; if (t >= rig.ChannelCount && !n.Contains('.')) { var c = rig.Controls[t - rig.ChannelCount]; return (c.Min, c.Max); }
             if (rig.Warps.Contains(n)) return (0, 1); if (n == "wind" || n == "gravity") return (-1, 1); if (n.EndsWith(".sx") || n.EndsWith(".sy")) return (-0.1f, 0.1f); if (n.EndsWith(".alpha")) return (-1, 0);
             if (rig.Iks.Find(k => n == k.Name + ".mix") is Ik ik) return (-ik.Mix, 1 - ik.Mix);
+            if (rig.Helpers.Any(h => n == rig.Bones[h.Bone].Name + ".mix")) return (-1, 0); if (n.EndsWith(".swing")) return (-1, 1);
             if (rig.Chains.Any(c => n.StartsWith(c.Name + ".")))
             {
                 if (n.EndsWith(".mix")) return (-1, 0); if (n.EndsWith(".damping")) return (-0.3f, 0.3f); if (!n.EndsWith(".rot")) return (-1, 1); // shares of the rig's value
