@@ -11,7 +11,7 @@
 3. **정점과 가중치를 적을 필요가 없다.** 메시는 알파에서, 가중치는 뼈 위치에서 자동으로 만든다. 꼭 필요할 때만 shapes(2.11)로 정점을 하나씩 옮긴다.
 4. **모든 채널은 0이 원래 그림이다.** 배율 0.01은 1% 확대, 투명도 -1은 숨김이다.
 5. **반복 동작은 구조적으로 이어진다.** 파형은 정수 주기만 허용하고, 키는 주기 보간하고, 물리는 안정될 때까지 미리 돌린다.
-6. **코어는 하나다.** 화면 없는 렌더러와 Unity가 같은 C# 소스를 쓴다. 코어는 `UnityEngine`에 의존하지 않는다.
+6. **코어는 하나다.** 화면 없는 렌더러와 Unity, Godot이 같은 C# 소스를 쓴다. 코어는 `UnityEngine`에 의존하지 않는다.
 7. **결과는 결정적이다.** 물리는 120Hz 고정 간격이며 같은 입력은 같은 출력을 낸다. 운영체제가 다르면 삼각함수의 끝자리가 달라 몇몇 픽셀이 눈에 띄지 않을 만큼 다를 수 있다.
 8. **오류는 고칠 수 있게 말한다.** 위치(JSON 경로), 이유, 비슷한 이름을 함께 알려 준다. 모르는 키는 무시하지 않고 오류로 낸다.
 
@@ -738,6 +738,34 @@ skel.Point("hand", out x, out y, out angle)       // 부착 점의 자리와 방
 - `inertia`는 이동을 느끼는 정도다. 회전에는 걸리지 않는다. 회전을 느끼지 않게 하려면 `feelTurning`을 끈다.
 - 각도는 월드 XY 평면에서 잰다. 카메라가 +z를 본다고 가정한다. 똑바로 선 캐릭터를 좌우로 뒤집는 것(음수 배율, y축 180도)은 회전이 아니다. 기울어진 채 뒤집으면 순간 이동으로 본다.
 - 순간 이동한 뒤에는 `ResetPhysics()`를 부른다. 그 이동과 회전은 느끼지 않는다. `Physics`로 `Run`, `Hold`, `Off`를 고른다.
+
+### Godot
+
+`godot/addons/woora`는 GDExtension이다. 같은 코어를 네이티브 라이브러리로 미리 컴파일한 것과 `WooraPlayer` 노드가 들어 있다. .NET이 없는 일반 Godot에서 동작한다. Apple Silicon Mac의 Godot 4.7.2에서 Forward+, Mobile, Compatibility 렌더러로 시험했다. 4.4 이상을 요구한다. 웹과 휴대폰으로는 내보낼 수 없다.
+
+1. `godot/build.sh`를 실행한다. .NET 10 SDK와 C 빌드 도구가 필요하고, 실행한 컴퓨터용으로 빌드한다. 처음에는 Microsoft의 AOT 컴파일러를 NuGet에서 내려받는다. Windows, Linux, 인텔 Mac에서는 아직 시험하지 않았다.
+2. `godot/addons/woora`를 프로젝트의 `addons` 폴더에 복사한다. `rig.json`을 넣고 그 옆에 `woora atlas rig.json -o <그 폴더>`의 결과를 둔다. 레이어 그림은 필요 없다.
+3. `WooraPlayer` 노드를 추가하고 `rig`에 `rig.json`을 고른다. `atlas`는 `atlas.json`이 다른 곳에 있을 때만 넣는다. 캐릭터를 작게 그린다면 아틀라스 그림의 임포트 설정에서 밉맵을 켜야 깨끗하다.
+
+```gdscript
+$Hero.play("idle")                                  # clip, fade = 0.2, lane = 0, add = false, ease = "". stop(lane, fade), strength(lane, value), playing(lane)도 있다
+$Hero.set_control("blink", 1)                       # 숫자나 Color. null이면 놓는다
+$Hero.wear("outfit", "navy"); $Hero.face("smile")   # 옵션이나 이름을 빼면 벗거나 클립에 맡긴다. worn(group), face_now(group)도 있다
+$Hero.clip_event.connect(func(name, value, clip, lane): print(name))     # clip_ended(clip, lane)도 있다
+$Sword.global_transform = $Hero.point("hand")       # 부착점의 월드 위치. 매 프레임 넣는다
+$Area2D/CollisionPolygon2D.polygon = $Hero.area("head")   # 영역의 윤곽. 캐릭터 자신의 좌표다
+$Hero.hit(get_global_mouse_position())              # 그 자리에서 맨 위에 있는 영역. 없으면 ""
+$Hero.move_to("footR", place); $Hero.reset_physics()      # 위치는 월드 좌표. 순간이동 뒤에는 reset_physics
+```
+
+- 원점은 캔버스 아래쪽 가운데이고, 캔버스의 1픽셀이 1단위다. `modulate`는 레이어마다 색과 투명도를 바꾼다. 노드의 자식은 캐릭터 앞에 그려진다.
+- 인스펙터의 `clip`, `outfits`(`{"outfit": "navy"}`), `faces`(`{"smile": ""}`, 값에는 그룹을 쓸 수 있다)는 시작할 때의 모습이고, 게임 중에 바꾸면 캐릭터도 바뀐다. `speed`, `inertia`, `feel_turning`은 Unity와 같다. `physics`는 0 Run, 1 Hold, 2 Off다. 에디터에서는 클립의 첫 모습으로 멈춰 있다.
+- 캐릭터는 자기 스크립트와 자식의 `_process`보다 먼저 움직인다. 노드에 붙인 스크립트가 `_process`를 따로 가져도 된다.
+- 예외는 나지 않는다. 이름이 틀리면 출력에 오류가 나오고 그 호출은 아무 일도 하지 않는다.
+- `clip`은 어떤 경우든 가장자리가 매끄럽고 드로콜이 늘지 않는다. 자르는 레이어의 삼각형을 따라 메시를 자르기 때문이다. `multiply`는 Unity처럼 드로콜을 나누고, `screen`은 레이어마다 드로콜 두 개를 따로 쓴다. 투명한 뷰포트에서는 `screen`도 `multiply`, `add`처럼 알파를 바꾸지 않는다.
+- 화면은 가장자리의 만 픽셀 중 몇 개를 빼면 명령줄 그림과 같다. 조명의 영향은 받지 않는다. `hdr_2d`를 켜면 색이 선형 값으로 섞여 조금 달라 보인다.
+
+`godot/test.sh`는 예제를 Godot에서 그려 `woora view`와 비교한다.
 
 ### 아틀라스
 

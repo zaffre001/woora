@@ -1,0 +1,7 @@
+<!-- Stops the search, so that the settings of the command line tool do not apply here. -->
+<Project>
+  <PropertyGroup>
+    <BaseIntermediateOutputPath>$(MSBuildThisFileDirectory)../.build/obj/godot/</BaseIntermediateOutputPath>
+    <BaseOutputPath>$(MSBuildThisFileDirectory)../.build/bin/godot/</BaseOutputPath>
+  </PropertyGroup>
+</Project>

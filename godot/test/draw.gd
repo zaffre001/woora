@@ -1,0 +1,33 @@
+# Draws the poses in test/rigs/poses.txt and compares them with the pictures of the command line. Started by test.sh.
+extends SceneTree
+
+var bad := 0
+func ok(what: String, good: bool): print("  ok  " if good else "FAIL  ", what); bad += 0 if good else 1
+func option(words: PackedStringArray, name: String) -> String: return words[words.find(name) + 1] if name in words else ""
+func _initialize(): run.call_deferred()
+
+func show_figure(rig: String, size: Vector2i) -> Array:
+	var figure = ClassDB.instantiate("WooraPlayer"); figure.rig = "res://test/rigs/%s/rig.json" % rig
+	var view := SubViewport.new(); view.size = size; view.render_target_update_mode = SubViewport.UPDATE_ALWAYS
+	var back := ColorRect.new(); back.size = size; view.add_child(back); figure.position = Vector2(size.x * 0.5, size.y)
+	view.add_child(figure); root.add_child(view); figure.set_process_internal(false); return [figure, view]
+func picture(view: SubViewport) -> Image:
+	await process_frame; await RenderingServer.frame_post_draw; var i := view.get_texture().get_image(); i.convert(Image.FORMAT_RGBA8); return i
+
+func run():
+	await process_frame
+	for line in FileAccess.get_file_as_string("res://test/rigs/poses.txt").strip_edges().split("\n"):
+		var words := line.split("\t"); var want := Image.new(); want.load_png_from_buffer(FileAccess.get_file_as_bytes("res://test/rigs/%s.want.png" % words[0])); want.convert(Image.FORMAT_RGBA8)
+		var made := show_figure(words[1], want.get_size()); var figure = made[0]
+		figure.clip = option(words, "--clip")
+		if figure.clip != "": figure.play(figure.clip, 0)
+		for pair in option(words, "--set").split(",", false): figure.set_control(pair.get_slice("=", 0), pair.get_slice("=", 1).to_float())
+		figure.settle(option(words, "--t").to_float())
+		var got: Image = await picture(made[1]); got.save_png("res://test/rigs/%s.got.png" % words[0])
+		var a := want.get_data(); var b := got.get_data(); var far := 0; var most := 0
+		for i in range(0, a.size(), 4):
+			var d := maxi(absi(a[i] - b[i]), maxi(absi(a[i + 1] - b[i + 1]), absi(a[i + 2] - b[i + 2]))); most = maxi(most, d); far += 1 if d > 8 else 0
+		ok("%s: %.4f%% of the pixels differ by more than 8 of 255, at most %d" % [words[0], 400.0 * far / a.size(), most], far * 4 < a.size() * 0.0005)
+		made[1].free()
+	if FileAccess.file_exists("res://test/calls.gd"): await load("res://test/calls.gd").new().run(self)
+	print("all good" if bad == 0 else "%d failed" % bad); quit(mini(bad, 1))

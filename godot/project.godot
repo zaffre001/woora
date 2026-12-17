@@ -1,0 +1,16 @@
+; The test project. A game needs only the folder addons/woora.
+config_version=5
+
+[application]
+
+config/name="woora test"
+config/features=PackedStringArray("4.4")
+
+[display]
+
+window/size/viewport_width=64
+window/size/viewport_height=64
+
+[rendering]
+
+textures/vram_compression/import_etc2_astc=false

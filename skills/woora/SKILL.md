@@ -59,3 +59,7 @@ Results are JSON on stdout, and the exit code is not 0 on failure.
 ## Unity
 
 Add `"com.woora.runtime": "https://github.com/zaffre001/woora.git?path=/unity#v0.1.0"` to `Packages/manifest.json`, copy `rig.json` and its layers into `Assets`, select `rig.json` and choose **Assets > Woora > Make Prefab**. Then call `Play`, `Set` and `Wear` on `Woora.SkelPlayer`.
+
+## Godot
+
+Build the extension once with `godot/build.sh` in the woora repository (needs the .NET 10 SDK and a C toolchain, and downloads a compiler from NuGet: ask first). Copy `godot/addons/woora` into the project's `addons`, and `rig.json` with the output of `woora atlas` into one folder. Add a `WooraPlayer` node, set its `rig`, and call `play`, `set_control` and `wear`. Web exports do not work. See "Godot" in SPEC.md.

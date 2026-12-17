@@ -5,7 +5,7 @@ Rig and animate a layered 2D character (PSD or PNG) with Claude Code, Codex or a
 <img src="docs/danmu.gif" width="300" alt="danmu breathing, looking around and blinking while the hair sways"> <img src="docs/danmu-bones.png" width="400" alt="The same figure with its bones and hair chains drawn on top">
 
 The agent writes one text file, runs commands and checks the result in images and numbers.
-There is no editor for people. The same C# core draws on the command line and plays in Unity.
+There is no editor for people. The same C# core draws on the command line and plays in Unity and Godot.
 
 **[Try it in the browser](https://zaffre001.github.io/woora/demo/)**, or let the figure [follow your face](https://zaffre001.github.io/woora/demo/face.html) with the webcam. The video stays in the page.
 
@@ -138,6 +138,20 @@ player.Set("blink", 1);
 player.Wear("outfit", "navy");
 ```
 
+## Godot
+
+A GDExtension for the standard edition of Godot, without .NET. It is new, has to be built, and has been tested only with Godot 4.7.2 on an Apple Silicon Mac. It does not export to the web.
+
+1. Run `godot/build.sh`. It needs the [.NET 10 SDK](https://dotnet.microsoft.com/download) and a C toolchain.
+2. Copy `godot/addons/woora` into your project's `addons`, then `rig.json` and the output of `./woora atlas rig.json` into one folder of the project.
+3. Add a `WooraPlayer` node and choose the rig.
+
+```gdscript
+$Hero.play("idle")
+$Hero.set_control("blink", 1)
+$Hero.wear("outfit", "navy")
+```
+
 ## In the browser
 
 ```bash
@@ -156,7 +170,7 @@ In the demo that follows your face, the video stays in the page. The face tracke
 
 ## Is it for you?
 
-It fits if an agent does your rigging, you want rigs you can read and diff, and you ship to Unity or the web.
+It fits if an agent does your rigging, you want rigs you can read and diff, and you ship to Unity, Godot or the web.
 
 Look elsewhere if you want to animate by hand in an editor, need to open or export Spine or Live2D files (woora does neither), or play animations in another engine. [Rigby2D](https://github.com/jaisurya-dev-art/rigby2d), [Rev2D](https://github.com/RevStudio/Rev2D), [Iki](https://github.com/zeikar/iki) and [Inochi2D](https://github.com/Inochi2D/inochi2d) are open-source projects that cover those cases.
 
