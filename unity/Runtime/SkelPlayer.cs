@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Runtime.InteropServices;
+using Unity.Collections;
 using UnityEngine;
 using UnityEngine.Events;
 using UnityEngine.Rendering;
@@ -68,22 +69,24 @@ namespace Woora
 
         // Clip.xy: this point in the picture that clips, x = -1 for none, and 8 more for a layer that adds. Clip.zw: 0..1 over the clipped picture's own mesh.
         // A layer seen outside another has Glow.a below 1: a half, or 0 if it adds. Then Clip.xy may lie anywhere, and Clip.zw is 0..1 over the picture that clips.
-        [StructLayout(LayoutKind.Sequential)] struct Vertex { public Vector3 Pos; public Color32 Color; public Vector2 Uv; public Vector4 Clip; public Color32 Glow; }
+        // Places change every frame, colours seldom and the pictures of clipped layers only, so each of the three has a stream of its own and is sent alone.
+        [StructLayout(LayoutKind.Sequential)] struct Dye { public Color32 Color, Glow; }
+        [StructLayout(LayoutKind.Sequential)] struct Spot { public Vector2 Uv; public Vector4 Clip; }
         /// <summary>Part of the mesh: the triangles of Shape, showing the picture of Paint. They differ only for a clipped layer. Hole: what the shader cuts out of it, or null.</summary>
-        struct Piece { public Layer Shape, Paint, Hole; public int Start; }
+        struct Piece { public Layer Shape, Paint, Hole; public int Start; public Dye Dye; }
         struct Run { public Material Mat; public int First, Count; }
         enum Use { Draw, MaskOn, Masked, MaskOff, Outside } const int Uses = 5;
         enum Mix { Plain, Light, Multiply, Screen }            // Light: normal and add in one material, for a figure that has add. Any other keeps Plain
 
         Skel skel; Atlas sheet; Mesh mesh; bool stale, arranged, light; Vector3 last; float angle; int side; // where the object was, and how it was turned, when skel was last told
         bool[] drawable, easy, shown;                          // per layer; easy: clipped in the shader, without the stencil
-        Vertex[] verts; int[] tris; Piece[] pieces; Run[] runs; Material[][] lists; int vertCount, triCount, pieceCount, runCount, orderSeen;
+        Dye[] dyes; int[] tris; Piece[] pieces; Run[] runs; Material[][] lists; int vertCount, triCount, pieceCount, runCount, orderSeen;
         Material[] mats; readonly List<(Shader, Texture2D, Use, Mix)> held = new List<(Shader, Texture2D, Use, Mix)>();
         static readonly VertexAttributeDescriptor[] Format =
         {
-            new VertexAttributeDescriptor(VertexAttribute.Position, VertexAttributeFormat.Float32, 3), new VertexAttributeDescriptor(VertexAttribute.Color, VertexAttributeFormat.UNorm8, 4),
-            new VertexAttributeDescriptor(VertexAttribute.TexCoord0, VertexAttributeFormat.Float32, 2), new VertexAttributeDescriptor(VertexAttribute.TexCoord1, VertexAttributeFormat.Float32, 4),
-            new VertexAttributeDescriptor(VertexAttribute.TexCoord2, VertexAttributeFormat.UNorm8, 4)
+            new VertexAttributeDescriptor(VertexAttribute.Position, VertexAttributeFormat.Float32, 3, 0), new VertexAttributeDescriptor(VertexAttribute.Color, VertexAttributeFormat.UNorm8, 4, 1),
+            new VertexAttributeDescriptor(VertexAttribute.TexCoord0, VertexAttributeFormat.Float32, 2, 2), new VertexAttributeDescriptor(VertexAttribute.TexCoord1, VertexAttributeFormat.Float32, 4, 2),
+            new VertexAttributeDescriptor(VertexAttribute.TexCoord2, VertexAttributeFormat.UNorm8, 4, 1)
         };
 
         void OnEnable() { if (skel == null) { if (rig != null) Build(); } else { GetComponent<MeshFilter>().sharedMesh = mesh; ResetPhysics(); Draw(); } } // Draw: it may have been told things since it was built
@@ -99,6 +102,7 @@ namespace Woora
         /// <summary>Gives back what Lay has made.</summary>
         void Release()
         {
+            Free();
             if (mesh != null) { GetComponent<MeshFilter>().sharedMesh = null; Kill(mesh); }
             foreach (var k in held) if (--pool[k].Uses == 0) { Kill(pool[k].Mat); pool.Remove(k); }
             held.Clear(); mesh = null;
@@ -128,9 +132,9 @@ namespace Woora
                 var m = l.Clip < 0 ? null : r.Layers[l.Clip]; drawable[l.Index] = l.Count > 0 && (m == null || m.Count > 0); if (!drawable[l.Index]) continue;
                 easy[l.Index] = m != null && Rigid(r, l.Outside ? m : l) && PageOf(l) == PageOf(m); nv += l.Count + (m == null ? 0 : m.Count); nt += l.Tris.Length + (m == null ? 0 : m.Tris.Length);
             }
-            verts = new Vertex[nv]; tris = new int[nt]; pieces = new Piece[2 * n]; runs = new Run[3 * n]; lists = new Material[3 * n + 1][]; mats = new Material[4 * Uses * sheet.Pages.Count]; arranged = false; light = r.Layers.Exists(l => l.Blend == Blend.Add);
+            Reserve(r, nv, 2 * n); dyes = new Dye[nv]; tris = new int[nt]; pieces = new Piece[2 * n]; runs = new Run[3 * n]; lists = new Material[3 * n + 1][]; mats = new Material[4 * Uses * sheet.Pages.Count]; arranged = false; light = r.Layers.Exists(l => l.Blend == Blend.Add);
             mesh = new Mesh { name = rig.name, hideFlags = HideFlags.HideAndDontSave, indexFormat = nv > 65535 ? IndexFormat.UInt32 : IndexFormat.UInt16 };
-            mesh.MarkDynamic(); mesh.SetVertexBufferParams(nv, Format); mesh.SetVertexBufferData(verts, 0, 0, nv); // Unity reads the buffer before the first Draw fills it
+            mesh.MarkDynamic(); mesh.SetVertexBufferParams(nv, Format); Send(places, 0, nv, 0); Send(dyes, 0, nv, 1); Send(spots, 0, nv, 2); // Unity reads the buffer before the first Draw fills it
             if (isActiveAndEnabled) GetComponent<MeshFilter>().sharedMesh = mesh; // built while it is off, it is shown once it is on
             var show = GetComponent<MeshRenderer>(); show.shadowCastingMode = ShadowCastingMode.Off; show.receiveShadows = false; show.lightProbeUsage = LightProbeUsage.Off; show.reflectionProbeUsage = ReflectionProbeUsage.Off;
         }
@@ -204,19 +208,20 @@ namespace Woora
             var e = sheet.Images[shape.Image]; var p = sheet.Pages[e.Page]; bool clipped = shape != paint;
             for (int i = 0; i < shape.Count; i++)
             {
-                ref var v = ref verts[vertCount++]; var uv = new Vector2((e.X + shape.Uv[2 * i]) / p.W, 1 - (e.Y + shape.Uv[2 * i + 1]) / p.H);
-                v.Uv = uv; v.Clip = clipped ? new Vector4(uv.x + add, uv.y, 0, 0) : new Vector4(add - 1, 0, 0, 0);
+                var uv = new Vector2((e.X + shape.Uv[2 * i]) / p.W, 1 - (e.Y + shape.Uv[2 * i + 1]) / p.H);
+                spots[vertCount++] = new Spot { Uv = uv, Clip = clipped ? new Vector4(uv.x + add, uv.y, 0, 0) : new Vector4(add - 1, 0, 0, 0) };
             }
         }
 
-        void LateUpdate() { if (!Application.isPlaying) { if (stale && rig != null) Build(); else if (skel != null && Turn(skel)) { skel.ResetPhysics(); Draw(); } } else if (skel != null) Advance(Time.deltaTime); }
+        void LateUpdate() { if (!Application.isPlaying) { if (stale && rig != null) Build(); else if (skel != null && Turn(skel)) { skel.ResetPhysics(); Draw(); } } else if (skel != null) { Step(Time.deltaTime); if (skel != null) DrawLater(); } }
 
-        /// <summary>Move time forward and redraw. Called by itself every frame in play mode.</summary>
-        public void Advance(float seconds)
+        /// <summary>Move time forward and redraw. In play mode this happens by itself every frame.</summary>
+        public void Advance(float seconds) { Step(seconds); if (skel != null) Draw(); } // a listener may have switched this object off
+        void Step(float seconds)
         {
             Turn(Skel); // first: Moved is along the axes the figure has after it
             var d = transform.InverseTransformVector(transform.position - last) * (pixelsPerUnit * inertia); last = transform.position;
-            Skel.Moved(d.x, -d.y); Skel.Update(seconds * speed); if (skel != null) Draw(); // a listener may have switched this object off
+            Skel.Moved(d.x, -d.y); Skel.Update(seconds * speed);
         }
 
         /// <summary>Tell the springs how far the object has turned about the figure's origin since the last time. False if it has not.</summary>
@@ -235,39 +240,6 @@ namespace Woora
             float det = m.m00 * m.m11 - m.m01 * m.m10, full = (m.m00 * m.m00 + m.m10 * m.m10 + m.m20 * m.m20) * (m.m01 * m.m01 + m.m11 * m.m11 + m.m21 * m.m21);
             if (!(det * det > 1e-4f * full)) return;
             side = det < 0 ? -1 : 1; angle = side * Mathf.Atan2(m.m01, m.m11) * Mathf.Rad2Deg;
-        }
-
-        public void Draw()
-        {
-            foreach (var l in skel.Rig.Layers) { bool on = drawable[l.Index] && skel.Alpha(l) > 0; if (on != shown[l.Index]) { shown[l.Index] = on; arranged = false; } } // alpha is 0 for what is not worn, too
-            if (!arranged || orderSeen != skel.OrderVersion) Arrange();
-            float k = 1 / pixelsPerUnit, cx = skel.Rig.Width * 0.5f, h = skel.Rig.Height, x0 = float.MaxValue, y0 = x0, x1 = float.MinValue, y1 = x1;
-            for (int i = 0; i < pieceCount; i++)
-            {
-                var p = pieces[i]; var from = skel.Vertices(p.Shape); int n = p.Shape.Count; var c = tint; c.a *= skel.Alpha(p.Paint); skel.Colors(p.Paint, out float cr, out float cg, out float cb, out float gr, out float gg, out float gb);
-                Color32 glow = new Color(gr * c.r, gg * c.g, gb * c.b, p.Hole == null ? 1 : p.Paint.Blend == Blend.Add ? 0 : 0.5f); c.r *= cr; c.g *= cg; c.b *= cb; Color32 color = c;
-                for (int j = 0; j < n; j++)
-                {
-                    float x = (from[2 * j] - cx) * k, y = (h - from[2 * j + 1]) * k; ref var v = ref verts[p.Start + j]; v.Pos.x = x; v.Pos.y = y; v.Color = color; v.Glow = glow;
-                    if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y;
-                }
-                if (p.Shape != p.Paint || p.Hole != null) Project(p, from, n);
-            }
-            mesh.SetVertexBufferData(verts, 0, 0, vertCount, 0, MeshUpdateFlags.DontRecalculateBounds | MeshUpdateFlags.DontValidateIndices);
-            var b = new Bounds(); if (vertCount > 0) b.SetMinMax(new Vector3(x0, y0), new Vector3(x1, y1)); mesh.bounds = b;
-        }
-
-        /// <summary>For each corner of the clipping mesh, where it falls in the clipped picture: back through the matrix of that layer's bone. With a hole, for each corner of the layer, where it falls in the picture of the hole.</summary>
-        void Project(Piece p, float[] from, int n)
-        {
-            var l = p.Hole ?? p.Paint; var m = skel.World[l.BoneIx[0]]; if (skel.Motion(l, out var o)) m = new Mat { A = m.A * o.A + m.C * o.B, B = m.B * o.A + m.D * o.B, C = m.A * o.C + m.C * o.D, D = m.B * o.C + m.D * o.D, Tx = m.X(o.Tx, o.Ty), Ty = m.Y(o.Tx, o.Ty) }; float det = m.A * m.D - m.B * m.C; var e = sheet.Images[l.Image]; var page = sheet.Pages[e.Page];
-            float q = Mathf.Abs(det) < 1e-9f ? 0 : 1 / det, pw = 1f / page.W, ph = 1f / page.H, sw = 1f / (l.W + 2), sh = 1f / (l.H + 2); // a layer's mesh reaches one pixel past its picture
-            for (int j = 0; j < n; j++)
-            {
-                float x = from[2 * j] - m.Tx, y = from[2 * j + 1] - m.Ty, u = (m.D * x - m.C * y) * q - l.X, w = (m.A * y - m.B * x) * q - l.Y; ref var v = ref verts[p.Start + j];
-                var at = new Vector2((e.X + u) * pw, 1 - (e.Y + w) * ph); if (p.Hole == null) v.Uv = at; else { v.Clip.x = at.x; v.Clip.y = at.y; }
-                v.Clip.z = q == 0 ? -1 : (u + 1) * sw; v.Clip.w = (w + 1) * sh;
-            }
         }
     }
 }

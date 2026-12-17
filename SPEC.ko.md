@@ -833,7 +833,7 @@ skel.Swap(skel.Rig.Without("party"));             // 의상을 다시 뺀다. Ri
 
 `unity/` 폴더가 그대로 패키지다. 코어 소스도 이 안에 있고 명령줄 도구가 같은 파일을 빌드한다.
 
-1. 프로젝트의 `Packages/manifest.json`에 `"com.woora.runtime": "https://github.com/zaffre001/woora.git?path=/unity#v0.1.1"`을 넣는다. `#` 뒤는 릴리스 버전이다. 디스크에 있는 사본을 쓰려면 주소 대신 `"file:<unity 폴더 경로>"`를 적는다.
+1. 프로젝트의 `Packages/manifest.json`에 `"com.woora.runtime": "https://github.com/zaffre001/woora.git?path=/unity#v0.1.1"`을 넣는다. `#` 뒤는 릴리스 버전이다. 디스크에 있는 사본을 쓰려면 주소 대신 `"file:<unity 폴더 경로>"`를 적는다. Burst 패키지는 Unity가 알아서 추가한다.
 2. `rig.json`과 레이어 폴더를 `Assets` 아래로 복사한다. 레이어 대신 `woora atlas`가 만든 파일들을 넣어도 된다.
 3. `rig.json`을 고르고 메뉴 **Assets > Woora > Make Prefab**을 누른다. 레이어가 있으면 아틀라스를 새로 묶는다. 다시 눌러도 프리팹에 설정한 값은 남는다. 화면 없이 할 때는 `-executeMethod Woora.EditorTools.SkelImport.FromCommandLine -wooraRig Assets/이름/rig.json`을 쓴다.
 
@@ -843,6 +843,7 @@ skel.Swap(skel.Rig.Without("party"));             // 의상을 다시 뺀다. Ri
 - **이벤트**: 인스펙터의 `onEvent`에 연결하거나(이름만 받는다) 코드에서 `Event`와 `Ended`를 듣는다. 리그를 다시 만들어도 끊기지 않으므로 `Skel`이 아니라 `SkelPlayer`의 것을 쓴다.
 - **부착 점**: 빈 오브젝트에 `SkelPoint`를 붙이고 점 이름을 적으면 매 프레임 그 자리와 방향에 놓인다. 칼은 그 자식으로 둔다. 점에서 조금 띄우려면 자식을 옮긴다. 캐릭터의 자식이 아니어도 되지만, 그 캐릭터가 다른 `SkelPoint`에 실려 움직이면(말 탄 사람의 칼) 한 프레임 늦을 수 있으므로 캐릭터의 자식으로 둔다. `SkelArea`도 같다.
 - **충돌 영역**: `SkelArea`는 영역 윤곽을 `PolygonCollider2D`에 넣는다. 눌린 곳만 알면 될 때는 콜라이더 없이 `player.Hit(월드 좌표)`를 부른다.
+- **계산 시점**: 뼈와 물리는 메인 스레드의 `LateUpdate`에서 계산한다. 꼭짓점은 캐릭터마다 Burst로 컴파일한 잡 하나가 계산하고, 메시는 그 프레임을 그리기 직전에 채워진다. 같은 프레임에서 메시를 먼저 읽으려면 `Draw()`를 부른다. `Advance(초)`도 곧바로 채운다.
 - **그리는 순서**가 바뀌면 메시의 삼각형을 다시 늘어놓는다. 스텐실로 잘리는 레이어들이 순서 때문에 떨어지면 드로콜이 그만큼 늘어난다.
 
 - **의상 파일**(2.19): 프로젝트에서 파일을 고르고 **Assets > Woora > Pack Outfit**을 누르거나 `woora atlas outfit.json`을 실행한다. 게임에서는 `string name = player.AddOutfit(outfit, atlas, pages)`를 부른다. 두 파일은 `TextAsset`이나 글로, 페이지는 `Texture2D`로 준다. 그다음 `Wear`로 옵션을 입힌다. `RemoveOutfit(name)`은 다시 빼고, `AddedOutfits`는 불러온 목록이다. 맞지 않는 파일은 모든 문제를 담은 `ArgumentException`을 던지고 캐릭터는 그대로다. 리그를 다시 만들어도 의상은 남지만 씬에 저장되지는 않는다. 텍스처는 부른 쪽의 것이므로 `RemoveOutfit` 뒤에 직접 푼다. 의상마다 페이지가 따로라서 드로콜이 늘고, 리그의 레이어로 잘리는 레이어는 스텐실로 자른다(아틀라스 참고).

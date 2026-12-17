@@ -831,7 +831,7 @@ skel.Swap(skel.Rig.Without("party"));             // and without the outfit agai
 
 The `unity/` folder is the package as it is. The core source is inside it, and the command line builds the same files.
 
-1. Put `"com.woora.runtime": "https://github.com/zaffre001/woora.git?path=/unity#v0.1.1"` in the project's `Packages/manifest.json`. The part after `#` is the release. To use a copy on the disk, write `"file:<path to the unity folder>"` instead.
+1. Put `"com.woora.runtime": "https://github.com/zaffre001/woora.git?path=/unity#v0.1.1"` in the project's `Packages/manifest.json`. The part after `#` is the release. To use a copy on the disk, write `"file:<path to the unity folder>"` instead. Unity adds its Burst package by itself.
 2. Copy `rig.json` and the layer folder under `Assets`. The files made by `woora atlas` can go in instead of the layers.
 3. Select `rig.json` and choose **Assets > Woora > Make Prefab**. If the layers are there, the atlas is packed anew. Running it again keeps the values set on the prefab. Without a window, use `-executeMethod Woora.EditorTools.SkelImport.FromCommandLine -wooraRig Assets/Name/rig.json`.
 
@@ -841,6 +841,7 @@ On the prefab's `SkelPlayer`, call `Play("idle")`, `Set("blink", 1)`, `Wear("out
 - **Events**: connect `onEvent` in the inspector (it gets only the name), or listen to `Event` and `Ended` in code. Use those of `SkelPlayer`, not of `Skel`: they stay connected when the rig is built again.
 - **Attachment points**: put `SkelPoint` on an empty object and enter the name of the point, and it is placed there, turned the same way, every frame. Make the sword its child, and move the child to set it off a little. It need not be a child of the figure, but if that figure itself rides on another `SkelPoint` (the sword of someone on a horse), it can be a frame late, so make it one. The same goes for `SkelArea`.
 - **Hit areas**: `SkelArea` puts the outline of an area in a `PolygonCollider2D`. If you only need to know what was touched, call `player.Hit(world position)` without a collider.
+- **Time**: bones and springs are worked out in `LateUpdate`, on the main thread. The vertices go to a job for each figure, compiled by Burst, and the mesh is filled just before the frame is drawn. To read the mesh earlier in the frame, call `Draw()`; `Advance(seconds)` fills it at once too.
 - When the **drawing order** changes, the triangles of the mesh are rearranged. If layers cut with a stencil are separated by it, there are more draw calls.
 
 - **Outfit files** (2.19): choose the file in the project and **Assets > Woora > Pack Outfit**, or run `woora atlas outfit.json`. In the game, `string name = player.AddOutfit(outfit, atlas, pages)` takes the two files as `TextAsset` or as text, and the pages as `Texture2D`; then `Wear` its options. `RemoveOutfit(name)` takes it away, and `AddedOutfits` lists what is loaded. A file that does not fit throws an `ArgumentException` with every problem, and the figure stays as it is. Added outfits stay when the rig is built again, but are not saved with the scene. The textures are yours: free them after `RemoveOutfit`. Each outfit has pages of its own, so it adds draw calls, and a layer cut by a layer of the rig is cut with a stencil (see Atlas).
