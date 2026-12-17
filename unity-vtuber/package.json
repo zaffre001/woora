@@ -1,6 +1,6 @@
 {
   "name": "com.woora.vtuber",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "displayName": "Woora VTuber",
   "description": "Lets a woora figure follow a face and a voice: VMC trackers over the network, lip sync from the microphone. For VTuber apps. Needs com.woora.runtime in the same project. Games that only play rigs do not need it.",
   "unity": "2021.3",
