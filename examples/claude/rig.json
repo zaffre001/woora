@@ -97,6 +97,11 @@
     { "name": "skirt", "image": "skirt.png", "at": [636, 906], "bind": { "base": "body", "chains": ["hemR", "hemC", "hemL"], "fade": 45 }, "mesh": 20 },
     { "name": "skirt night", "image": "skirt_night.png", "at": [636, 906], "bind": { "base": "body", "chains": ["hemR", "hemC", "hemL"], "fade": 45 }, "mesh": 20 },
     { "name": "neck", "image": "neck.png", "at": [817, 553], "bind": "neck" },
+    // the inner side of the upper arms, behind the body: the body covers it until the arm is lifted
+    { "name": "arm in R", "image": "arm_in_R.png", "at": [676, 709], "bind": { "base": "shoulderR", "limb": ["upperR", "elbowR", "lowerR"], "fade": 45 }, "mesh": 7 },
+    { "name": "arm in R night", "image": "arm_in_R_night.png", "at": [676, 709], "bind": { "base": "shoulderR", "limb": ["upperR", "elbowR", "lowerR"], "fade": 45 }, "mesh": 7 },
+    { "name": "arm in L", "image": "arm_in_L.png", "at": [923, 720], "bind": { "base": "shoulderL", "limb": ["upperL", "elbowL", "lowerL"], "fade": 45 }, "mesh": 7 },
+    { "name": "arm in L night", "image": "arm_in_L_night.png", "at": [923, 720], "bind": { "base": "shoulderL", "limb": ["upperL", "elbowL", "lowerL"], "fade": 45 }, "mesh": 7 },
     { "name": "body", "image": "body.png", "at": [687, 580], "bind": { "base": "body", "zones": { "chest": [840, 675, 345, 390], "wrap": [840, 604, 68, 45] } }, "mesh": 20 },
     { "name": "body night", "image": "body_night.png", "at": [687, 580], "bind": { "base": "body", "zones": { "chest": [840, 675, 345, 390], "wrap": [840, 604, 68, 45] } }, "mesh": 20 },
     { "name": "hand R", "image": "hand_R.png", "at": [409, 1052], "bind": "handR", "mesh": 10 },
@@ -185,16 +190,16 @@
     "nearR":  { "range": [0, 0.3], "drive": { "handR.x": 129.75, "handR.y": -176.25 } },
     "nearL":  { "range": [0, 0.3], "drive": { "handL.x": -129.75, "handL.y": -176.25 } },
     // which drawing of the right arm is seen. 1 puts it in place of the hanging arm
-    "armMid": { "range": [0, 1], "drive": { "arm mid R.alpha": 1, "arm mid R night.alpha": 1, "hand mid R.alpha": 1, "hand R.alpha": -1, "arm R.alpha": -1, "arm R night.alpha": -1, "forearm R.alpha": -1, "forearm R night.alpha": -1 } },
-    "armWave": { "range": [0, 1], "drive": { "arm wave R.alpha": 1, "arm wave R night.alpha": 1, "hand wave R.alpha": 1, "hand R.alpha": -1, "arm R.alpha": -1, "arm R night.alpha": -1, "forearm R.alpha": -1, "forearm R night.alpha": -1 } },
-    "armHair": { "range": [0, 1], "drive": { "arm hair R.alpha": 1, "arm hair R night.alpha": 1, "forearm hair R.alpha": 1, "forearm hair R night.alpha": 1, "hand hair R.alpha": 1, "hand R.alpha": -1, "arm R.alpha": -1, "arm R night.alpha": -1, "forearm R.alpha": -1, "forearm R night.alpha": -1 } },
+    "armMid": { "range": [0, 1], "drive": { "arm mid R.alpha": 1, "arm mid R night.alpha": 1, "hand mid R.alpha": 1, "hand R.alpha": -1, "arm R.alpha": -1, "arm R night.alpha": -1, "arm in R.alpha": -1, "arm in R night.alpha": -1, "forearm R.alpha": -1, "forearm R night.alpha": -1 } },
+    "armWave": { "range": [0, 1], "drive": { "arm wave R.alpha": 1, "arm wave R night.alpha": 1, "hand wave R.alpha": 1, "hand R.alpha": -1, "arm R.alpha": -1, "arm R night.alpha": -1, "arm in R.alpha": -1, "arm in R night.alpha": -1, "forearm R.alpha": -1, "forearm R night.alpha": -1 } },
+    "armHair": { "range": [0, 1], "drive": { "arm hair R.alpha": 1, "arm hair R night.alpha": 1, "forearm hair R.alpha": 1, "forearm hair R night.alpha": 1, "hand hair R.alpha": 1, "hand R.alpha": -1, "arm R.alpha": -1, "arm R night.alpha": -1, "arm in R.alpha": -1, "arm in R night.alpha": -1, "forearm R.alpha": -1, "forearm R night.alpha": -1 } },
     "breath": { "range": [0, 1], "drive": { "chest.sy": 0.008, "shoulderR.y": -3, "shoulderL.y": -3 } }
   },
 
   "skins": {
     "outfit": { "options": {
-      "day":   ["body", "arm R", "forearm R", "arm mid R", "arm wave R", "arm hair R", "forearm hair R", "arm L", "forearm L", "skirt"],
-      "night": ["body night", "arm R night", "forearm R night", "arm mid R night", "arm wave R night", "arm hair R night", "forearm hair R night", "arm L night", "forearm L night", "skirt night"] } },
+      "day":   ["body", "arm R", "arm in R", "arm in L", "forearm R", "arm mid R", "arm wave R", "arm hair R", "forearm hair R", "arm L", "forearm L", "skirt"],
+      "night": ["body night", "arm R night", "arm in R night", "arm in L night", "forearm R night", "arm mid R night", "arm wave R night", "arm hair R night", "forearm hair R night", "arm L night", "forearm L night", "skirt night"] } },
     "scarf": { "options": { "long": { "show": ["scarf", "scarf loop"], "with": ["tail"] } } }   // without it, its physics costs nothing
   },
 
