@@ -156,7 +156,7 @@ namespace Skel2D
                     }
                     if (p >= 0)
                     {
-                        var q = World[p]; float A = q.A * m.A + q.C * m.B, B = q.B * m.A + q.D * m.B, C = q.A * m.C + q.C * m.D, D = q.B * m.C + q.D * m.D;
+                        var q = frame[p]; float A = q.A * m.A + q.C * m.B, B = q.B * m.A + q.D * m.B, C = q.A * m.C + q.C * m.D, D = q.B * m.C + q.D * m.D;
                         m.A = A; m.B = B; m.C = C; m.D = D;
                     }
                     if (b.Volume != null)
@@ -165,6 +165,7 @@ namespace Skel2D
                         sinN[i] = MathF.Sin(Channels[c + 6] * Rad); cosN[i] = MathF.Cos(Channels[c + 6] * Rad);
                     }
                 }
+                m.Tx = m.Ty = 0; frame[i] = m; Lengthen(b, ref m); // only this bone's picture gets longer, not what hangs from it
                 m.Tx = gx - m.A * b.X - m.C * b.Y; m.Ty = gy - m.B * b.X - m.D * b.Y;
                 World[i] = m;
             }

@@ -33,6 +33,7 @@ namespace Skel2D
                 }
                 if (h.Bend >= 0 && h.Fade > 0) Fold(h, mix * (rot[h.Bend] - parentRot), ref x, ref y, ref o);
                 if (b.Parent >= 0) { var q = World[b.Parent]; double s = q.A * x + q.C * y; y = q.B * x + q.D * y; x = s; }
+                if (h.Bend >= 0 && h.Fade > 0) LengthenFold(b, mix, parentRot, ref x, ref y);
                 foreach (var (k, share) in h.Place)
                 {
                     if (k == b.Parent) continue; // goes nowhere as the parent sees it
@@ -70,7 +71,7 @@ namespace Skel2D
             double x = World[r.A].X(a.X, a.Y), y = World[r.A].Y(a.X, a.Y);
             if (r.From == Measure.Distance) // as the helper's parent sees it, so that a figure drawn larger measures the same
             {
-                var c = Rig.Bones[r.B]; x -= World[r.B].X(c.X, c.Y); y -= World[r.B].Y(c.X, c.Y); if (!IntoParent(b, ref x, ref y)) return 0;
+                var c = Rig.Bones[r.B]; x -= World[r.B].X(c.X, c.Y); y -= World[r.B].Y(c.X, c.Y); if (!IntoParent(b, ref x, ref y, frame)) return 0;
                 double u = a.X - c.X, v = a.Y - c.Y; return (float)(Math.Sqrt(x * x + y * y) - Math.Sqrt(u * u + v * v));
             }
             if (p >= 0) { x -= World[p].X(a.X, a.Y); y -= World[p].Y(a.X, a.Y); if (!IntoParent(a, ref x, ref y)) return 0; } else { x -= a.X; y -= a.Y; }
@@ -91,7 +92,7 @@ namespace Skel2D
         void Point(Bone b, Helper h, float mix, float gx, float gy, ref Aid o)
         {
             var t = Rig.Bones[h.Aim]; double dx = (double)World[h.Aim].X(t.X, t.Y) - gx, dy = (double)World[h.Aim].Y(t.X, t.Y) - gy; mix *= h.AimMix;
-            if (mix == 0 || !IntoParent(b, ref dx, ref dy)) return;
+            if (mix == 0 || !IntoParent(b, ref dx, ref dy, frame)) return;
             double wx = t.X - b.X, wy = t.Y - b.Y, d = Math.Sqrt(dx * dx + dy * dy), w = Math.Sqrt(wx * wx + wy * wy);
             if (d > 1e-5) Turn(b.Index, Math.Atan2(wx * dy - wy * dx, wx * dx + wy * dy), o.Rot, mix); else ikTurn[b.Index] = mix * ikFull[b.Index];
             o.Rot += ikTurn[b.Index]; if (h.Stretch == 0) return;

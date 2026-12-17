@@ -9,8 +9,9 @@ namespace Skel2D
     public sealed class Ik
     {
         public string Name; public int First, Second = -1, Target; // bone indices; Second is -1 for a one-bone limb
-        /// <summary>Bend 1: the second bone turns clockwise as the limb folds. Soft never reaches into the rest pose, which must stay the picture.</summary>
-        public float Mix = 1, Soft; public int Bend = 1, MixChannel;
+        /// <summary>Bend 1: the second bone turns clockwise as the limb folds. Soft never reaches into the rest pose, which must stay the picture.
+        /// Stretch: the share by which the bones may lengthen when the target is too far away, 0.3 for up to 30%.</summary>
+        public float Mix = 1, Soft, Stretch; public int Bend = 1, MixChannel;
         internal Node Node;
     }
 
@@ -32,7 +33,7 @@ namespace Skel2D
         void ReadLimb(Ik k, Node n, Dictionary<int, string> owner)
         {
             Node bones = n["bones"], target = n["target"], bend = n["bend"]; var list = bones.Items();
-            float soft = n["soft"].Num(0, 0, 10000), side = bend.Num(0); k.Mix = n["mix"].Num(1, 0, 1); n.Done();
+            float soft = n["soft"].Num(0, 0, 10000), side = bend.Num(0); k.Mix = n["mix"].Num(1, 0, 1); k.Stretch = n["stretch"].Num(0, 0, 2); n.Done();
             if (bend.IsNum && side != 1 && side != -1) { bend.Error($"bend must be 1 or -1, got {side}", "1 turns the second bone clockwise as the limb folds; leave bend out to keep the side in the picture"); side = 0; }
             if (!bones.Exists || bones.IsArr && list.Count == 0) bones.Error("bones is required: one or two bone names, the one nearest the body first");
             if (list.Count > 2) bones.Error($"a limb has one or two bones, got {list.Count}", "use the two bones around the joint that bends, or a chain for a tail or a rope");
