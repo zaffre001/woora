@@ -99,6 +99,7 @@ namespace Woora.Web
         /// <summary>The expression, in one group or, with null, in every group that has it. A null name leaves it to the clips. fade below 0: as long as the rig says.</summary>
         [JSExport] internal static void ShowFace(int f, string name, string group, float fade) => figures[f].Skel.Face(name, group, fade);
         [JSExport] internal static void Moved(int f, float dx, float dy) => figures[f].Skel.Moved(dx, dy);
+        [JSExport] internal static void Turned(int f, float degrees, float x, float y) => figures[f].Skel.Turned(degrees, x, y);
         [JSExport] internal static void Settle(int f, float at) => figures[f].Skel.Settle(at);
         [JSExport] internal static string Hit(int f, float x, float y) => figures[f].Skel.Hit(x, y);
     }

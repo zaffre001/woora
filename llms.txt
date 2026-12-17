@@ -19,6 +19,7 @@ Install in Claude Code with `/plugin install woora --marketplace zaffre001/woora
 
 - [Browser demo](https://zaffre001.github.io/woora/demo/): clips, outfits and controls of the claude example
 - [Face demo](https://zaffre001.github.io/woora/demo/face.html): the figure follows a face seen by the webcam; the video stays in the page
+- [Christmas jelly](https://zaffre001.github.io/woora/demo/jelly/): a game of soft emoji that the page rigs by itself from SVG files, with a new box each day and replays in a link
 - [Source code](https://github.com/zaffre001/woora): the repository
 
 ## Examples

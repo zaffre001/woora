@@ -127,6 +127,8 @@ export class Figure {
     this.added = this.added.filter(a => a.name !== name); this.pages = [...this.ownPages, ...this.added.flatMap(a => a.pages)]; this.lay()
   }
   moved(dx, dy) { this.core.Moved(this.id, dx, dy) }
+  /** The figure was turned clockwise by so many degrees about a place of the picture. Like moved(), it only tells the springs. */
+  turned(degrees, x, y) { this.core.Turned(this.id, degrees, x, y) }
   settle(at = 0) { this.core.Settle(this.id, at) }
   /** A place of the page (clientX, clientY) in picture pixels. */
   place(x, y) { const r = this.canvas.getBoundingClientRect(), d = this.canvas.width / r.width / this.scale; return [(x - r.left) * d + this.left, (y - r.top) * d + this.top] }
