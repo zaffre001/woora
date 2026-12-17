@@ -21,6 +21,7 @@
   "documentationUrl": "https://github.com/zaffre001/woora/blob/main/SPEC.md",
   "licensesUrl": "https://github.com/zaffre001/woora/blob/main/LICENSE",
   "dependencies": {
+    "com.unity.burst": "1.6.6",
     "com.unity.modules.imageconversion": "1.0.0",
     "com.unity.modules.physics2d": "1.0.0"
   }

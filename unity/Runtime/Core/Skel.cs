@@ -24,7 +24,10 @@ namespace Woora
         float[] manual, controls;                              // Set() values, control sums
         float[] rot;                                           // turned angle of each bone, radians
         float[] sinT, cosT, sinN, cosN;                        // turn and nod
+        internal struct Ball { public bool Turned; public float Cx, Cy, SinT, CosT, SinN, CosN; }
+        internal Ball[] balls;                                          // the same of each bone in one place, with the middle of its volume, for Skin
         float[][] verts; bool[] dirty;
+        int[][] runs;                                          // for each layer, see Runs
         bool primed; float carry, driven;                      // driven: wind coming from controls
 
         public Skel(Rig rig)
@@ -40,9 +43,11 @@ namespace Woora
             manual = new float[rig.ChannelCount + rig.Controls.Count];
             rot = new float[n]; StartPlay();
             sinT = new float[n]; cosT = new float[n]; sinN = new float[n]; cosN = new float[n];
+            balls = new Ball[n]; for (int i = 0; i < n; i++) { var v = rig.Bones[i].Volume; if (v != null) { balls[i].Cx = v.Cx; balls[i].Cy = v.Cy; } }
             StartPhysics(); StartHair(); StartIk(); StartPaths(); StartHelpers(); StartSkins(); StartOrder(); StartAreas(); StartForms(); StartLattices();
             verts = new float[rig.Layers.Count][]; dirty = new bool[verts.Length];
-            for (int i = 0; i < verts.Length; i++) verts[i] = new float[2 * rig.Layers[i].Count];
+            runs = new int[verts.Length][];
+            for (int i = 0; i < verts.Length; i++) { verts[i] = new float[2 * rig.Layers[i].Count]; runs[i] = Runs(rig.Layers[i]); }
         }
 
         /// <summary>Hold a control or channel at a value, added on top of the clip. 0 releases it.</summary>
@@ -109,6 +114,11 @@ namespace Woora
         {
             Dress();
             Evaluate(carry); Pose(false, primed ? carry / Step : 1);
+            for (int i = 0; i < balls.Length; i++)
+            {
+                if (Rig.Bones[i].Volume == null) continue; ref var v = ref balls[i]; v.Turned = Channels[i * Rig.PerBone + 5] != 0 || Channels[i * Rig.PerBone + 6] != 0; // not turned, Shift moves nothing
+                v.SinT = sinT[i]; v.CosT = cosT[i]; v.SinN = sinN[i]; v.CosN = cosN[i];
+            }
             posed++; // areas are worked out again when asked for
             for (int i = 0; i < dirty.Length; i++) dirty[i] = true; PickOrder(); if (faces.Length > 0) PickFaces();
         }
@@ -210,30 +220,66 @@ namespace Woora
         public float[] Vertices(Layer l)
         {
             var o = verts[l.Index]; if (!dirty[l.Index]) return o;
-            dirty[l.Index] = false; var rest = l.Rest;
-            if (l.Shapes.Count + l.Forms.Count > 0) // o holds the shaped picture until each vertex is posed
+            dirty[l.Index] = false; Skin(l, Before(l, o), o); return o;
+        }
+
+        /// <summary>The picture of a layer now, before the bones move it: Rest itself if it is as drawn, else o, filled.</summary>
+        internal float[] Before(Layer l, float[] o)
+        {
+            var rest = l.Rest; int n = 2 * l.Count;
+            foreach (var s in l.Shapes)
             {
-                Array.Copy(rest, o, o.Length); rest = o;
-                foreach (var s in l.Shapes) { float v = Channels[s.Channel]; if (v != 0) for (int k = 0; k < s.At.Length; k++) { o[2 * s.At[k]] += v * s.Dx[k]; o[2 * s.At[k] + 1] += v * s.Dy[k]; } }
-                foreach (var f in l.Forms) AddForm(f, o);
+                float v = Channels[s.Channel]; if (v == 0) continue; Own(); var at = s.At; var dx = s.Dx; var dy = s.Dy;
+                for (int k = 0; k < at.Length; k++) { int i = 2 * at[k]; o[i] += v * dx[k]; o[i + 1] += v * dy[k]; }
             }
-            bool moved = Motion(l, out var own); var lattice = l.Lattice != null && Any(l.Lattice, bent) ? l.Lattice : null;
-            for (int i = 0; i < l.Count; i++)
+            foreach (var f in l.Forms) { Own(); AddForm(f, o); }
+            foreach (var warp in l.Warps) { float v = Channels[warp.Channel]; if (v == 0) continue; Own(); var dy = warp.Dy; for (int i = 1, k = 0; i < n; i += 2, k++) o[i] += v * dy[k]; }
+            if (Motion(l, out var own)) { Own(); for (int i = 0; i < n; i += 2) { float x = o[i], y = o[i + 1]; o[i] = own.A * x + own.C * y + own.Tx; o[i + 1] = own.B * x + own.D * y + own.Ty; } }
+            if (l.Lattice != null && Any(l.Lattice, bent)) { Own(); for (int i = 0; i < n; i += 2) Bend(l.Lattice, ref o[i], ref o[i + 1]); }
+            return rest;
+
+            void Own() { if (rest == o) return; Array.Copy(rest, o, n); rest = o; }
+        }
+
+        /// <summary>The vertices of a layer in runs that one bone holds alone: first vertex and bone, or -1 for a run whose vertices hang from several.</summary>
+        internal static int[] Runs(Layer l)
+        {
+            var to = new List<int>(); int last = -2;
+            for (int i = 0; i < l.Count; i++) { int b = l.Weight[4 * i] == 1 && l.Weight[4 * i + 1] == 0 ? l.BoneIx[4 * i] : -1; if (b != last) { to.Add(i); to.Add(b); last = b; } }
+            return to.ToArray();
+        }
+
+        /// <summary>Moves places of the picture along with the bones. This is where most of the time goes, so it is written out, and whatever is the same for many vertices is taken out of the loops.
+        /// The casts are for Mono, which would keep more digits than a float has: with them every runtime gives what Shift, X and Y give.</summary>
+        void Skin(Layer l, float[] rest, float[] o)
+        {
+            var run = runs[l.Index]; var world = World; var ball = balls; var weight = l.Weight; var bone = l.BoneIx; var depth = l.Z;
+            for (int r = 0; r < run.Length; r += 2)
             {
-                float x = rest[2 * i], y = rest[2 * i + 1], ox = 0, oy = 0;
-                for (int w = 0; w < l.Warps.Count; w++) { float v = Channels[l.Warps[w].Channel]; if (v != 0) y += v * l.Warps[w].Dy[i]; }
-                if (moved) { float px = x; x = own.X(px, y); y = own.Y(px, y); }
-                if (lattice != null) Bend(lattice, ref x, ref y);
-                for (int k = 4 * i; k < 4 * i + 4; k++)
+                int first = run[r], end = r + 2 < run.Length ? run[r + 2] : l.Count, only = run[r + 1];
+                if (only >= 0 && !ball[only].Turned)
                 {
-                    float w = l.Weight[k]; if (w == 0) break;
-                    int b = l.BoneIx[k]; float qx = x, qy = y;
-                    if (Rig.Bones[b].Volume != null) Shift(b, x, y, l.Z[k], ref qx, ref qy);
-                    ox += w * World[b].X(qx, qy); oy += w * World[b].Y(qx, qy);
+                    var m = world[only]; float A = m.A, B = m.B, C = m.C, D = m.D, Tx = m.Tx, Ty = m.Ty;
+                    for (int i = 2 * first; i < 2 * end; i += 2) { float x = rest[i], y = rest[i + 1]; o[i] = A * x + C * y + Tx; o[i + 1] = B * x + D * y + Ty; }
+                    continue;
                 }
-                o[2 * i] = ox; o[2 * i + 1] = oy;
+                for (int i = first; i < end; i++)
+                {
+                    float x = rest[2 * i], y = rest[2 * i + 1], ox = 0, oy = 0;
+                    for (int k = 4 * i, last = k + 4; k < last; k++)
+                    {
+                        float w = weight[k]; if (w == 0) break;
+                        int b = bone[k]; float qx = x, qy = y; ref var v = ref ball[b];
+                        if (v.Turned) // as in Shift
+                        {
+                            float dx = x - v.Cx, dy = y - v.Cy, z = depth[k], nx = dx * v.CosT + z * v.SinT, nz = z * v.CosT - dx * v.SinT;
+                            qx = (float)(x + (nx - dx)); qy = (float)(y + (dy * v.CosN + nz * v.SinN - dy));
+                        }
+                        ref var m = ref world[b]; ox += w * (float)(m.A * qx + m.C * qy + m.Tx); oy += w * (float)(m.B * qx + m.D * qy + m.Ty);
+                    }
+                    o[2 * i] = ox; o[2 * i + 1] = oy;
+                }
             }
-            return o;
         }
     }
 }

@@ -26,4 +26,4 @@ woora rigs and animates layered 2D characters from a text file and plays them in
 4. If the core's API or anything in `godot/` changed, run `godot/build.sh` and `godot/test.sh`. GitHub Actions does so on every system, but compares the pictures only on Linux.
 5. If the format, a command or the API changed, update both `SPEC.md` and `SPEC.ko.md`, and `skills/woora/SKILL.md` if it mentions it.
 
-GitHub Actions runs 1 and 2 on Linux, Windows and macOS. The code is C# 9 with no packages, and must also build with the .NET 6 inside Unity. Keep every `.meta` file next to its asset.
+GitHub Actions runs 1 and 2 on Linux, Windows and macOS. The code is C# 9 with no packages, except Burst in the Unity player, and must also build with the .NET 6 inside Unity. Keep every `.meta` file next to its asset.
