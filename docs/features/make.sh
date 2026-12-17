@@ -1,5 +1,5 @@
 #!/bin/sh
-# Makes the GIFs of the feature table in README.md from examples/claude. Needs ffmpeg.
+# Makes the GIFs of the feature table in README.md from examples/claude and examples/robot. Needs ffmpeg.
 cd "$(dirname "$0")/../.." || exit 1
 rig=examples/claude/rig.json out=docs/features
 full=200,230,1280,1850 bust=520,270,640,640 half=190,170,1300,1150
@@ -10,11 +10,12 @@ gif gravity  --clip float  --crop 200,60,1280,2020 --fps 12
 gif turn     --clip look   --crop $bust --fps 12
 gif face     --clip smile  --crop $bust --fps 15
 gif elbow    --clip wave   --crop $half --fps 15
-gif feet     --clip dance  --crop $full --fps 15
-gif stretch  --clip reach  --crop 60,170,1430,1265 --fps 15
+gif feet     --clip sway   --crop $full --fps 15
+# a person's arm does not lengthen, so the robot shows this one
+(rig=examples/robot/rig.json; gif stretch --clip pick --fps 12)
 gif order    --clip shy    --crop $half --fps 15
 gif lanes    --clip walk   --crop $full --loops 3 --over wave --fps 15
-gif areas    --clip dance  --crop $full --show areas --fps 15
+gif areas    --clip sway   --crop $full --show areas --fps 15
 # three outfits, one hop each
 t=$(mktemp -d); n=0
 for wear in outfit=day,scarf=long outfit=night,scarf=long outfit=night,scarf=none; do

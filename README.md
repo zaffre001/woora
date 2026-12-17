@@ -23,9 +23,9 @@ There is no editor for people. The same C# core draws on the command line and pl
 
 <img src="docs/bear.gif" width="280" alt="A bear folding its arms; the elbows stay thick"> <img src="docs/walker.gif" width="200" alt="A figure walking on the spot, its legs driven by IK">
 
-## One picture, every feature
+## One clip for each feature
 
-All of these come from one generated picture and one file, [examples/claude/rig.json](examples/claude/rig.json). The last line of each cell is the clip to look up there.
+All but one of these come from one generated picture and one file, [examples/claude/rig.json](examples/claude/rig.json). Only the lengthening arm is the robot's. The last line of each cell is the clip to look up there.
 
 <table>
 <tr>
@@ -39,14 +39,14 @@ All of these come from one generated picture and one file, [examples/claude/rig.
 <td align="center" valign="top" width="33%"><img src="docs/features/elbow.gif" width="240" alt="Arm that follows the hand"><br><b>Arm that follows the hand</b><br><code>ik</code>, and a <code>bend</code> helper for the elbow<br><code>wave</code></td>
 </tr>
 <tr>
-<td align="center" valign="top" width="33%"><img src="docs/features/feet.gif" width="240" alt="Feet that stay put"><br><b>Feet that stay put</b><br><code>ik</code> with its targets on the ground<br><code>dance</code></td>
-<td align="center" valign="top" width="33%"><img src="docs/features/stretch.gif" width="240" alt="Arm that lengthens"><br><b>Arm that lengthens</b><br><code>stretch</code> on the <code>ik</code><br><code>reach</code></td>
+<td align="center" valign="top" width="33%"><img src="docs/features/feet.gif" width="240" alt="Feet that stay put"><br><b>Feet that stay put</b><br>an <code>aim</code> helper with <code>stretch</code>, from hip to ankle<br><code>sway</code></td>
+<td align="center" valign="top" width="33%"><img src="docs/features/stretch.gif" width="240" alt="Arm that lengthens"><br><b>Arm that lengthens</b><br><code>stretch</code> on the <code>ik</code><br><code>pick</code> in <a href="examples/robot/rig.json">examples/robot</a></td>
 <td align="center" valign="top" width="33%"><img src="docs/features/order.gif" width="240" alt="Hand behind the hair"><br><b>Hand behind the hair</b><br><code>order</code> in the clip<br><code>shy</code></td>
 </tr>
 <tr>
 <td align="center" valign="top" width="33%"><img src="docs/features/lanes.gif" width="240" alt="Waving while walking"><br><b>Waving while walking</b><br>nothing: <code>--over wave</code>, or <code>Play("wave", lane: 1)</code><br><code>walk</code> + <code>wave</code></td>
 <td align="center" valign="top" width="33%"><img src="docs/features/outfits.gif" width="240" alt="Outfits"><br><b>Outfits</b><br><code>skins</code>; <code>with</code> switches off the scarf's physics too<br><code>hop</code></td>
-<td align="center" valign="top" width="33%"><img src="docs/features/areas.gif" width="240" alt="Hit areas and attachment points"><br><b>Hit areas and attachment points</b><br><code>areas</code>, <code>points</code>; seen with <code>--show areas</code><br><code>dance</code></td>
+<td align="center" valign="top" width="33%"><img src="docs/features/areas.gif" width="240" alt="Hit areas and attachment points"><br><b>Hit areas and attachment points</b><br><code>areas</code>, <code>points</code>; seen with <code>--show areas</code><br><code>sway</code></td>
 </tr>
 </table>
 
