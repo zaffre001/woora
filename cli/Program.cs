@@ -37,10 +37,11 @@ Shared options
   --layers a,b         draw only these layers      --hide a,b   leave these out
   --wear outfit=casual,hat=none                    what to wear
   --over wave,nod      clips on the lanes above --clip
-  --show bones,names,grid,mesh,volume,ik,helpers,areas,vertices   overlays (view)";
+  --show bones,names,grid,mesh,volume,ik,helpers,areas,vertices   overlays (view)
+  --hit x,y            name the area at this place of the canvas (view)";
 
         static Dictionary<string, string> opt = new Dictionary<string, string>();
-        static readonly string[] Known = { "o", "set", "clip", "t", "only", "frames", "points", "gain", "fps", "loops", "crop", "size", "bg", "layers", "hide", "show", "wear", "max", "pad", "pot", "over" };
+        static readonly string[] Known = { "o", "set", "clip", "t", "only", "frames", "points", "gain", "fps", "loops", "crop", "size", "bg", "layers", "hide", "show", "wear", "max", "pad", "pot", "over", "hit" };
 
         static int Main(string[] argv)
         {
@@ -243,6 +244,7 @@ Shared options
         {
             Load(path); var s = Posed(false); s.Settle(Num("t", 0, 0, 3600)); var v = Frame(0); var p = raster.Draw(s, v, Bg());
             var show = List("show"); if (show != null) Overlay(p, s, v, show);
+            if (Opt("hit") != null) { string hit = HitOption(s); Out(new { image = Save(p, "view.png"), size = new[] { p.W, p.H }, hit }); return 0; }
             Out(new { image = Save(p, "view.png"), size = new[] { p.W, p.H } }); return 0;
         }
         static readonly uint[] Hue = { 0xE6194B, 0x3CB44B, 0x0082C8, 0xF58231, 0x911EB4, 0x008080, 0xF032E6, 0x808000, 0x9A6324, 0x000080 };

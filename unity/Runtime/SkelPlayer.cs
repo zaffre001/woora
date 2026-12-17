@@ -38,9 +38,16 @@ namespace Skel2D
         /// <summary>Put a bone's pivot at a place in the world, such as a foot on the ground.</summary>
         public void MoveTo(string bone, Vector3 world)
         {
-            var p = transform.InverseTransformPoint(world) * pixelsPerUnit; float x = p.x + Skel.Rig.Width * 0.5f, y = Skel.Rig.Height - p.y;
-            Skel.MoveTo(bone, x, y);
+            ToCanvas(world, out float x, out float y); Skel.MoveTo(bone, x, y);
         }
+        /// <summary>The area of the rig at a place in the world, the one on top, or null.</summary>
+        public string Hit(Vector3 world) { ToCanvas(world, out float x, out float y); return Skel.Hit(x, y); }
+
+        void ToCanvas(Vector3 world, out float x, out float y) { var p = transform.InverseTransformPoint(world) * pixelsPerUnit; x = p.x + Skel.Rig.Width * 0.5f; y = Skel.Rig.Height - p.y; }
+        /// <summary>A canvas point in this object's own space.</summary>
+        internal Vector3 FromCanvas(float x, float y) => new Vector3((x - skel.Rig.Width * 0.5f) / pixelsPerUnit, (skel.Rig.Height - y) / pixelsPerUnit);
+        /// <summary>The figure if it is there now. Does not build it, so a broken one is not tried again every frame.</summary>
+        internal Skel Running => skel;
 
         // Clip.xy: this point in the picture that clips, x = -1 for none. Clip.zw: 0..1 over the clipped picture's own mesh.
         [StructLayout(LayoutKind.Sequential)] struct Vertex { public Vector3 Pos; public Color32 Color; public Vector2 Uv; public Vector4 Clip; }

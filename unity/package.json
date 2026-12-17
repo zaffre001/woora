@@ -4,5 +4,5 @@
   "displayName": "Skel2D",
   "description": "Plays skel2d rigs (rig.json + atlas). The core is the same C# the skel command line uses.",
   "unity": "2021.3",
-  "dependencies": { "com.unity.modules.imageconversion": "1.0.0" }
+  "dependencies": { "com.unity.modules.imageconversion": "1.0.0", "com.unity.modules.physics2d": "1.0.0" }
 }
