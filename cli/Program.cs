@@ -176,7 +176,7 @@ Shared options
                 areas = InfoAreas(),
                 points = InfoPoints(),
                 controls = rig.Controls.Where(c => !c.Name.Contains('.')).Select(c => new { name = c.Name, range = new[] { c.Min, c.Max } }),
-                clips = rig.Clips.Values.Select(c => new { name = c.Name, length = c.Length, loop = c.Loop, tracks = string.Join(" ", c.Tracks.Select(t => t.Name)), events = InfoEvents(c) })
+                clips = rig.Clips.Values.Select(c => new { name = c.Name, length = c.Length, loop = c.Loop, tracks = string.Join(" ", c.Tracks.Select(t => t.Name)), events = InfoEvents(c), order = InfoOrder(c) })
             });
             return 0;
         }
