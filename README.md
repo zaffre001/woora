@@ -9,6 +9,8 @@ There is no editor for people. The same C# core draws on the command line and pl
 
 **[Try it in the browser](https://zaffre001.github.io/woora/demo/)**, or let the figure [follow your face](https://zaffre001.github.io/woora/demo/face.html) with the webcam. The video stays in the page.
 
+**[Play Christmas jelly](https://zaffre001.github.io/woora/demo/jelly/)**: drop emoji and join two alike, up to the tree. The page rigs all ten by itself, and a whole game fits in a link.
+
 *Woora is from 裏 (ura), the lining hidden inside a garment that gives it its shape.*
 
 ## What it does
