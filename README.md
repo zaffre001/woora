@@ -23,10 +23,9 @@ There is no editor for people. The same C# core draws on the command line and pl
 
 ## Requirements
 
-- macOS with Unity installed through Unity Hub. `woora` builds itself with the compiler inside Unity. If Unity is elsewhere, set `WOORA_UNITY` to its `Unity.app/Contents`.
+- Linux, macOS or Windows with the [.NET SDK](https://dotnet.microsoft.com/download), 8 or newer. `woora` builds itself the first time and downloads nothing. On a Mac without the SDK it uses the compiler inside Unity instead.
 - `ffmpeg`, only for writing videos.
-
-Tested with Unity 6000.2. The package asks for 2021.3 or newer, but older versions have not been tested.
+- Unity, only to play rigs in a game. Tested with Unity 6000.2; the package asks for 2021.3 or newer, but older versions have not been tested.
 
 ## Use it with an agent
 
@@ -48,6 +47,8 @@ git clone https://github.com/zaffre001/woora && cd woora
 ./woora sheet examples/bear/rig.json --clip flex -o sheet.png
 ./woora view danmu/rig.json --set head.turn=12 --show bones -o view.png
 ```
+
+In cmd and PowerShell, write `.\woora.cmd` instead of `./woora`. PowerShell splits values at commas, so quote them: `--show "bones,grid"`.
 
 Start from your own art with `./woora import picture.psd -o folder`. Run `./woora --help` for every command, and `./woora test` for the tests.
 

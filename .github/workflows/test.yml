@@ -1,0 +1,50 @@
+name: test
+on:
+  push:
+    branches: [main]
+  pull_request:
+permissions:
+  contents: read
+jobs:
+  test:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { os: ubuntu-latest, dotnet: 8 }
+          - { os: ubuntu-latest, dotnet: 10 }
+          - { os: windows-latest, dotnet: 10 }
+          - { os: macos-latest, dotnet: 10 }
+    name: ${{ matrix.os }}, .NET ${{ matrix.dotnet }}
+    runs-on: ${{ matrix.os }}
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: ${{ matrix.dotnet }}.0.x
+      - name: Use only this SDK
+        run: |
+          echo '{"sdk": {"version": "${{ matrix.dotnet }}.0.100", "rollForward": "latestFeature"}}' > global.json
+          dotnet --version
+      - run: ./woora test
+      - name: Check the examples
+        run: for r in danmu examples/bear examples/walker; do ./woora check $r/rig.json; done
+      - name: Draw the examples
+        run: |
+          ./woora sheet danmu/rig.json --clip idle --frames 8 -o renders/danmu.png
+          ./woora sheet examples/bear/rig.json --clip flex --frames 8 -o renders/bear.png
+          ./woora sheet examples/walker/rig.json --clip step --frames 8 -o renders/walker.png
+      - name: Run from cmd
+        if: runner.os == 'Windows'
+        shell: cmd
+        run: |
+          call woora.cmd test || exit /b 1
+          call woora.cmd view danmu/rig.json --set head.turn=12,blink=1 --show bones,names -o renders/view.png || exit /b 1
+      - uses: actions/upload-artifact@v4
+        with:
+          name: renders-${{ matrix.os }}-net${{ matrix.dotnet }}
+          path: renders
+          retention-days: 7

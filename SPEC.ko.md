@@ -500,7 +500,7 @@ skel.Point("hand", out x, out y, out angle)       // 부착 점의 자리와 방
 
 예제는 `danmu`(물리, 의상 교체, 눈썹·어깨·옷깃·소매의 보조 관절), `examples/walker`(IK로 걷기), `examples/bear`(보조 관절), `examples/robot`(레인, 이벤트, 그리는 순서, 영역과 점, 뼈가 딸린 의상, 늘어나는 팔, shape)이다.
 
-결과는 모두 JSON으로 나온다. 실패하면 종료 코드가 0이 아니다. `woora test`는 답을 아는 작은 리그로 코어를 검증한다. 빌드에는 Unity에 들어 있는 컴파일러를 쓰므로 따로 설치할 것이 없다.
+결과는 모두 JSON으로 나온다. 실패하면 종료 코드가 0이 아니다. `woora test`는 답을 아는 작은 리그로 코어를 검증한다. 빌드에는 .NET SDK 8 이상이 필요하며 Linux, macOS, Windows에서 된다(cmd와 PowerShell에서는 `woora.cmd`). SDK가 없는 Mac에서는 Unity에 들어 있는 컴파일러를 쓴다. `WOORA_UNITY`를 정하면 SDK가 있어도 Unity 것을 쓴다.
 
 ## 6. v1에 넣지 않는 것
 

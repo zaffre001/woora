@@ -150,7 +150,7 @@ Shared options
             {
                 string name = l.Name.Replace('.', '_').Trim(); if (name.Length == 0) name = "layer"; string u = name; for (int k = 2; !used.Add(u); k++) u = $"{name} {k}";
                 var b = l.Image.Bounds(); if (b == null) { empty.Add(u); continue; }
-                string png = string.Concat(u.Select(c => Path.GetInvalidFileNameChars().Contains(c) || c == ' ' || c == '/' ? '_' : c)) + ".png";
+                string png = string.Concat(u.Select(c => c < 32 || " <>:\"/\\|?*".IndexOf(c) >= 0 ? '_' : c)) + ".png";
                 Png.Write(Path.Combine(dir, "layers", png), l.Image.Cut(b[0], b[1], b[2], b[3])); int x = l.X + b[0], y = l.Y + b[1];
                 rows.Add($"    {{ \"name\": {Quote(u)}, \"image\": {Quote(png)}, \"at\": [{x}, {y}], \"bind\": \"root\" }}"); list.Add(new { name = u, image = png, at = new[] { x, y }, size = new[] { b[2], b[3] }, hidden = l.Hidden });
             }

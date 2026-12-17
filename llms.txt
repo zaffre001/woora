@@ -2,7 +2,7 @@
 
 > Open-source (MIT) 2D skeletal animation for AI agents and Unity. An agent rigs a layered PSD or PNG character by writing one text file and running commands, and checks the result in images and numbers. The same C# core draws on the command line and plays in Unity.
 
-Needs macOS with Unity installed. There is no editor for people, and no import or export of Spine or Live2D files.
+Runs on Linux, macOS and Windows with the .NET SDK, 8 or newer. Unity is needed only to play rigs in a game. There is no editor for people, and no import or export of Spine or Live2D files.
 
 ## Use
 
