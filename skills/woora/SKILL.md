@@ -58,4 +58,4 @@ Results are JSON on stdout, and the exit code is not 0 on failure.
 
 ## Unity
 
-Add `"com.woora.runtime": "file:<repository>/unity"` to `Packages/manifest.json`, copy `rig.json` and its layers into `Assets`, select `rig.json` and choose **Assets > Woora > Make Prefab**. Then call `Play`, `Set` and `Wear` on `Woora.SkelPlayer`.
+Add `"com.woora.runtime": "https://github.com/zaffre001/woora.git?path=/unity#v0.1.0"` to `Packages/manifest.json`, copy `rig.json` and its layers into `Assets`, select `rig.json` and choose **Assets > Woora > Make Prefab**. Then call `Play`, `Set` and `Wear` on `Woora.SkelPlayer`.
