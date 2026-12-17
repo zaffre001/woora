@@ -43,6 +43,7 @@ Results are JSON on stdout, and the exit code is not 0 on failure.
 - To bend an area as a whole, or the mouth on top of the head, use `lattices` put into each other with `in` (SPEC 2.15).
 - A layer can move, turn, scale, slant and change colour without a bone: `star.spin`, `star.scaleX`, `body.glow` with `"#ffffff"` (SPEC 2.16).
 - Expressions go under `faces` (SPEC 2.14): the drawings straight from a facial sheet with `grid` and `cell`, the rest with `set`. `woora looks` shows them all, `--face smile` picks one.
+- A snake, a tentacle, a tank track or a thing on a rail goes under `paths` (SPEC 2.18): its bones follow a curve, `name.slide` moves them along it, and moving the bones in `bind` bends it. A tail that only trails behind stays a chain. Look at `view --show paths`.
 - A cape or an antenna that belongs to clothes goes under `with` in its option, so it moves only while worn.
 - Keys take easings by the names tween libraries use (`[0.4, 30, "outBack"]`), and a track can `repeat`, `yoyo` and `stagger` over several targets (SPEC 2.6). Do not write such motion out key by key.
 - `woora view ... --clip walk --over wave` shows one clip on top of another.
@@ -52,6 +53,7 @@ Results are JSON on stdout, and the exit code is not 0 on failure.
 
 - `examples/bear/rig.json`: elbows, muscles and a soft belly with helper joints
 - `examples/walker/rig.json`: walking with IK
+- `examples/snake/rig.json`: bones on a closed curve that winds, going round in a loop
 - `examples/claude/rig.json`: one picture with a clip for each big feature, and a face with `forms`; start here for a full human figure
 - `examples/robot/rig.json`: clips on lanes, events, drawing order, hit areas and attachment points, outfits with their own bones, stretching arms and shapes
 - `danmu/rig.json`: hair physics, head turns, blinking and outfits

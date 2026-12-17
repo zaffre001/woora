@@ -1,0 +1,66 @@
+{
+  "woora": 1,
+  "canvas": [640, 440],
+  "images": "layers",
+  "notes": "Bones on a path. The snake is drawn along the closed curve \"way\". way.slide 1 is once round, so the clip goes from 0 to 1 and closes. in and out carry every other point of the curve: while one grows the other shrinks, so the curve winds, and the snake with it.",
+
+  "bones": {
+    "root": { "at": [320, 220], "tip": [320, 180] },
+    "in": { "parent": "root", "at": [320, 220], "tip": [320, 190] },
+    "out": { "parent": "root", "at": [320, 220], "tip": [320, 160] },
+    // from the tail to the head, each the child of the one before
+    "b1": { "parent": "root", "at": [121.2, 147], "tip": [155.1, 125.9] },
+    "b2": { "parent": "b1", "at": [155.1, 125.9], "tip": [191.8, 110.1] },
+    "b3": { "parent": "b2", "at": [191.8, 110.1], "tip": [230, 98.3] },
+    "b4": { "parent": "b3", "at": [230, 98.3], "tip": [269.3, 90.9] },
+    "b5": { "parent": "b4", "at": [269.3, 90.9], "tip": [309.1, 87.8] },
+    "b6": { "parent": "b5", "at": [309.1, 87.8], "tip": [349.1, 88.4] },
+    "b7": { "parent": "b6", "at": [349.1, 88.4], "tip": [388.9, 92.8] },
+    "b8": { "parent": "b7", "at": [388.9, 92.8], "tip": [427.7, 102.2] },
+    "b9": { "parent": "b8", "at": [427.7, 102.2], "tip": [465.3, 115.7] },
+    "b10": { "parent": "b9", "at": [465.3, 115.7], "tip": [501.1, 133.6] },
+    "b11": { "parent": "b10", "at": [501.1, 133.6], "tip": [532.4, 158.3] },
+    "b12": { "parent": "b11", "at": [532.4, 158.3], "tip": [549.7, 193.8] },
+    "b13": { "parent": "b12", "at": [549.7, 193.8], "tip": [551.1, 233.6] },
+    "b14": { "parent": "b13", "at": [551.1, 233.6], "tip": [538.8, 271.3] },
+    "b15": { "parent": "b14", "at": [538.8, 271.3], "tip": [510.4, 299.2] },
+    "b16": { "parent": "b15", "at": [510.4, 299.2], "tip": [475.6, 318.7] },
+    "b17": { "parent": "b16", "at": [475.6, 318.7], "tip": [438.4, 333.3] },
+    "b18": { "parent": "b17", "at": [438.4, 333.3], "tip": [399.9, 344.2] },
+    "b19": { "parent": "b18", "at": [399.9, 344.2], "tip": [360.4, 350.3] },
+    "b20": { "parent": "b19", "at": [360.4, 350.3], "tip": [320.5, 352.4] },
+    "head": { "parent": "b20", "at": [320.5, 352.4], "tip": [280.5, 352.7] }
+  },
+
+  "paths": {
+    "way": {
+      "closed": true,
+      "points": [[101, 169], [231, 98], [413, 98], [541, 170], [539, 271], [409, 342], [227, 342], [99, 270]],
+      "bind": ["in", "out", "in", "out", "in", "out", "in", "out"],
+      "bones": ["b1", "b2", "b3", "b4", "b5", "b6", "b7", "b8", "b9", "b10", "b11", "b12", "b13", "b14", "b15", "b16", "b17", "b18", "b19", "b20", "head"],
+      "stretch": 0.2
+    }
+  },
+
+  "layers": [
+    { "name": "body", "image": "body.png", "at": [116, 69], "bind": { "base": "b1", "limb": ["b2", "b3", "b4", "b5", "b6", "b7", "b8", "b9", "b10", "b11", "b12", "b13", "b14", "b15", "b16", "b17", "b18", "b19", "b20"], "fade": 38 }, "mesh": 12 },
+    { "name": "tongue", "image": "tongue.png", "at": [258, 324], "bind": "head" },
+    { "name": "head", "image": "head.png", "at": [237, 283], "bind": "head" }
+  ],
+
+  "controls": {
+    "tongue": { "range": [0, 1], "drive": { "tongue.moveX": -24, "tongue.moveY": 0.2 } }
+  },
+
+  "clips": {
+    "crawl": {
+      "length": 6,
+      "tracks": {
+        "way.slide": { "keys": [[0, 0], [6, 1]] },
+        "in.sx": { "wave": [[0.04, 2, 0]] }, "in.sy": { "wave": [[0.04, 2, 0]] },
+        "out.sx": { "wave": [[0.04, 2, 0.5]] }, "out.sy": { "wave": [[0.04, 2, 0.5]] },
+        "tongue": { "pulse": { "at": [0.8, 1.3, 3.6, 5], "shape": [[0, 0], [0.08, 1], [0.2, 0.8], [0.32, 0]] } }
+      }
+    }
+  }
+}

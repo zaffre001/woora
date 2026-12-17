@@ -15,7 +15,7 @@ namespace Woora
         /// An outfit acts only on what it has brought itself, so the figure moves and looks the same with and without it.</summary>
         static readonly (string name, string layers, string bones)[] Sections =
         {
-            ("bones", "", ""), ("helpers", "", ""), ("chains", "", ""), ("ik", "", "bones"), ("hair", "", "chains"),
+            ("bones", "", ""), ("helpers", "", ""), ("chains", "", ""), ("ik", "", "bones"), ("paths", "", "bones"), ("hair", "", "chains"),
             ("warps", "follow squash", ""), ("shapes", "layers vertices", ""), ("forms", "layers", "bones"), ("openings", "upper lower fill inside", ""), ("lattices", "layers", "bones"),
             ("controls", "", ""), ("areas", "", ""), ("points", "", ""), ("clips", "", "")
         };
@@ -67,7 +67,7 @@ namespace Woora
             return n.IsArr ? n.Items().Where(i => i.IsStr).Select(i => ((string)i.V, i)) : n.IsObj ? n.Fields().Select(f => (f.Key, f.Value)) : new (string, Node)[0];
         }
         static Node Shown(Node option) => option.IsArr ? option : option["show"];
-        static readonly string[] Movers = { "bones", "helpers", "chains", "ik" };
+        static readonly string[] Movers = { "bones", "helpers", "chains", "ik", "paths" };
 
         /// <summary>Adds an outfit to the document. False when so little of it can be read that there is no use in going on.</summary>
         bool Join(JObj doc, Part p)

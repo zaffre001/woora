@@ -24,11 +24,11 @@ A runtime that moves a layered 2D picture with bones. Its purpose is to let **an
   "images": "layers",            // folder, relative to this file
   "bones": {...}, "helpers": {...}, "chains": {...}, "layers": [...],
   "ik": {...}, "skins": {...}, "faces": {...}, "areas": {...}, "points": {...},
-  "warps": {...}, "shapes": {...}, "controls": {...}, "forms": {...}, "openings": {...}, "lattices": {...}, "hair": {...}, "clips": {...}
+  "warps": {...}, "shapes": {...}, "controls": {...}, "forms": {...}, "openings": {...}, "lattices": {...}, "hair": {...}, "paths": {...}, "clips": {...}
 }
 ```
 
-Bones, helpers, chains, warps, shapes, forms, controls and IK share one set of names, so no two may be the same. Layers have their own, so a `neck` bone and a `neck` layer can exist together. Areas and points have a set of their own too, shared between the two. Names cannot contain a dot (`.`).
+Bones, helpers, chains, warps, shapes, forms, controls, IK and paths share one set of names, so no two may be the same. Layers have their own, so a `neck` bone and a `neck` layer can exist together. Areas and points have a set of their own too, shared between the two. Names cannot contain a dot (`.`).
 
 ### 2.1 bones: bones you move yourself
 
@@ -313,7 +313,7 @@ Moves layers in front of or behind others during a clip, as when an arm goes beh
   },
   "cloak": {
     "default": null,
-    "options": { "long": { "show": ["cape"], "with": ["cape", "collar"] } }   // bones, helpers, chains and IK that move only while it is worn
+    "options": { "long": { "show": ["cape"], "with": ["cape", "collar"] } }   // bones, helpers, chains, IK and paths that move only while it is worn
   }
 }
 ```
@@ -323,12 +323,12 @@ Moves layers in front of or behind others during a clip, as when an arm goes beh
 - `hide` wins over `show`.
 - `none` cannot be an option name. `check` and `looks` assume that a group with a default other than null and two or more options always has one worn.
 - List a layer cut by `clip` in the same option as the layer that cuts it. When the cutting layer is hidden, the cut layer is still drawn inside its shape.
-- `with` takes names of bones, helpers, chains and IK. Name a whole chain, not a link (`cape_2`). What is listed in the `with` of any option moves only while that option is worn. Several options can use the same name; wearing any one of them is enough.
+- `with` takes names of bones, helpers, chains, IK and paths. Name a whole chain, not a link (`cape_2`). What is listed in the `with` of any option moves only while that option is worn. Several options can use the same name; wearing any one of them is enough.
 - What is in no `with` is always computed, whatever is worn, so motion and swaying do not break when clothes change.
 - While something is off:
   - A bone or helper stays attached to its parent as drawn and ignores its own channels. Bones and chains hanging from it are off too.
   - A chain is stiff, as with `mix` -1 and `rot` 0, and its physics is not computed.
-  - IK turns nothing. The bones of the limb still move by their own channels. If a bone of the limb is off, the IK is off too.
+  - IK turns nothing. The bones of the limb still move by their own channels. If a bone of the limb is off, the IK is off too. A path that is off leaves its bones to their own channels in the same way.
   - A helper that follows a bone that is off, or an IK whose target is off, sees a bone that rests on its parent.
 - When switched on, chains and soft masses start at rest in the pose, wind and gravity of that moment. They begin to feel the parent's motion over 0.1 s, so they do not jump even during a fast move. If switching on or off moves other bones, the chains hanging from them are carried along without feeling it.
 - What `Wear` changes shows in the pose from the next `Update`. `Update(0)` changes the pose without moving time.
@@ -671,6 +671,42 @@ The chains keep their names, bones and channels (2.2). The whole mass listens to
 
 The mass swings in three shapes: to one side, an S and a ripple, each a spring of its own. Everything 2.2 and 4 say about rest, jumps, `Physics` and clothes holds for it too. Chains that clothes switch off leave the others undisturbed.
 
+### 2.18 paths: bones that follow a curve
+
+Bones lie on a curve and slide along it: a snake, a tentacle, a tail that is bent by a few handles, the links of a tank track, a cart on a rail. For a tail that only trails behind, a chain (2.2) is enough.
+
+```jsonc
+"paths": {
+  "way": {
+    "points": [[120, 400], [260, 340], [420, 410], [560, 350]],   // places of the picture that the curve goes through, 2 to 64
+    "bind": ["hips", "hips", "sway", "reach"],                     // what carries the points. Here a bone for each
+    "bones": ["tail1", "tail2", "tail3", "tail4"],                 // each the child of the one before. Or one bone: ["cart"]
+    "closed": false, "rotate": "chain", "stretch": 0, "mix": 1     // the defaults
+  }
+}
+"way.slide": { "keys": [[0, 0], [2, 0.3, "inOutSine"], [4, 0]] }  // a track in a clip
+```
+
+- The curve is smooth and goes through every point. With two points it is a straight line. With `closed` it goes back to the first point, which needs at least three points; do not repeat the first one.
+- **bind** is one bone for the whole curve, a list with one bone for each point (a link such as `f_2` of a chain too), or `{ base, chains, limb, zones, fade }` as in areas (2.10), with an optional `depth`. When those bones move, the curve bends and the bones on it go along.
+- **In the picture nothing moves.** Each bone keeps the distance and the angle to the curve that it was drawn with, so the rest pose is the same with the path on or off. Draw the curve through the pivots of the bones: what lies beside it swings out in every bend.
+- **rotate**: `chain` points each bone at the next one, so that a limb stays in one piece. The last one points at its `tip`, or along the curve if it has none. `along` turns each bone with the curve at its pivot. `keep` leaves the turn to the bone's own `rot`. The default is `chain` for several bones and `along` for one. With `chain` and `along` the bone's own `rot` is overridden to the degree that the path is on.
+- **stretch** (0 to 2): when the curve gets longer or shorter, the bones keep their distances in px, counted from its start. With `stretch` they spread or bunch up with it, up to `1 + stretch` times and down to the inverse, and their pictures lengthen along the bone by as much. Bones hanging from them keep their size. With `keep` only the places change.
+
+| Channel | What |
+|---|---|
+| `way.slide` | how far all bones are moved along the curve, as a share of its length: 0.5 is half of it, 1 once round a closed one |
+| `way.spacing` | adds to the distances between the bones, counted from the first: 0.2 is a fifth more, -1 all in one place. Only with several bones |
+| `way.mix` | adds to `mix`. At 1 the bones are on the curve, at 0 they move by their own channels, between them in between |
+
+- The way is measured along the curve, so an even `slide` is an even speed, also in bends.
+- Past an end of an open curve the bones go straight on in the direction it has there. `check` tells when this happens in a clip. On a closed one they go round.
+- In a looping clip, `slide` of a closed curve may end a whole number away from where it begins: `"keys": [[0, 0], [6, 1]]` is one round in 6 seconds. While such a clip is blended into another one, or when a control drives it, the end of the round is a jump. If that can happen, count on with `Set("way.slide", ...)` from the game.
+- The `x` and `y` of a bone on a path are overridden to the degree that the path is on, and its `sx` and `sy` stay. A bone follows one path only. It cannot be a link of a chain, a helper or part of an IK limb, forms and lattices cannot move it, and it can have a volume.
+- Chains with their springs, helpers, limbs and other bones can hang from bones on a path. An IK limb can reach for one, and helpers can follow one. Chains and helpers can carry the curve. The order of writing does not matter. What hangs from the bones on a path or follows them cannot carry its curve: such a cycle is an error.
+- With the name of a path in the `with` of an outfit (2.8), its bones move by their own channels while it is not worn.
+- `view --show paths` draws the curve with a bar at its start, its points as rings and the bones as dots. `info` gives its length, the channels and where each bone lies on it.
+
 ## 3. Order of computation
 
 Each step (1/120 s) does the following.
@@ -679,6 +715,7 @@ Each step (1/120 s) does the following.
 2. Finds where each form is on its grid, taking one step of its `spring` if it has one, then computes bone matrices, parents first. A form first moves the pivots it lists. If the parent has a volume, the child's pivot is pushed along with it.
    A helper is computed after every bone it follows. The order is: position and scale of `react` → `bend` → `place` → `spring` → `rotate` → `aim` → angle of `react` and its own `rot`.
 3. For an IK limb, computes the target first, then the angles and the lengthening of both bones together when the first bone's turn comes. Children of a lengthened bone inherit its position but not its size.
+   For a path (2.18), computes the bones that carry the curve first, then the curve and the places of all bones on it when the first bone's turn comes. Each bone then turns, parents first.
 4. Integrates the angle and length of every chain bone. The target angle is `(1 − hang) × parent angle − hang × figure angle + rot`, and the pivot's velocity and acceleration, wind and gravity come in as forces. Length is the same spring under the force along the link. Wind and gravity are relative to the screen. Forces are divided by the **length of the whole chain**, not of the link; divided by the link, they would be amplified like a whip toward the tip. Anything too stiff or too strong to follow in one step is weakened while keeping its resting place, so no allowed value diverges. With `root`, `hang` is less and the spring stiffer toward the root. Chains in a mass (2.17) skip all this: when the first of them comes up, the mass takes one exact step of each of its springs and places all links.
 5. Takes the step of the springs of forms that read a swing, now that the chains have their place.
 
@@ -707,7 +744,8 @@ skel.MoveTo("footR", x, y)                        // moves a bone's pivot to can
 skel.OutOfReach(ik)                               // pixels by which the target is out of reach. With stretch, what is missing even at full length
 skel.Lengthened(ik)                               // how much longer it is. 0 is the original length, 0.5 is 1.5 times
 skel.Wear("outfit", "casual")                     // null or "none" takes it off. Bones and physics that come with it follow at the next Update
-skel.Worn("outfit"); skel.Visible(layer); skel.Active(bone) // Active: whether a bone or IK moves in the current outfit
+skel.Worn("outfit"); skel.Visible(layer); skel.Active(bone) // Active: whether a bone, IK or path moves in the current outfit
+skel.PathPoint(path, 0.5f, out x, out y, out angle) // a place on a path (2.18) by its share of the length. PastEnd(path): px by which a bone is past an end
 skel.Face("smile")                                // an expression (2.14). Also one group and a time: Face("wink", "eyes", 0.1f). null leaves it to the clips
 skel.FaceNow()                                    // the expression that is drawn now. With several groups, name one: FaceNow("eyes")
 skel.Vertices(layer)                              // array of xy in canvas pixels
@@ -817,7 +855,7 @@ What `import` does with a PSD (8-bit RGB):
 
 The opacity of a folder is given to each layer in it, so where its layers overlap, more shows through than in the painting program. If `rig.json` is there already, only the PNGs are written: `clip` and `hidden` are then in the report alone.
 
-Every command that draws accepts `--wear outfit=casual,hat=none` and `--face smile`, or for each group `--face eyes=wink,mouth=smile`. `--show ik` marks limbs and targets, `--show helpers` the helper joints and the bones they follow, `--show areas` the areas and points, `--show vertices` the mesh vertices, and `--show forms` the points of the forms. What is off in the current outfit is not drawn.
+Every command that draws accepts `--wear outfit=casual,hat=none` and `--face smile`, or for each group `--face eyes=wink,mouth=smile`. `--show ik` marks limbs and targets, `--show paths` the curves, their points and the bones on them, `--show helpers` the helper joints and the bones they follow, `--show areas` the areas and points, `--show vertices` the mesh vertices, and `--show forms` the points of the forms. What is off in the current outfit is not drawn.
 
 Commands that use a clip accept `--over wave,nod:add` for clips on lanes 1, 2 and so on. `view --hit 320,160` names the area at that place. `trace` and `info` give the times of events; `info` also gives the times of `order` keys and the `with` of each option, and for rigs that use them the cells of sheets and the faces.
 
@@ -853,9 +891,10 @@ Rigging problems that `check` finds: loops that do not close, layers that fold o
 - `shapes`: those that fold at 1, that move nothing, that push farther than their points, and points closer together than the mesh
 - `forms`: looks that fold (also those that are a sum), keys that their control never reaches, keys for a swing that no clip and no shake gets half way to, layers that the form never moves, and points closer together than the mesh
 - `faces`: expressions that fold, that change nothing or that show a layer which stays invisible, a `blink` that is never used, and keys of a clip that change nothing. Layers that can never be seen are looked for in clothes and faces together
+- `paths`: bones far from their curve or past its end in the picture, bones that run off the end during a clip, bends that are too sharp for the length of the bones, paths whose bones move nothing
 - `with`: outfits in which a layer shows while the bone that moves it is off. Clips and controls are also tried in the clothes that have a `with`
 
-The examples are `examples/claude` (one clip for each big feature, on one picture), `danmu` (physics, outfits, and helpers for brows, shoulders, collar and sleeves), `examples/walker` (walking with IK), `examples/bear` (helpers) and `examples/robot` (lanes, events, drawing order, areas and points, outfits with bones, arms that lengthen, and shapes).
+The examples are `examples/claude` (one clip for each big feature, on one picture), `danmu` (physics, outfits, and helpers for brows, shoulders, collar and sleeves), `examples/walker` (walking with IK), `examples/bear` (helpers), `examples/snake` (bones on a path) and `examples/robot` (lanes, events, drawing order, areas and points, outfits with bones, arms that lengthen, and shapes).
 
 All results are JSON. On failure the exit code is not 0. `woora test` verifies the core with small rigs whose answers are known. Building needs the .NET SDK, 8 or newer, on Linux, macOS or Windows (`woora.cmd` in cmd and PowerShell). On a Mac without the SDK, the compiler that comes with Unity is used; setting `WOORA_UNITY` picks it even when there is an SDK.
 

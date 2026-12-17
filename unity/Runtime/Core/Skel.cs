@@ -40,7 +40,7 @@ namespace Woora
             manual = new float[rig.ChannelCount + rig.Controls.Count];
             rot = new float[n]; StartPlay();
             sinT = new float[n]; cosT = new float[n]; sinN = new float[n]; cosN = new float[n];
-            StartPhysics(); StartHair(); StartIk(); StartHelpers(); StartSkins(); StartOrder(); StartAreas(); StartForms(); StartLattices();
+            StartPhysics(); StartHair(); StartIk(); StartPaths(); StartHelpers(); StartSkins(); StartOrder(); StartAreas(); StartForms(); StartLattices();
             verts = new float[rig.Layers.Count][]; dirty = new bool[verts.Length];
             for (int i = 0; i < verts.Length; i++) verts[i] = new float[2 * rig.Layers[i].Count];
         }
@@ -148,7 +148,7 @@ namespace Woora
                 }
                 else
                 {
-                    if (b.Ik != null) SolveIk(b.Ik, gx, gy);
+                    if (b.Ik != null) SolveIk(b.Ik, gx, gy); else if (b.Path != null) FollowPath(b, simulate, ref gx, ref gy);
                     Aid aid = default; if (b.Helper != null) { aid = Assist(b, simulate, blend, parentRot, ref gx, ref gy); r += aid.Rot; } else r += ikTurn[i];
                     rot[i] = parentRot + r;
                     float s = MathF.Sin(r), k = MathF.Cos(r), sx = 1 + Channels[c + 3] + aid.Sx, sy = 1 + Channels[c + 4] + aid.Sy;

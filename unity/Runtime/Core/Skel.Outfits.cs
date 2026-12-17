@@ -64,12 +64,13 @@ namespace Woora
             }
             Array.Clear(live, 0, live.Length); Copy(old.live.Take(was).ToArray(), live); // what is new is off until Dress puts it on, its springs at rest
             foreach (var k in old.Rig.Iks) { int i = rig.Iks.FindIndex(x => x.Name == k.Name); if (i >= 0) live[n + i] = old.live[was + old.Rig.Iks.IndexOf(k)]; }
+            foreach (var p in old.Rig.Paths) { var now = rig.Paths.Find(x => x.Name == p.Name); if (now != null) live[n + rig.Iks.Count + now.Index] = old.live[was + old.Rig.Iks.Count + p.Index]; }
             fresh = new bool[n]; oldX = new float[n]; oldY = new float[n]; this.old = new Stance[n]; // Dress needs room for them also when no option brings anything
 
             Copy(old.angle, angle); Copy(old.speed, speed); Copy(old.prevAngle, prevAngle); Copy(old.stretch, stretch); Copy(old.stretchSpeed, stretchSpeed); Copy(old.prevStretch, prevStretch); Copy(old.rigid, rigid); Copy(old.offset, offset);
             Copy(old.px, px); Copy(old.py, py); Copy(old.vx, vx); Copy(old.vy, vy); Copy(old.ax, ax); Copy(old.ay, ay); Copy(old.slack, slack); Copy(old.young, young);
             Copy(old.softX, softX); Copy(old.softY, softY); Copy(old.softVx, softVx); Copy(old.softVy, softVy); Copy(old.prevSoftX, prevSoftX); Copy(old.prevSoftY, prevSoftY); Copy(old.facing, facing);
-            Copy(old.rot, rot); Copy(old.World, World); Copy(old.frame, frame); Copy(old.ikTurn, ikTurn); Copy(old.ikFull, ikFull); Copy(old.ikOver, ikOver); Copy(old.longer, longer);
+            Copy(old.rot, rot); Copy(old.World, World); Copy(old.frame, frame); Copy(old.ikTurn, ikTurn); Copy(old.ikFull, ikFull); Copy(old.ikOver, ikOver); Copy(old.longer, longer); Copy(old.pathTurn, pathTurn);
         }
 
         void CarryForms(Skel old)

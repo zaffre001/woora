@@ -76,6 +76,29 @@ namespace Woora.Tests
                 s.Swap(Put(s.Rig, hood)); s.Wear("top", "ears"); s.Update(0.1f); s.Swap(s.Rig.Without("gown")); s.Update(0.1f); Ok("the first can go before the second", s.Rig.Outfits.SequenceEqual(new[] { "hood" }) && s.Worn("top") == "ears" && Names0(s.Rig).Contains("smile ears"), string.Join(",", s.Rig.Issues));
             }
 
+            // ---- paths: an outfit brings one with bones of its own, and the rig has one too ----
+            {
+                const string RigBones = "'bones':{'root':{'at':[200,300]},'a1':{'parent':'root','at':[60,200]},'a2':{'parent':'a1','at':[120,200],'tip':[180,200]}", RigPath = "'paths':{'way':{'closed':true,'points':[[60,200],[180,200],[180,320],[60,320]],'bind':'root','bones':['a1','a2']}",
+                    Bones2 = "'t1':{'parent':'root','at':[220,200]},'t2':{'parent':'t1','at':[280,210]},'t3':{'parent':'t2','at':[340,200],'tip':[390,200]}", Path2 = "'trail':{'points':[[220,200],[280,210],[340,200],[390,200]],'bind':['root','root','a2','a2'],'bones':['t1','t2','t3'],'stretch':0.3}", Chain2 = "'tassel':{'parent':'t3','path':[[390,200],[390,280]],'bones':3}", Sash = "'name':'sash',PLACE'at':[250,150],'bind':'t2'}", Skin2 = "'belt':{'default':'sash','options':{'sash':{'show':['sash'],'with':['trail','t1','tassel']}}}", Clip2 = "'slither':{'length':2,'tracks':{'trail.slide':{'wave':[[0.2,1,0]]},'trail.spacing':{'wave':[[0.1,2,0]]}}}";
+                string File(string bones, string path, string chains, string layer, string skins, string clip) => J("{'woora':1,'canvas':[400,400]," + RigBones + bones + "}," + RigPath + path + "},'chains':{'rope':{'parent':'a2','path':[[180,200],[180,280]],'bones':3}" + chains + "},'layers':[{'name':'one','at':[60,160],'bind':{'base':'a1','chains':['rope']}}" + layer + "]" + skins + ",'clips':{'round':{'length':2,'tracks':{'way.slide':{'keys':[[0,0],[2,1]]},'root.rot':{'wave':[[10,1,0]]}}}" + clip + "}}");
+                string sash = J("{'wooraOutfit':1,'name':'sash','bones':{" + Bones2 + "},'paths':{" + Path2 + "},'chains':{" + Chain2 + "},'layers':[{" + Sash.Replace("PLACE", "'front':'one',") + "],'skins':{" + Skin2 + "},'clips':{" + Clip2 + "}}"), pin = J("{'wooraOutfit':1,'name':'pin','bones':{'p':{'parent':'root','at':[10,10]}},'paths':{'pinway':{'points':[[0,10],[20,10]],'bind':'root','bones':['p']}},'layers':[{'name':'pin','behind':'one','at':[0,0],'bind':'p'}]}");
+                var basis = Read(File("", "", "", "", "", "")); var joined = Put(basis, sash); var whole = Read(File("," + Bones2, "," + Path2, "," + Chain2, ",{" + Sash.Replace("PLACE", ""), ",'skins':{" + Skin2 + "}", "," + Clip2)); var names = joined.Layers.Select(l => l.Name).ToArray();
+                var a = new Skel(joined); var b = new Skel(whole); foreach (var q in new[] { a, b }) { q.Play("round"); q.Play("slither", 0, 1); q.Settle(); } float w = 0, went = 0; for (int i = 0; i < 200; i++) { a.Update(1 / 50f); b.Update(1 / 50f); w = Math.Max(w, Far(a, b, names)); went = Math.Max(went, MathF.Abs(a.World[joined.Bones.Find(x => x.Name == "t2").Index].Tx)); } Near("a path in an outfit moves as in one file", w, 0, 1e-3f); Ok("and it does move", went > 5, went + "");
+                var bare = new Skel(basis); var s = new Skel(basis); foreach (var q in new[] { bare, s }) { q.Play("round"); q.Settle(); } Skel stay; float own = 0, at = 0; w = 0;
+                for (int i = 0; i < 400; i++) // the clip goes round more than once, so the turns have whole rounds to keep
+                {
+                    if (i == 137) { s.Swap(joined); at = Math.Max(at, Far(s, bare, new[] { "one" })); Ok("its path is on", s.Active(s.Rig.Paths.Find(x => x.Name == "trail")) && s.Rig.Paths.Count == 2); s.Play("slither", 0.2f, 1); }
+                    if (i == 200) s.Wear("belt", "none"); if (i == 220) { Ok("off with its clothes", !s.Active(s.Rig.Paths.Find(x => x.Name == "trail"))); s.Wear("belt", "sash"); }
+                    if (i == 350) { s.Swap(s.Rig.Without("sash")); at = Math.Max(at, Far(s, bare, new[] { "one" })); }
+                    s.Update(1 / 60f); bare.Update(1 / 60f); w = Math.Max(w, Far(s, bare, new[] { "one" }));
+                }
+                Near("the path of the rig does not see it", w, 0, 1e-3f); Near("nor at the moment itself", at, 0, 1e-3f);
+                s = new Skel(joined); stay = new Skel(joined); foreach (var q in new[] { s, stay }) { q.Play("round"); q.Play("slither", 0, 1); q.Settle(); }
+                for (int i = 0; i < 300; i++) { if (i == 77) s.Swap(Put(joined, pin)); if (i == 190) s.Swap(s.Rig.Without("pin")); s.Update(1 / 60f); stay.Update(1 / 60f); own = Math.Max(own, Far(s, stay, names)); } Near("a path of one outfit goes on while another comes and goes", own, 0, 1e-3f);
+                var steal = basis.With(J("{'wooraOutfit':1,'name':'o','paths':{'x':{'points':[[0,0],[9,9]],'bind':'root','bones':['root']}}}"), n => Img.Alpha()); Ok("a path moves only its own bones", steal.Issues.Any(i => i.Path == "o: paths.x.bones[0]" && i.Message.Contains("not part of this outfit")), string.Join(" | ", steal.Issues));
+                var halt = basis.With(J("{'wooraOutfit':1,'name':'o','skins':{'n':{'options':{'x':{'with':['way']}}}}}"), n => Img.Alpha()); Ok("nor stops one of the rig", halt.Issues.Any(i => i.Message.Contains("always moves")), string.Join(" | ", halt.Issues));
+            }
+
             // ---- what is carried ----
             {
                 var s = new Skel(both); s.Play("walk"); s.Play("wave", 0.5f, 1, true, "linear"); s.Strength(1, 0.5f); s.Wear("outfit", "gown"); s.Face("happy"); s.Set("tip", 7); s.Set("lean", 3); s.Set("torso.r", -0.25f); s.Update(0.2f); float time = s.Time; int look = s.LookVersion, order = s.OrderVersion;

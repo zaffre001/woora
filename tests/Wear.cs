@@ -130,7 +130,7 @@ namespace Woora.Tests
 
             // ---- messages ----
             string At1(string list) => Rigged("'o':{'options':{'x':{'with':" + list + "}}}"); const string Where = "skins.o.options.x.with";
-            Error("unknown name", At1("['cape','haor']"), Where + "[1]", "no bone, helper, chain or IK limb named \"haor\"did you mean \"hair\""); Error("a limb is suggested too", At1("['raech']"), Where + "[0]", "did you mean \"reach\"");
+            Error("unknown name", At1("['cape','haor']"), Where + "[1]", "no bone, helper, chain, IK limb or path named \"haor\"did you mean \"hair\""); Error("a limb is suggested too", At1("['raech']"), Where + "[0]", "did you mean \"reach\"");
             Error("one link", At1("['tail_2']"), Where + "[0]", "one link of the chain \"tail\"name the whole chain: \"tail\""); Error("a layer", At1("['L']"), Where + "[0]", "list it under show"); Error("with is a list", At1("'cape'"), Where, "expected a list"); Error("not a name", At1("[3]"), Where + "[0]", "expected text"); Error("null", At1("[null]"), Where + "[0]", "a name is required");
             Error("wind cannot be worn", At1("['wind']"), Where + "[0]", "no bone, helper"); Ok("one name twice is one", Load(At1("['cape','cape','reach','reach']")) is Rig r2 && r2.Ok && r2.SkinGroups[0].Options[0].With.Length == 1 && r2.SkinGroups[0].Options[0].Limbs.Length == 1);
 
