@@ -24,7 +24,7 @@ A runtime that moves a layered 2D picture with bones. Its purpose is to let **an
   "images": "layers",            // folder, relative to this file
   "bones": {...}, "helpers": {...}, "chains": {...}, "layers": [...],
   "ik": {...}, "skins": {...}, "faces": {...}, "areas": {...}, "points": {...},
-  "warps": {...}, "shapes": {...}, "controls": {...}, "forms": {...}, "openings": {...}, "clips": {...}
+  "warps": {...}, "shapes": {...}, "controls": {...}, "forms": {...}, "openings": {...}, "lattices": {...}, "clips": {...}
 }
 ```
 
@@ -566,6 +566,66 @@ Expressions are chosen by name, as outfits are. The drawings can come from a fac
 - The picture at a time is the same whether it was played up to or jumped to, and loops close.
 - The game's `Face` covers the clips. Among clips, values are shared out like those of tracks, and for drawings the highest lane with a say decides, as with `order` (2.6.3). An expression takes the place of the one below also in a lane played with `add`. When one clip replaces another, the drawings change half way without a blink.
 
+### 2.15 lattices: grids put into each other
+
+A lattice lays a grid of handles over the picture. Moving handles bends everything inside, smoothly. Lattices go into each other, as warp deformers do in Live2D: a small one for the mouth rides on a large one for the head.
+
+```jsonc
+"lattices": {
+  "head box": {
+    "by": "turn",                      // one or two controls or channels, as in forms
+    "box": [700, 330, 280, 290],       // [x, y, width, height] in the picture
+    "size": [4, 4],                    // cells across and down, 1 to 16. Default [4, 4], which has 5 x 5 handles
+    "layers": ["face", "nose"],
+    "bones": ["bangs"],                // optional: bones and chains whose root goes along
+    "mirror": true,                    // optional: the other side of the first control, left and right swapped in the box
+    "keys": [{ "at": 14, "move": { "*,0": [10, 0], "*,4": [-10, 0], "2,2": [0, 3] } }]
+  },
+  "mouth box": {
+    "by": "talk", "in": "head box",    // goes into that one
+    "box": [800, 535, 84, 50], "size": [3, 2], "layers": ["mouth", "lip lower", "mouth open", "tongue"],
+    "keys": [{ "at": 1, "move": { "0,*": [-8, -6], "3,*": [8, -6] } }]
+  }
+}
+```
+
+- A handle is `"column,row"`, counted from 0 at the top left. `*` is for all of them: `"0,*"` is the left edge, `"*,*"` the whole lattice. Moves that meet in one handle add up.
+- A layer is in one lattice, and through `in` in all those around it. The innermost bends first, and the next one takes each place from where it is by then. So the inner keys are written for the picture as drawn, whatever the outer one does.
+- Each handle goes exactly where it is told, and a smooth curve runs between them, without creases. What is even stays even: a stretch or a slant stays straight. Beyond the box everything moves as much as the nearest edge, so let the box hold its layers.
+- `by`, `spring`, missing combinations of two controls, and `{ "swing": chain }` work as in forms (2.12). Several looks on the same place: give each control a lattice of its own with the same `box` and put them into each other.
+- A layer that hangs from a listed bone must not be listed too, also not in an inner lattice: it would move twice. A lattice that reads a swing cannot move bones.
+- Use forms to say where named places such as the chin go, and lattices to bend an area as a whole or in steps from large to small. Both may act on one layer: forms, shapes and warps first, then lattices.
+- `--show forms` draws the bent grid with the names of its handles, and `woora forms` every look. `check` warns when the mesh of a layer is too coarse for the cells.
+
+### 2.16 What a key can change in a layer by itself
+
+Besides `.alpha` every layer has the channels below. They need no bone, and keys, controls, `Set` and faces can use them like any channel. 0 is the picture as drawn.
+
+| Channel | What |
+|---|---|
+| `moveX`, `moveY` | place, in px |
+| `spin` | turn, in degrees clockwise |
+| `scaleX`, `scaleY` | size: 0.5 is half as large again, -1 nothing, -2 mirrored |
+| `skew` | slant, in degrees to the right at the top |
+| `color` | multiplies the colours. `"#ffffff"` is as drawn, `"#000000"` black |
+| `glow` | is added to the colours. `"#000000"` is as drawn, `"#ffffff"` all white |
+
+```jsonc
+{ "name": "star", "at": [640, 300], "bind": "head", "pivot": [700, 360] }     // layer. pivot: what it turns and scales around. Default: the middle of its picture
+
+"tracks": {
+  "star.spin": { "keys": [[0, 0], [0.8, 360, "outBack"]] },
+  "star.glow": { "keys": [[0, "#000000"], [0.2, "#664400", "outQuad"], [1, "#000000"]] },
+  "body.glow, arm.glow": { "keys": [[0, "#ffffff", "outCubic"], [0.15, "#000000"]] }           // a flash when hit
+}
+"hot": { "range": [0, 1], "drive": { "cheeks.color": "#ff9090" } }                            // control: at 1 this colour
+```
+
+- The layer is scaled, then slanted, then turned about `pivot`, then moved. Its own warps, shapes and forms come before that, lattices and bones after it. `pivot` stays a place of the picture as drawn.
+- `color` and `glow` take `"#rrggbb"` in the places where other tracks have numbers: in `keys`, `base`, the `shape` of a `pulse`, and in `drive`. They stand for the three channels `r`, `g`, `b` (-1 to 0) and `glowR`, `glowG`, `glowB` (0 to 1), which can also be used one at a time, for `wave` or `noise`.
+- The result is colour x `color` + `glow`, from 0 to 1. The alpha stays. When several sources change one channel, they add up.
+- Neighbouring layers with different colours are separate draw calls on the web, but not in Unity.
+
 ## 3. Order of computation
 
 Each step (1/120 s) does the following.
@@ -577,7 +637,7 @@ Each step (1/120 s) does the following.
 4. Integrates the angle and length of every chain bone. The target angle is `(1 − hang) × parent angle − hang × figure angle + rot`, and the pivot's velocity and acceleration, wind and gravity come in as forces. Length is the same spring under the force along the link. Wind and gravity are relative to the screen. Forces are divided by the **length of the whole chain**, not of the link; divided by the link, they would be amplified like a whip toward the tip. Anything too stiff or too strong to follow in one step is weakened while keeping its resting place, so no allowed value diverges.
 5. Takes the step of the springs of forms that read a swing, now that the chains have their place.
 
-When drawing, the position of each vertex is found in the order **warps, shapes and forms → volume push → weighted sum of bones**. Springs, also those of forms, are drawn between their last two steps, and a form without a spring reads the swing of the chain as it is drawn.
+When drawing, the position of each vertex is found in the order **warps, shapes, forms and openings → the layer's own movement (2.16) → lattices, innermost first → volume push → weighted sum of bones**. Springs, also those of forms, are drawn between their last two steps, and a form without a spring reads the swing of the chain as it is drawn.
 
 Chains and soft masses switched on by a change of clothes are placed at rest in that pose before the next step begins.
 
@@ -589,6 +649,7 @@ var skel = new Skel(rig);
 skel.Event += e => Sound(e.Name);                 // events of a clip (2.6.1). Ended: when a clip that does not loop has ended
 skel.Play("idle", fade: 0.3f);                    // lane and add put clips on top of each other (2.6.2). Also Stop, Strength, PlayingOn
 skel.Set("blink", 1f);                            // added on top of the clip
+skel.Set("body.glow", "#ffffff");                 // a colour (2.16). null releases it
 skel.Update(deltaTime);
 skel.Moved(dx, dy)                                // pixels the figure itself moved along its own axes. Hair lags. More than 500 px in one Update counts as a teleport
 skel.Turned(degrees, x, y)                        // degrees the figure itself turned clockwise about (x, y) on the canvas. Bone angles stay;
@@ -646,7 +707,7 @@ When the object is moved or turned, hair lags, then hangs toward the bottom of t
 - `cells` are the cells of the mesh grid that contain picture (one bit each, in hexadecimal). The first cell is the highest bit of the first digit. This lets Unity build the same mesh without reading the texture. When layers with different grids share a picture, it is packed once and the other grids go in `"layers": { "name": { "grid", "cells" } }`.
 - A cell of a sheet (2.14) is listed under a name of its own, such as `mouths.png/4x2/5` or `mouths.png/100,0,50,30`.
 - Visible layers are gathered in order into one mesh. With a one-page atlas, one figure is one draw call.
-- For `clip`, the mesh of the cutting layer carries the coordinates of the cut layer, and the shader multiplies the alpha. If the cut layer is fixed to a single bone without a volume and has no warp, shape or form, it is cut as smoothly as in the command-line renderer. Otherwise it is cut with a stencil: the edge is hard and there are about four more draw calls. Give each iris its own bone.
+- For `clip`, the mesh of the cutting layer carries the coordinates of the cut layer, and the shader multiplies the alpha. If the cut layer is fixed to a single bone without a volume and has no warp, shape, form, opening or lattice, it is cut as smoothly as in the command-line renderer. Otherwise it is cut with a stencil: the edge is hard and there are about four more draw calls. Give each iris its own bone.
 - `blend`: `add` shares the draw call of the normal layers around it, so it costs nothing. `multiply` and `screen` need a blend state of their own: layers of the same mode that follow each other are one draw call, and the layers after them start another. One shadow in the middle of a figure makes three draw calls out of one, two shadows in a row still three.
 - With an opaque background and gamma colour space, Unity gives the same picture as the command line, to 1 step of 255. In linear colour space, Unity applies the same formulas to linear light, so half transparent edges, `add` and `screen` look a little different; this is so for `normal` too. In a transparent render texture, `screen` is as on the command line, but `multiply` and `add` do not change the alpha: where nothing is below, `multiply` draws nothing, and `add` leaves only light, which shows once the texture is drawn over something as premultiplied colour.
 
@@ -661,7 +722,7 @@ When the object is moved or turned, hair lags, then hangs toward the bottom of t
 | `woora info rig.json` | summarises names, channels and ranges |
 | `woora view rig.json --set head.turn=12 --show bones,grid` | draws one pose |
 | `woora range rig.json` | draws each control, and each shape that no control moves, at minimum, middle and maximum in one picture |
-| `woora forms rig.json` | draws every look of each form on its grid, and tells which ones are written, mirrored or a sum, and how far the chains swing that a form reads |
+| `woora forms rig.json` | draws every look of each form, opening and lattice on its grid, and tells which ones are written, mirrored or a sum, and how far the chains swing that a form reads |
 | `woora sheet rig.json --clip idle --frames 12` | lays a clip out in one picture |
 | `woora trace rig.json --clip idle` | gives the range, speed and loop seam of bone tips as numbers and a picture of their paths |
 | `woora shake rig.json` | moves the whole figure and gives the response of the hair as numbers and a picture |

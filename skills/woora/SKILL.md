@@ -39,6 +39,8 @@ Results are JSON on stdout, and the exit code is not 0 on failure.
 - To change the drawn shape of hair as it swings, give a form `"by": { "swing": "bangs" }`; to let a look lag and overshoot, give it a `spring` (SPEC 2.12). `woora forms` tells how many degrees the chain really swings.
 - Shadow, blush, glow and shine drawn as layers of their own: give the layer `"blend": "multiply"`, `"add"` or `"screen"` (SPEC 2.3). `import` keeps these from a PSD and lists the modes it lost; look at those layers.
 - A mouth that opens goes under `openings` (SPEC 2.13): lip lines, the inside and the tongue as separate layers. Never close a mouth by squashing one picture; its lines get thin.
+- To bend an area as a whole, or the mouth on top of the head, use `lattices` put into each other with `in` (SPEC 2.15).
+- A layer can move, turn, scale, slant and change colour without a bone: `star.spin`, `star.scaleX`, `body.glow` with `"#ffffff"` (SPEC 2.16).
 - Expressions go under `faces` (SPEC 2.14): the drawings straight from a facial sheet with `grid` and `cell`, the rest with `set`. `woora looks` shows them all, `--face smile` picks one.
 - A cape or an antenna that belongs to clothes goes under `with` in its option, so it moves only while worn.
 - Keys take easings by the names tween libraries use (`[0.4, 30, "outBack"]`), and a track can `repeat`, `yoyo` and `stagger` over several targets (SPEC 2.6). Do not write such motion out key by key.

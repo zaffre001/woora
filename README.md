@@ -16,6 +16,9 @@ There is no editor for people. The same C# core draws on the command line and pl
 - **Head turns from one picture.** A head is treated as a rounded volume, so it turns without drawings for each angle. For a face up close, key forms as in Live2D set the outline and the features for each angle.
 - **Joints that fix themselves.** Helper joints keep elbows from thinning, swell muscles and let soft parts wobble.
 - **IK, eyelid warps, shapes, outfits and texture atlases.** Limbs can lengthen to reach, and outfits can bring their own bones and cloth.
+- **Mouths that open and shut as drawn.** The lips bend between two lines and keep their thickness, and the tongue is uncovered, not squashed.
+- **Grids in grids, and keys for colours.** Lattices bend an area and can sit in one another. Keys move, turn, scale, slant and tint any layer, with the easings of tween libraries.
+- **Plays in the browser.** The same core as WebAssembly, about 1 MB to download, drawn with WebGL 2. The demo follows your face with the webcam.
 - **Ready for a game.** Play clips on top of each other, hear events, change the drawing order, ask what was hit and attach things to a hand.
 - **Deterministic.** Physics runs at a fixed 120 Hz; the same input gives the same output.
 - **Made for an agent's loop.** `review` checks, draws and measures a whole rig in one call, in about half a second for the figure above on an 18-core Mac. `diff` tells exactly what an edit changed.
@@ -48,13 +51,17 @@ All but one of these come from one generated figure and one file, [examples/clau
 <td align="center" valign="top" width="33%"><img src="docs/features/outfits.gif" width="240" alt="Outfits"><br><b>Outfits</b><br><code>skins</code>; <code>with</code> switches off the scarf's physics too<br><code>hop</code></td>
 <td align="center" valign="top" width="33%"><img src="docs/features/areas.gif" width="240" alt="Hit areas and attachment points"><br><b>Hit areas and attachment points</b><br><code>areas</code>, <code>points</code>; seen with <code>--show areas</code><br><code>sway</code></td>
 </tr>
+<tr>
+<td align="center" valign="top" width="33%"><img src="docs/features/mouth.gif" width="240" alt="Speaking"><br><b>A mouth that opens</b><br><code>openings</code>: two lines, what is between them and the tongue inside<br><code>speak</code></td>
+<td align="center" valign="top" width="33%"><img src="docs/features/color.gif" width="240" alt="The star turns and lights up"><br><b>Keys for turn, size and colour</b><br><code>star.spin</code>, <code>star.scaleX</code>, <code>star.glow</code><br><code>twinkle</code></td>
+</tr>
 </table>
 
 ```bash
 ./woora video examples/claude/rig.json --clip walk --loops 3 --over wave -o walk.gif
 ```
 
-[docs/features/make.sh](docs/features/make.sh) makes all twelve. The figure is a fan's personification of Claude, not made or endorsed by Anthropic.
+[docs/features/make.sh](docs/features/make.sh) makes all fourteen. The figure is a fan's personification of Claude, not made or endorsed by Anthropic.
 
 ## Requirements
 
@@ -123,11 +130,26 @@ player.Set("blink", 1);
 player.Wear("outfit", "navy");
 ```
 
+## In the browser
+
+```bash
+web/build.sh             # needs the .NET 10 SDK and `dotnet workload install wasm-tools`
+python3 web/serve.py     # shows the demo to this computer and, over https, to phones in the same network
+```
+
+```js
+import { load } from './woora.js'
+const figure = await load(canvas, { rig: 'hero/rig.json', atlas: 'hero/atlas.json' })   // atlas.json comes from `woora atlas`
+figure.play('idle'); figure.set('blink', 1); figure.wear('outfit', 'navy')
+```
+
+In the demo that follows your face, the video stays in the page. The face tracker (MediaPipe) is downloaded when you start it. The browser player is new, so expect its functions to change.
+
 ## Is it for you?
 
-It fits if an agent does your rigging, you want rigs you can read and diff, and you ship to Unity.
+It fits if an agent does your rigging, you want rigs you can read and diff, and you ship to Unity or the web.
 
-Look elsewhere if you want to animate by hand in an editor, need to open or export Spine or Live2D files (woora does neither), or play animations on the web or in another engine. [Rigby2D](https://github.com/jaisurya-dev-art/rigby2d), [Rev2D](https://github.com/RevStudio/Rev2D), [Iki](https://github.com/zeikar/iki) and [Inochi2D](https://github.com/Inochi2D/inochi2d) are open-source projects that cover those cases.
+Look elsewhere if you want to animate by hand in an editor, need to open or export Spine or Live2D files (woora does neither), or play animations in another engine. [Rigby2D](https://github.com/jaisurya-dev-art/rigby2d), [Rev2D](https://github.com/RevStudio/Rev2D), [Iki](https://github.com/zeikar/iki) and [Inochi2D](https://github.com/Inochi2D/inochi2d) are open-source projects that cover those cases.
 
 ## Status
 
