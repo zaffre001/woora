@@ -77,8 +77,9 @@ namespace Skel2D
             new VertexAttributeDescriptor(VertexAttribute.TexCoord0, VertexAttributeFormat.Float32, 2), new VertexAttributeDescriptor(VertexAttribute.TexCoord1, VertexAttributeFormat.Float32, 4)
         };
 
-        void OnEnable() { if (skel == null) { if (rig != null) Build(); } else ResetPhysics(); }
+        void OnEnable() { if (skel == null) { if (rig != null) Build(); } else { GetComponent<MeshFilter>().sharedMesh = mesh; ResetPhysics(); } }
         void OnDisable() { Clear(); }
+        void OnDestroy() { Clear(); } // whoever spoke to it while it was off has built it again
         void OnValidate() { stale = true; } // edited in the inspector
 
         void Clear()
@@ -102,7 +103,7 @@ namespace Skel2D
                 Debug.LogError($"{name}: page {i} should be {p.Image}, {p.W}x{p.H}" + (t == null ? "" : $", but {t.name} is {t.width}x{t.height}. Pack the atlas again"), this); return;
             }
             if (!r.Ok) return;
-            var s = new Skel(r); if (!string.IsNullOrEmpty(clip)) s.Play(clip);
+            var s = new Skel(r); if (!string.IsNullOrEmpty(clip)) try { s.Play(clip); } catch (ArgumentException e) { Debug.LogError($"{name}: {e.Message}", this); }
             foreach (var o in outfits) try { s.Wear(o.group, string.IsNullOrEmpty(o.option) ? null : o.option); } catch (ArgumentException e) { Debug.LogError($"{name}: {e.Message}", this); }
             last = transform.position; angle = 0; side = 0; Turn(s); s.Settle();
 
@@ -114,7 +115,8 @@ namespace Skel2D
             }
             verts = new Vertex[nv]; tris = new int[nt]; pieces = new Piece[2 * n]; runs = new Run[3 * n]; lists = new Material[3 * n + 1][]; mats = new Material[4 * sheet.Pages.Count]; arranged = false;
             mesh = new Mesh { name = rig.name, hideFlags = HideFlags.HideAndDontSave, indexFormat = nv > 65535 ? IndexFormat.UInt32 : IndexFormat.UInt16 };
-            mesh.MarkDynamic(); mesh.SetVertexBufferParams(nv, Format); GetComponent<MeshFilter>().sharedMesh = mesh;
+            mesh.MarkDynamic(); mesh.SetVertexBufferParams(nv, Format); mesh.SetVertexBufferData(verts, 0, 0, nv); // Unity reads the buffer before the first Draw fills it
+            if (isActiveAndEnabled) GetComponent<MeshFilter>().sharedMesh = mesh; // built while it is off, it is shown once it is on
             var show = GetComponent<MeshRenderer>(); show.shadowCastingMode = ShadowCastingMode.Off; show.receiveShadows = false; show.lightProbeUsage = LightProbeUsage.Off; show.reflectionProbeUsage = ReflectionProbeUsage.Off;
             skel = s; s.Event += Heard; s.Ended += Done; Draw();
         }

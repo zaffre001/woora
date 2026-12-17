@@ -431,11 +431,11 @@ skel.Point("hand", out x, out y, out angle)       // 부착 점의 자리와 방
 2. `rig.json`과 레이어 폴더를 `Assets` 아래로 복사한다. 레이어 대신 `skel atlas`가 만든 파일들을 넣어도 된다.
 3. `rig.json`을 고르고 메뉴 **Assets > Skel2D > Make Prefab**을 누른다. 레이어가 있으면 아틀라스를 새로 묶는다. 다시 눌러도 프리팹에 설정한 값은 남는다. 화면 없이 할 때는 `-executeMethod Skel2D.EditorTools.SkelImport.FromCommandLine -skelRig Assets/이름/rig.json`을 쓴다.
 
-프리팹의 `SkelPlayer`에서 `Play("idle")`, `Set("blink", 1)`, `Wear("outfit", "navy")`, `MoveTo("footR", 월드 좌표)`를 부른다. 원점은 캔버스 아래쪽 가운데다. 처음 입을 옷은 인스펙터의 `outfits`에 적는다.
+프리팹의 `SkelPlayer`에서 `Play("idle")`, `Set("blink", 1)`, `Wear("outfit", "navy")`, `MoveTo("footR", 월드 좌표)`를 부른다. 실행 중에 `rig`을 바꿨으면 `Build()`를 부른다. 원점은 캔버스 아래쪽 가운데다. 처음 입을 옷은 인스펙터의 `outfits`에 적는다.
 
 - **레인**: `Play("wave", 0.2f, lane: 1)`, `Stop(1)`, `Strength(1, 0.5f)`. `Play`와 `Stop`의 시간을 생략하면 0.2초다.
 - **이벤트**: 인스펙터의 `onEvent`에 연결하거나(이름만 받는다) 코드에서 `Event`와 `Ended`를 듣는다. 리그를 다시 만들어도 끊기지 않으므로 `Skel`이 아니라 `SkelPlayer`의 것을 쓴다.
-- **부착 점**: 빈 오브젝트에 `SkelPoint`를 붙이고 점 이름을 적으면 매 프레임 그 자리와 방향에 놓인다. 칼은 그 자식으로 둔다. 점에서 조금 띄우려면 자식을 옮긴다.
+- **부착 점**: 빈 오브젝트에 `SkelPoint`를 붙이고 점 이름을 적으면 매 프레임 그 자리와 방향에 놓인다. 칼은 그 자식으로 둔다. 점에서 조금 띄우려면 자식을 옮긴다. 캐릭터의 자식이 아니어도 되지만, 그 캐릭터가 다른 `SkelPoint`에 실려 움직이면(말 탄 사람의 칼) 한 프레임 늦을 수 있으므로 캐릭터의 자식으로 둔다. `SkelArea`도 같다.
 - **충돌 영역**: `SkelArea`는 영역 윤곽을 `PolygonCollider2D`에 넣는다. 눌린 곳만 알면 될 때는 콜라이더 없이 `player.Hit(월드 좌표)`를 부른다.
 - **그리는 순서**가 바뀌면 메시의 삼각형을 다시 늘어놓는다. 스텐실로 잘리는 레이어들이 순서 때문에 떨어지면 드로콜이 그만큼 늘어난다.
 
