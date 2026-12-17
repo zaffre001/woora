@@ -33,6 +33,8 @@ namespace Woora
         public string Name; public int Index, Parent = -1;
         public float X, Y, TipX, TipY, Length; internal bool Pointed; // Pointed: the tip was given
         public Volume Volume; public Depth Depth; public float DepthInParent;
+        /// <summary>Forms that carry the pivot along.</summary>
+        public readonly List<FormUse> Forms = new List<FormUse>();
         // set only for chain bones
         public Chain Chain; public int Link;
         public float Omega, Damp, WindRad, WindDelay, GravityRad;
@@ -84,6 +86,7 @@ namespace Woora
         public int[] BoneIx; public float[] Weight, Z;         // four per vertex
         public List<WarpUse> Warps = new List<WarpUse>();
         public List<ShapeUse> Shapes = new List<ShapeUse>();
+        public List<FormUse> Forms = new List<FormUse>();
         public int GridX, GridY; public bool[] Filled;         // the mesh grid: which cells have anything in them
         internal string ClipName; internal Node Node;
     }
@@ -180,7 +183,7 @@ namespace Woora
         bool Name(string name, Node at)
         {
             if (name.Length == 0 || name.Contains(".")) { at.Error($"name \"{name}\" must not be empty or contain a dot"); return false; }
-            if (names.TryGetValue(name, out var other)) { at.Error($"name \"{name}\" is already used at {other.Path}", "bones, helpers, chains, ik, warps, shapes and controls share one set of names"); return false; }
+            if (names.TryGetValue(name, out var other)) { at.Error($"name \"{name}\" is already used at {other.Path}", "bones, helpers, chains, ik, warps, shapes, forms and controls share one set of names"); return false; }
             names[name] = at; return true;
         }
 
@@ -211,6 +214,8 @@ namespace Woora
             NameShapes(n); BuildTargets(); ReadShapes(n); ReadAreas(n);
             foreach (var w in warps) if (Warps.Contains(w.Key)) ReadWarp(w.Key, w.Value);
             foreach (var k in n["controls"].Fields()) ReadControl(k.Key, k.Value);
+            foreach (var k in n["forms"].Fields()) ReadForm(k.Key, k.Value);
+            n["forms"].Done();
             foreach (var k in n["clips"].Fields()) ReadClip(k.Key, k.Value);
             n["notes"].Str(); // free text for whoever edits the file
             n.Done();

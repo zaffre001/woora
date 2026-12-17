@@ -35,7 +35,7 @@ namespace Woora
             manual = new float[rig.ChannelCount + rig.Controls.Count];
             rot = new float[n]; StartPlay();
             sinT = new float[n]; cosT = new float[n]; sinN = new float[n]; cosN = new float[n];
-            StartPhysics(); StartIk(); StartHelpers(); StartSkins(); StartOrder(); StartAreas();
+            StartPhysics(); StartIk(); StartHelpers(); StartSkins(); StartOrder(); StartAreas(); StartForms();
             verts = new float[rig.Layers.Count][]; dirty = new bool[verts.Length];
             for (int i = 0; i < verts.Length; i++) verts[i] = new float[2 * rig.Layers[i].Count];
             Refresh();
@@ -84,10 +84,11 @@ namespace Woora
             driven = 0;
             for (int i = 0; i < controls.Length; i++)
             {
-                var c = Rig.Controls[i]; float v = Math.Min(c.Max, Math.Max(c.Min, controls[i]));
+                var c = Rig.Controls[i]; float v = Math.Min(c.Max, Math.Max(c.Min, controls[i])); controls[i] = v;
                 if (v != 0) foreach (var (ch, g) in c.Drive) { Channels[ch] += v * g; if (ch == Rig.WindChannel) driven += v * g; }
             }
             if (muted) Mute();
+            if (Rig.Forms.Count > 0) PickForms();
         }
         static float Ease(float u) { u = Math.Min(1, Math.Max(0, u)); return u * u * (3 - 2 * u); }
         void Put(int target, float v) { if (target < Rig.ChannelCount) Channels[target] += v; else controls[target - Rig.ChannelCount] += v; }
@@ -116,7 +117,8 @@ namespace Woora
             {
                 var b = Rig.Bones[i]; int c = i * Rig.PerBone, p = b.Parent;
                 float lx = b.X, ly = b.Y; // pivot in the parent's picture space
-                if (p >= 0 && Rig.Bones[p].Volume != null) Shift(p, b.X, b.Y, b.DepthInParent, ref lx, ref ly);
+                for (int k = 0; k < b.Forms.Count; k++) AddForm(b.Forms[k], ref lx, ref ly);
+                if (p >= 0 && Rig.Bones[p].Volume != null) Shift(p, lx, ly, b.DepthInParent, ref lx, ref ly);
                 if (b.Chain == null) { lx += Channels[c + 1]; ly += Channels[c + 2]; }
                 float gx = lx, gy = ly, parentRot = 0; Mat m;
                 if (p >= 0) { gx = World[p].X(lx, ly); gy = World[p].Y(lx, ly); parentRot = rot[p]; }
@@ -197,10 +199,11 @@ namespace Woora
         {
             var o = verts[l.Index]; if (!dirty[l.Index]) return o;
             dirty[l.Index] = false; var rest = l.Rest;
-            if (l.Shapes.Count > 0) // o holds the shaped picture until each vertex is posed
+            if (l.Shapes.Count + l.Forms.Count > 0) // o holds the shaped picture until each vertex is posed
             {
                 Array.Copy(rest, o, o.Length); rest = o;
                 foreach (var s in l.Shapes) { float v = Channels[s.Channel]; if (v != 0) for (int k = 0; k < s.At.Length; k++) { o[2 * s.At[k]] += v * s.Dx[k]; o[2 * s.At[k] + 1] += v * s.Dy[k]; } }
+                foreach (var f in l.Forms) AddForm(f, o);
             }
             for (int i = 0; i < l.Count; i++)
             {

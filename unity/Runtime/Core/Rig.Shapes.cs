@@ -117,11 +117,10 @@ namespace Woora
                     float near = moving.Min(q => Enumerable.Range(0, l.Count).Min(i => Away(l, i, q[0], q[1])));
                     at.Warn($"the shape moves no part of layer \"{l.Name}\": its nearest vertex is {near:0.#}px from a point that moves, and the radius is {radius:0.#}px", near < Cell(l) ? "use a larger radius or give the layer a smaller mesh" : "check the points, use a larger radius, or leave the layer out");
                 }
-                else for (int k = 0; k < p.Count; k++) // between vertices the picture moves in straight lines, so a wide mesh cuts off a narrow peak
-                    if (Drawn(l, d, p[k][0], p[k][1], out float gx, out float gy)) { float e = MathF.Sqrt(Sq(gx - p[k][2]) + Sq(gy - p[k][3])); if (e > off) { off = e; worst = k; coarse = l; } }
+                else for (int k = 0; k < p.Count; k++) { float e = Misses(l, d, p[k]); if (e > off) { off = e; worst = k; coarse = l; } }
             }
             if (far > 1.5f * most + 1) points.Warn($"places between the points move up to {far:0.#}px, but no point moves more than {most:0.#}px", TooClose(p));
-            if (off > 0.25f * most + 1) points.Warn($"the mesh of layer \"{coarse.Name}\" is too coarse for a radius of {radius:0.#}px: {paths[worst]} ends up {off:0.#}px off", $"give the layer \"mesh\": {Math.Max(4, MathF.Floor(Math.Min(Cell(coarse) * 0.7f, radius / 5))):0}, use a larger radius, or put the point on a vertex");
+            if (off > 0.25f * most + 1) points.Warn($"the mesh of layer \"{coarse.Name}\" is too coarse for a radius of {radius:0.#}px: {paths[worst]} ends up {off:0.#}px off", Finer(coarse, radius));
             return true;
         }
         static float Gap(float[] a, float[] b) => MathF.Sqrt(Sq(a[0] - b[0]) + Sq(a[1] - b[1]));

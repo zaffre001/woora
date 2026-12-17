@@ -9,8 +9,7 @@
     "body":   { "parent": "root", "at": [840, 1162], "tip": [840, 1020] },
     "chest":  { "parent": "body", "at": [840, 1005], "tip": [840, 690] },
     "neck":   { "parent": "chest", "at": [840, 619], "tip": [840, 578] },
-    "head":   { "parent": "neck", "at": [840, 574], "tip": [840, 345],
-                "volume": { "center": [840, 472], "radius": [154, 161, 112] } },
+    "head":   { "parent": "neck", "at": [840, 574], "tip": [840, 345] },
     "irisR":  { "parent": "head", "at": [802, 511] },
     "irisL":  { "parent": "head", "at": [878, 511] },
 
@@ -59,19 +58,19 @@
   },
 
   "chains": {
-    "ahoge": { "parent": "head", "path": [[842, 346], [826, 320], [843, 302]], "bones": 1, "depth": { "offset": -30, "dome": -0.4 },
+    "ahoge": { "parent": "head", "path": [[842, 346], [826, 320], [843, 302]], "bones": 1,
                "spring": { "freq": 3.2, "soft": 0.8, "damping": 0.14, "hang": 0, "swing": 1, "wind": 6, "gravity": 10 } },
-    "bangs": { "parent": "head", "path": [[840, 412], [842, 510]], "bones": 2, "depth": 14,
+    "bangs": { "parent": "head", "path": [[840, 412], [842, 510]], "bones": 2,
                "spring": { "freq": 2.4, "soft": 0.8, "damping": 0.34, "hang": 0.1, "swing": 0.7, "wind": 2, "gravity": 4, "limit": 260 } },
-    "lockR": { "parent": "head", "path": [[750, 472], [750, 562], [756, 638], [750, 705], [769, 780]], "bones": 6, "depth": 14,
+    "lockR": { "parent": "head", "path": [[750, 472], [750, 562], [756, 638], [750, 705], [769, 780]], "bones": 6,
                "spring": { "freq": 1.4, "soft": 0.6, "damping": 0.32, "hang": 0.6, "swing": 1, "wind": 7, "gravity": 50, "stretch": 0.2, "limit": 900 } },
-    "lockL": { "parent": "head", "path": [[939, 472], [936, 562], [930, 638], [933, 705], [924, 772]], "bones": 6, "depth": 14,
+    "lockL": { "parent": "head", "path": [[939, 472], [936, 562], [930, 638], [933, 705], [924, 772]], "bones": 6,
                "spring": { "freq": 1.25, "soft": 0.6, "damping": 0.34, "hang": 0.6, "swing": 1, "wind": 7, "gravity": 50, "stretch": 0.2, "limit": 900 } },
-    "backR": { "parent": "head", "path": [[728, 495], [690, 675], [638, 848], [622, 998], [638, 1140]], "bones": 8, "depth": { "offset": -30, "dome": -0.4 },
+    "backR": { "parent": "head", "path": [[728, 495], [690, 675], [638, 848], [622, 998], [638, 1140]], "bones": 8,
                "spring": { "freq": 1.0, "soft": 0.52, "damping": 0.3, "hang": 0.75, "swing": 1, "wind": 12, "gravity": 40, "stretch": 0.25 } },
-    "backC": { "parent": "head", "path": [[840, 510], [840, 1140]], "bones": 5, "depth": { "offset": -30, "dome": -0.4 },
+    "backC": { "parent": "head", "path": [[840, 510], [840, 1140]], "bones": 5,
                "spring": { "freq": 0.92, "soft": 0.56, "damping": 0.34, "hang": 0.75, "swing": 1, "wind": 9, "gravity": 12, "stretch": 0.25 } },
-    "backL": { "parent": "head", "path": [[952, 495], [990, 675], [1042, 848], [1058, 998], [1042, 1140]], "bones": 8, "depth": { "offset": -30, "dome": -0.4 },
+    "backL": { "parent": "head", "path": [[952, 495], [990, 675], [1042, 848], [1058, 998], [1042, 1140]], "bones": 8,
                "spring": { "freq": 0.88, "soft": 0.54, "damping": 0.32, "hang": 0.75, "swing": 1, "wind": 12, "gravity": 40, "stretch": 0.25 } },
     "tail":  { "parent": "chest", "path": [[818, 698], [823, 885], [824, 1072], [820, 1282]], "bones": 8,
                "spring": { "freq": 1.1, "soft": 0.6, "damping": 0.28, "hang": 0.85, "swing": 1, "wind": 13, "gravity": 40, "stretch": 0.25 } },
@@ -84,8 +83,8 @@
   },
 
   "layers": [
-    { "name": "ahoge", "image": "ahoge.png", "at": [798, 299], "bind": { "base": "head", "chains": ["ahoge"], "fade": 30 }, "depth": { "offset": -30, "dome": -0.4 }, "mesh": 12 },
-    { "name": "hair back", "image": "hair_back.png", "at": [558, 338], "bind": { "base": "head", "chains": ["backR", "backC", "backL"], "fade": 150 }, "depth": { "offset": -30, "dome": -0.4 }, "mesh": 24 },
+    { "name": "ahoge", "image": "ahoge.png", "at": [798, 299], "bind": { "base": "head", "chains": ["ahoge"], "fade": 30 }, "mesh": 12 },
+    { "name": "hair back", "image": "hair_back.png", "at": [558, 338], "bind": { "base": "head", "chains": ["backR", "backC", "backL"], "fade": 150 }, "mesh": 24 },
     { "name": "leg R", "image": "leg_R.png", "at": [697, 1061], "bind": "legR" },
     { "name": "leg L", "image": "leg_L.png", "at": [848, 1056], "bind": "legL" },
     { "name": "boot R", "image": "boot_R.png", "at": [713, 1821], "bind": "footR" },
@@ -118,24 +117,24 @@
     { "name": "forearm L night", "image": "forearm_L_night.png", "at": [1009, 909], "bind": { "base": "shoulderL", "limb": ["upperL", "elbowL", "lowerL"], "fade": 45 }, "mesh": 7 },
     { "name": "scarf", "image": "scarf.png", "at": [748, 656], "bind": { "base": "chest", "chains": ["tail"], "fade": 45 }, "mesh": 18 },
     { "name": "scarf loop", "image": "scarf_loop.png", "at": [740, 575], "bind": "wrap" },
-    { "name": "ear R", "image": "ear_R.png", "at": [748, 501], "bind": "head", "depth": { "offset": -10, "dome": 0.3 } },
-    { "name": "ear L", "image": "ear_L.png", "at": [889, 501], "bind": "head", "depth": { "offset": -10, "dome": 0.3 } },
-    { "name": "face", "image": "face.png", "at": [757, 384], "bind": "head", "mesh": 14 },
-    { "name": "nose", "image": "nose.png", "at": [839, 534], "bind": "head", "depth": 12 },
-    { "name": "mouth", "image": "mouth.png", "at": [826, 557], "bind": "head", "depth": 4, "mesh": 3 },
-    { "name": "mouth smile", "image": "mouth_smile.png", "at": [821, 551], "bind": "head", "depth": 4, "mesh": 3, "hidden": true },
+    { "name": "ear R", "image": "ear_R.png", "at": [748, 501], "bind": "head" },
+    { "name": "ear L", "image": "ear_L.png", "at": [889, 501], "bind": "head" },
+    { "name": "face", "image": "face.png", "at": [757, 384], "bind": "head", "mesh": 8 },
+    { "name": "nose", "image": "nose.png", "at": [839, 534], "bind": "head" },
+    { "name": "mouth", "image": "mouth.png", "at": [826, 557], "bind": "head", "mesh": 3 },
+    { "name": "mouth smile", "image": "mouth_smile.png", "at": [821, 551], "bind": "head", "mesh": 3, "hidden": true },
     { "name": "eyewhite R", "image": "eyewhite_R.png", "at": [776, 499], "bind": "head", "mesh": 4 },
-    { "name": "iris R", "image": "iris_R.png", "at": [790, 500], "bind": "irisR", "clip": "eyewhite R" },
+    { "name": "iris R", "image": "iris_R.png", "at": [790, 500], "bind": "irisR", "mesh": 5, "clip": "eyewhite R" },
     { "name": "lash lower R", "image": "lash_lower_R.png", "at": [777, 512], "bind": "head", "mesh": 5 },
     { "name": "lash upper R", "image": "lash_upper_R.png", "at": [765, 492], "bind": "head", "mesh": 4 },
     { "name": "eyewhite L", "image": "eyewhite_L.png", "at": [857, 498], "bind": "head", "mesh": 4 },
-    { "name": "iris L", "image": "iris_L.png", "at": [860, 500], "bind": "irisL", "clip": "eyewhite L" },
+    { "name": "iris L", "image": "iris_L.png", "at": [860, 500], "bind": "irisL", "mesh": 5, "clip": "eyewhite L" },
     { "name": "lash lower L", "image": "lash_lower_L.png", "at": [862, 512], "bind": "head", "mesh": 5 },
     { "name": "lash upper L", "image": "lash_upper_L.png", "at": [857, 491], "bind": "head", "mesh": 4 },
-    { "name": "hair front", "image": "hair_front.png", "at": [723, 358], "bind": { "base": "head", "chains": ["bangs", "lockR", "lockL"], "fade": 60 }, "depth": 14, "mesh": 14 },
-    { "name": "star", "image": "star.png", "at": [683, 335], "bind": "head", "depth": 30 },
-    { "name": "brow R", "image": "brow_R.png", "at": [769, 469], "bind": "browR", "depth": 16 },
-    { "name": "brow L", "image": "brow_L.png", "at": [860, 469], "bind": "browL", "depth": 16 }
+    { "name": "hair front", "image": "hair_front.png", "at": [723, 358], "bind": { "base": "head", "chains": ["bangs", "lockR", "lockL"], "fade": 60 }, "mesh": 14 },
+    { "name": "star", "image": "star.png", "at": [683, 335], "bind": "head" },
+    { "name": "brow R", "image": "brow_R.png", "at": [769, 469], "bind": "browR", "mesh": 6 },
+    { "name": "brow L", "image": "brow_L.png", "at": [860, 469], "bind": "browL", "mesh": 6 }
   ],
 
   "warps": {
@@ -169,8 +168,8 @@
     "smileMouth": { "range": [0, 1], "drive": { "mouth smile.alpha": 1, "mouth.alpha": -1 } },
     "lookX":  { "range": [-1, 1], "drive": { "irisR.x": 6, "irisL.x": 6 } },
     "lookY":  { "range": [-1, 1], "drive": { "irisR.y": 4, "irisL.y": 4 } },
-    "turn":   { "range": [-14, 14], "drive": { "head.turn": 1, "neck.rot": 0.06 } },
-    "nod":    { "range": [-10, 10], "drive": { "head.nod": 1 } },
+    "turn":   { "range": [-14, 14], "drive": { "head.x": 0.35, "neck.rot": 0.06 } },
+    "nod":    { "range": [-10, 10], "drive": { "head.y": 0.2 } },
     "tilt":   { "range": [-10, 10], "drive": { "head.rot": 0.7, "neck.rot": 0.3 } },
     // how far the forearm points at us: 0 as drawn, 1 straight at us
     "nearR":  { "range": [0, 0.3], "drive": { "handR.x": 129.75, "handR.y": -176.25 } },
@@ -200,6 +199,80 @@
     "gripL": { "bone": "handL", "at": [1189, 1084], "angle": 40 },
     "crown": { "bone": "head", "at": [840, 334], "angle": -90 }
   },
+  // how the head looks when it turns and nods: at turn 14 it looks to the right of the screen, at nod 10 down. The side that turns away gets narrower
+  // and the side that comes into view wider. The other way is the mirror image, and what is between two angles is mixed. R and L are her right and left
+  "forms": {
+    "face look": {
+      "by": ["turn", "nod"], "mirror": 841, "radius": 130,
+      "layers": ["face", "nose", "mouth", "mouth smile", "eyewhite R", "iris R", "lash lower R", "lash upper R", "brow R", "eyewhite L", "iris L", "lash lower L", "lash upper L", "brow L"],
+      "points": {
+            "templeR": [762, 455], "templeL": [920, 455], "earR": [767, 507], "earL": [915, 507], "cheekR": [781, 540], "cheekL": [901, 540],
+            "jawR": [797, 565], "jawL": [885, 565], "chinR": [819, 578], "chinL": [863, 578], "chin": [841, 588], "browR out": [772, 474],
+            "browR in": [819, 474], "browL in": [863, 474], "browL out": [910, 474], "eyeR out": [776, 510], "eyeR in": [821, 510], "eyeL in": [861, 510],
+            "eyeL out": [906, 510], "browR": [795, 471], "browL": [887, 471], "eyeR": [798, 505], "eyeL": [884, 505], "nose": [841, 536],
+            "mouthR": [828, 560], "mouthL": [855, 560]
+      },
+      "keys": [
+        { "at": [14, 0], "move": {
+            "templeR": [2, 0], "templeL": [7, 0], "earR": [1, 0], "earL": [8, 0], "cheekR": [2, 0], "cheekL": [8, 0],
+            "jawR": [6, 0], "jawL": [9, 0], "chinR": [10, 0], "chinL": [11, 0], "chin": [12, 0], "browR out": [10, 0],
+            "browR in": [14, 0], "browL in": [14, 0], "browL out": [9, 0], "eyeR out": [10, 0], "eyeR in": [14, 0], "eyeL in": [14, 0],
+            "eyeL out": [9, 0], "browR": [12, 0], "browL": [12, 0], "eyeR": [12, 0], "eyeL": [12, 0], "nose": [17, 0],
+            "mouthR": [14.5, 0], "mouthL": [14, 0] } },
+        { "at": [0, 10], "move": {
+            "templeR": [0, 2], "templeL": [0, 2], "earR": [0, 1], "earL": [0, 1], "cheekR": [0, 2], "cheekL": [0, 2],
+            "jawR": [0, 4], "jawL": [0, 4], "chinR": [0, 6], "chinL": [0, 6], "chin": [0, 7], "browR out": [0, 7],
+            "browR in": [0, 10], "browL in": [0, 10], "browL out": [0, 7], "eyeR out": [0, 7], "eyeR in": [0, 10], "eyeL in": [0, 10],
+            "eyeL out": [0, 7], "browR": [0, 8.5], "browL": [0, 8.5], "eyeR": [0, 8.5], "eyeL": [0, 8.5], "nose": [0, 13],
+            "mouthR": [0, 10], "mouthL": [0, 10] } },
+        { "at": [0, -10], "move": {
+            "templeR": [0, -2], "templeL": [0, -2], "earR": [0, -1], "earL": [0, -1], "cheekR": [0, -2], "cheekL": [0, -2],
+            "jawR": [0, -4], "jawL": [0, -4], "chinR": [0, -6], "chinL": [0, -6], "chin": [0, -8], "browR out": [0, -7],
+            "browR in": [0, -10], "browL in": [0, -10], "browL out": [0, -7], "eyeR out": [0, -7], "eyeR in": [0, -10], "eyeL in": [0, -10],
+            "eyeL out": [0, -7], "browR": [0, -8.5], "browL": [0, -8.5], "eyeR": [0, -8.5], "eyeL": [0, -8.5], "nose": [0, -13],
+            "mouthR": [0, -11], "mouthL": [0, -11] } }
+      ]
+    },
+    "ear look": {
+      "by": ["turn", "nod"], "mirror": 841, "radius": 120,
+      "layers": ["ear R", "ear L"],
+      "points": {
+            "R": [768, 527], "L": [914, 527]
+      },
+      "keys": [
+        { "at": [14, 0], "move": {
+            "L": [-1, 0] } },
+        { "at": [0, 10], "move": {
+            "R": [0, -3], "L": [0, -3] } },
+        { "at": [0, -10], "move": {
+            "R": [0, 3], "L": [0, 3] } }
+      ]
+    },
+    "hair look": {
+      "by": ["turn", "nod"], "mirror": 841, "radius": 160,
+      "layers": ["hair front", "star"],
+      "points": {
+            "crown": [841, 342], "part": [841, 392], "sideR": [750, 400], "sideL": [932, 400], "edgeR": [732, 480], "edgeL": [950, 480],
+            "bangs": [841, 450], "tips": [841, 510], "bangsR": [795, 480], "bangsL": [887, 480], "lockR in": [770, 490], "lockL in": [912, 490],
+            "curlR": [785, 535], "curlL": [897, 535], "lockR": [760, 590], "lockL": [922, 590], "lowR": [755, 700], "lowL": [927, 700]
+      },
+      "keys": [
+        { "at": [14, 0], "move": {
+            "crown": [4, 0], "part": [11, 0], "sideR": [1, 0], "sideL": [4, 0], "edgeR": [-1, 0], "edgeL": [3, 0],
+            "bangs": [16, 0], "tips": [16, 0], "bangsR": [13, 0], "bangsL": [12, 0], "lockR in": [5, 0], "lockL in": [8, 0],
+            "curlR": [5, 0], "curlL": [8, 0], "lockR": [2, 0], "lockL": [5, 0], "lowL": [1, 0] } },
+        { "at": [0, 10], "move": {
+            "crown": [0, 4], "part": [0, 10], "sideR": [0, 3], "sideL": [0, 3], "edgeR": [0, 1], "edgeL": [0, 1],
+            "bangs": [0, 12], "tips": [0, 11], "bangsR": [0, 10], "bangsL": [0, 10], "lockR in": [0, 6], "lockL in": [0, 6],
+            "curlR": [0, 5], "curlL": [0, 5], "lockR": [0, 2], "lockL": [0, 2] } },
+        { "at": [0, -10], "move": {
+            "crown": [0, -3], "part": [0, -8], "sideR": [0, -3], "sideL": [0, -3], "edgeR": [0, -1], "edgeL": [0, -1],
+            "bangs": [0, -12], "tips": [0, -11], "bangsR": [0, -10], "bangsL": [0, -10], "lockR in": [0, -6], "lockL in": [0, -6],
+            "curlR": [0, -5], "curlL": [0, -5], "lockR": [0, -2], "lockL": [0, -2] } }
+      ]
+    }
+  },
+
 
   "clips": {
     // standing still: breath, a little weight from foot to foot, a little head

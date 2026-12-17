@@ -74,7 +74,7 @@ namespace Woora.Cli
             var lists = new (string kind, IEnumerable<string> a, IEnumerable<string> b)[]
             {
                 ("bones", a.Bones.Where(x => x.Chain == null && x.Helper == null).Select(x => x.Name), b.Bones.Where(x => x.Chain == null && x.Helper == null).Select(x => x.Name)), ("helpers", a.Helpers.Select(x => a.Bones[x.Bone].Name), b.Helpers.Select(x => b.Bones[x.Bone].Name)),
-                ("chains", a.Chains.Select(x => x.Name), b.Chains.Select(x => x.Name)), ("layers", a.Layers.Select(x => x.Name), b.Layers.Select(x => x.Name)), ("ik", a.Iks.Select(x => x.Name), b.Iks.Select(x => x.Name)), ("warps", a.Warps, b.Warps), ("shapes", a.Shapes, b.Shapes), ("areas", a.Areas.Select(x => x.Name), b.Areas.Select(x => x.Name)), ("points", a.Points.Select(x => x.Name), b.Points.Select(x => x.Name)),
+                ("chains", a.Chains.Select(x => x.Name), b.Chains.Select(x => x.Name)), ("layers", a.Layers.Select(x => x.Name), b.Layers.Select(x => x.Name)), ("ik", a.Iks.Select(x => x.Name), b.Iks.Select(x => x.Name)), ("warps", a.Warps, b.Warps), ("shapes", a.Shapes, b.Shapes), ("forms", a.Forms.Select(x => x.Name), b.Forms.Select(x => x.Name)), ("areas", a.Areas.Select(x => x.Name), b.Areas.Select(x => x.Name)), ("points", a.Points.Select(x => x.Name), b.Points.Select(x => x.Name)),
                 ("controls", a.Controls.Where(x => !x.Name.Contains('.')).Select(x => x.Name), b.Controls.Where(x => !x.Name.Contains('.')).Select(x => x.Name)), ("clips", a.Clips.Keys, b.Clips.Keys),
                 ("skins", a.SkinGroups.SelectMany(g => g.Options.Select(o => g.Name + "=" + o.Name)), b.SkinGroups.SelectMany(g => g.Options.Select(o => g.Name + "=" + o.Name)))
             };
@@ -101,6 +101,7 @@ namespace Woora.Cli
                     if (label == "") Pose("at rest", s => { }, wear);
                     foreach (var (name, x) in Ends(b).Union(Ends(a))) if (a.Controls.Any(c => c.Name == name) && b.Controls.Any(c => c.Name == name)) Pose($"controls.{name} {x:0.##}{label}", s => s.Set(name, x), wear);
                 }
+                foreach (var at in Corners(b).Concat(Corners(a)).GroupBy(Label).Select(g => g.First())) if (at.All(p => a.Targets.ContainsKey(p.name) && b.Targets.ContainsKey(p.name))) Pose(Label(at), s => SetAll(s, at), fits[0].wear);
                 foreach (var n in b.Shapes.Where(a.Shapes.Contains)) Pose($"shapes.{n} 1", s => s.Set(n, 1), fits[0].wear);
                 foreach (var g in b.SkinGroups) foreach (var o in g.Options) if (o != Usual(g) && oldSkins.Contains(g.Name + "=" + o.Name)) Pose($"skins.{g.Name}={o.Name}", s => s.Wear(g.Name, o.Name), fits[0].wear);
             }

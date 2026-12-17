@@ -38,10 +38,10 @@ namespace Woora.Cli
             Together(new Action[]
             {
                 () => issues = Problems(),
-                () => poses = Together(new[] { (name: (string)null, v: 0f) }.Concat(Ends(rig)).Concat(LooseShapes().Select(n => (name: n, v: 1f))), e =>
+                () => poses = Together(new[] { new (string name, float v)[0] }.Concat(Ends(rig).Concat(LooseShapes().Select(n => (name: n, v: 1f))).Select(p => new[] { p })).Concat(Corners(rig)), e =>
                 {
-                    var s = new Skel(rig); Clothe(s); if (e.name != null) s.Set(e.name, e.v); s.Settle();
-                    return (e.name == null ? "at rest" : $"{e.name} {e.v:0.##}", raster.Draw(s, v, bg));
+                    var s = new Skel(rig); Clothe(s); SetAll(s, e); s.Settle();
+                    return (e.Length == 0 ? "at rest" : Label(e), raster.Draw(s, v, bg));
                 }).ToList(),
                 () => clipped = Together(clips, c =>
                 {

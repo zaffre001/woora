@@ -24,11 +24,11 @@ A runtime that moves a layered 2D picture with bones. Its purpose is to let **an
   "images": "layers",            // folder, relative to this file
   "bones": {...}, "helpers": {...}, "chains": {...}, "layers": [...],
   "ik": {...}, "skins": {...}, "areas": {...}, "points": {...},
-  "warps": {...}, "shapes": {...}, "controls": {...}, "clips": {...}
+  "warps": {...}, "shapes": {...}, "controls": {...}, "forms": {...}, "clips": {...}
 }
 ```
 
-Bones, helpers, chains, warps, shapes, controls and IK share one set of names, so no two may be the same. Layers have their own, so a `neck` bone and a `neck` layer can exist together. Areas and points have a set of their own too, shared between the two. Names cannot contain a dot (`.`).
+Bones, helpers, chains, warps, shapes, forms, controls and IK share one set of names, so no two may be the same. Layers have their own, so a `neck` bone and a `neck` layer can exist together. Areas and points have a set of their own too, shared between the two. Names cannot contain a dot (`.`).
 
 ### 2.1 bones: bones you move yourself
 
@@ -42,7 +42,7 @@ Bones, helpers, chains, warps, shapes, controls and IK share one set of names, s
 }
 ```
 
-**volume** treats a head or torso as a rounded solid. With `turn` (left and right) and `nod` (up and down), each vertex is pushed by a different amount depending on its depth, so the head seems to turn. No drawings per angle and no key forms are needed.
+**volume** treats a head or torso as a rounded solid. With `turn` (left and right) and `nod` (up and down), each vertex is pushed by a different amount depending on its depth, so the head seems to turn. No drawings per angle and no key forms are needed. It only pushes by depth: to draw the outline of a face for each angle, use forms (2.12).
 
 | Channel | Unit | + direction |
 |---|---|---|
@@ -349,7 +349,7 @@ Bones that work out their own position and angle from other bones, without being
 ```
 
 - Use either `ellipse` or `polygon`. A `polygon` has 3 or more corners, may be concave, and can go around either way.
-- `bind` and `depth` mean the same as in a layer (2.3). Written exactly as in a layer, the area bends, sways and turns exactly like that picture. Long sides of an area that bends are divided automatically. Areas do not follow warps and shapes.
+- `bind` and `depth` mean the same as in a layer (2.3). Written exactly as in a layer, the area bends, sways and turns exactly like that picture. Long sides of an area that bends are divided automatically. Areas do not follow warps, shapes and forms, except for the bones that a form lists.
 - Where areas overlap, **the one written later is on top**. They are always there, whatever the order of layers, the outfit or the alpha.
 - The `bone` of a point can be any bone, including helpers and chain links (`lockR_2`).
 - The angle of a point is where its right-hand axis points on the screen (-180 to 180 degrees). In the picture as drawn it is `angle`. If the bone is mirrored left to right, 0 becomes 180 degrees; mirrored only top to bottom, 0 stays 0.
@@ -393,17 +393,50 @@ The name is the channel. 0 is the original picture and 1 the shape as written; b
 
 `points` and `vertices` in one shape add up. Inside a volume, the depth of the original place is kept. `check` reports layers that fold or tear at 1.
 
+### 2.12 forms: a look for each value of one or two controls
+
+Writes how the picture looks at chosen values of a control, as with the key forms of Live2D. Between those values one look goes over into the next. Use it when every angle of a face should have its own outline, which the push by depth of `volume` cannot give.
+
+```jsonc
+"forms": {
+  "face look": {
+    "by": ["turn", "nod"],             // one or two controls or channels
+    "layers": ["face", "nose", "mouth", "eyewhite L", "iris L"],   // layers that change together
+    "bones": ["earring"],              // optional: bones and chains carried along by their pivot
+    "points": { "chin": [841, 588], "cheekR": [781, 540], "cheekL": [901, 540], "nose": [841, 536] },
+    "radius": 130,                     // optional, as in shapes
+    "mirror": 841,                     // optional: keys for one side of the first control also give the other, mirrored at this x
+    "keys": [
+      { "at": [14, 0],  "move": { "chin": [12, 0], "cheekR": [2, 0], "cheekL": [8, 0], "nose": [17, 0] } },
+      { "at": [0, 10],  "move": { "chin": [0, 7], "cheekR": [0, 2], "cheekL": [0, 2], "nose": [0, 13] } },
+      { "at": [14, 10], "move": { "chin": [10, 6], "cheekR": [2, 2], "cheekL": [7, 1], "nose": [16, 12] } }   // optional: a corner of its own
+    ]
+  }
+}
+```
+
+- **points** name places of the picture. A key says how far each goes, in px from the picture as drawn. **A point that a key leaves out is held still.** Around the points the picture follows smoothly, as with the `points` of a shape (2.11).
+- 0 (or `[0, 0]`) is the picture as drawn and needs no key. With one control `at` may be a plain number.
+- The values in `at` make a grid. Inside a cell the four corners are mixed in proportion; past the last key the look stays. **A combination without a key is the sum of its row and its column**, so start with the keys on the two axes and add a corner only where the sum looks wrong.
+- A mirrored look gives way to a key written for the same values. The second control is never mirrored.
+- A control may have no channel of its own: `"turn": { "range": [-14, 14], "drive": {} }`. `by` also takes a channel such as `head.turn`, with its value after clips, controls and outfits.
+- `bones` moves a pivot by as much as the picture moves there, and all that hangs from it goes along, chains with their springs. A layer that hangs from a listed bone must not be in `layers` too, or it would move twice. Helpers and the bones of an IK limb cannot be listed.
+- Several forms, shapes and warps that move the same place add up. If the bone has a `volume`, its push is added on top. For full control leave the volume out, or give the layers `"depth": { "offset": 0, "dome": 0 }`.
+- Up to 256 points and 81 looks in one form. `woora forms` draws all looks on their grid, and `view --show forms` the points.
+
+A face that turns: the far cheek and the features go the same way, the near side gets wider, and the outline must go far enough to keep the far eye inside. Move the chin less than the nose. Let the whole head shift a little too (`"drive": { "head.x": 0.35 }`), so that the hair at the back follows.
+
 ## 3. Order of computation
 
 Each step (1/120 s) does the following.
 
 1. Evaluates the clips to get the values of controls and channels. On each lane the clips that are changing over are blended, and the lanes are stacked from the lowest up. Whatever is off in the current outfit loses its channel values.
-2. Computes bone matrices, parents first. If the parent has a volume, the child's pivot is pushed along with it.
+2. Finds where each form is on its grid, then computes bone matrices, parents first. A form first moves the pivots it lists. If the parent has a volume, the child's pivot is pushed along with it.
    A helper is computed after every bone it follows. The order is: position and scale of `react` → `bend` → `place` → `spring` → `rotate` → `aim` → angle of `react` and its own `rot`.
 3. For an IK limb, computes the target first, then the angles and the lengthening of both bones together when the first bone's turn comes. Children of a lengthened bone inherit its position but not its size.
 4. Integrates the angle and length of every chain bone. The target angle is `(1 − hang) × parent angle − hang × figure angle + rot`, and the pivot's velocity and acceleration, wind and gravity come in as forces. Length is the same spring under the force along the link. Wind and gravity are relative to the screen. Forces are divided by the **length of the whole chain**, not of the link; divided by the link, they would be amplified like a whip toward the tip. Anything too stiff or too strong to follow in one step is weakened while keeping its resting place, so no allowed value diverges.
 
-When drawing, the position of each vertex is found in the order **warps and shapes → volume push → weighted sum of bones**.
+When drawing, the position of each vertex is found in the order **warps, shapes and forms → volume push → weighted sum of bones**.
 
 Chains and soft masses switched on by a change of clothes are placed at rest in that pose before the next step begins.
 
@@ -469,7 +502,7 @@ When the object is moved or turned, hair lags, then hangs toward the bottom of t
 - `pad` pixels around each picture are left free, and transparent areas take the colour of the nearest opaque one, so no dark fringe appears at the edges.
 - `cells` are the cells of the mesh grid that contain picture (one bit each, in hexadecimal). The first cell is the highest bit of the first digit. This lets Unity build the same mesh without reading the texture. When layers with different grids share a picture, it is packed once and the other grids go in `"layers": { "name": { "grid", "cells" } }`.
 - Visible layers are gathered in order into one mesh. With a one-page atlas, one figure is one draw call.
-- For `clip`, the mesh of the cutting layer carries the coordinates of the cut layer, and the shader multiplies the alpha. If the cut layer is fixed to a single bone without a volume and has no warp or shape, it is cut as smoothly as in the command-line renderer. Otherwise it is cut with a stencil: the edge is hard and there are about four more draw calls. Give each iris its own bone.
+- For `clip`, the mesh of the cutting layer carries the coordinates of the cut layer, and the shader multiplies the alpha. If the cut layer is fixed to a single bone without a volume and has no warp, shape or form, it is cut as smoothly as in the command-line renderer. Otherwise it is cut with a stencil: the edge is hard and there are about four more draw calls. Give each iris its own bone.
 
 ## 5. Commands
 
@@ -482,6 +515,7 @@ When the object is moved or turned, hair lags, then hangs toward the bottom of t
 | `woora info rig.json` | summarises names, channels and ranges |
 | `woora view rig.json --set head.turn=12 --show bones,grid` | draws one pose |
 | `woora range rig.json` | draws each control, and each shape that no control moves, at minimum, middle and maximum in one picture |
+| `woora forms rig.json` | draws every look of each form on its grid, and tells which ones are written, mirrored or a sum |
 | `woora sheet rig.json --clip idle --frames 12` | lays a clip out in one picture |
 | `woora trace rig.json --clip idle` | gives the range, speed and loop seam of bone tips as numbers and a picture of their paths |
 | `woora shake rig.json` | moves the whole figure and gives the response of the hair as numbers and a picture |
@@ -489,11 +523,11 @@ When the object is moved or turned, hair lags, then hangs toward the bottom of t
 | `woora looks rig.json` | draws every outfit of each group in one picture |
 | `woora atlas rig.json` | packs the layers into an atlas |
 
-Every command that draws accepts `--wear outfit=casual,hat=none`. `--show ik` marks limbs and targets, `--show helpers` the helper joints and the bones they follow, `--show areas` the areas and points, and `--show vertices` the mesh vertices. What is off in the current outfit is not drawn.
+Every command that draws accepts `--wear outfit=casual,hat=none`. `--show ik` marks limbs and targets, `--show helpers` the helper joints and the bones they follow, `--show areas` the areas and points, `--show vertices` the mesh vertices, and `--show forms` the points of the forms. What is off in the current outfit is not drawn.
 
 Commands that use a clip accept `--over wave,nod:add` for clips on lanes 1, 2 and so on. `view --hit 320,160` names the area at that place. `trace` and `info` give the times of events; `info` also gives the times of `order` keys and the `with` of each option.
 
-`review` is the quickest way to look at a whole rig. Its picture shows the rest pose, every control at both ends, each shape that no control moves, the peak of each shake and eight moments of every clip. The report has the issues of `check`, the points that move most in each clip, and for each chain the shake that moves it most. It looks at one outfit: choose it with `--wear`. `notWorn` names chains that move only in other clothes. Narrow it with `--clip idle,wave`. Use the single commands to look closer.
+`review` is the quickest way to look at a whole rig. Its picture shows the rest pose, every control at both ends, each shape that no control moves, the corners of forms with two controls, the peak of each shake and eight moments of every clip. The report has the issues of `check`, the points that move most in each clip, and for each chain the shake that moves it most. It looks at one outfit: choose it with `--wear`. `notWorn` names chains that move only in other clothes. Narrow it with `--clip idle,wave`. Use the single commands to look closer.
 
 `diff` compares two rigs with the same canvas at rest, with every control at both ends, in every outfit, and at 24 moments of every clip. Controls, clips and shakes are also tried in the clothes that have a `with`. The same rig always moves the same way, so every difference comes from the edit.
 
@@ -521,6 +555,7 @@ Rigging problems that `check` finds: loops that do not close, layers that fold o
 - `order`: a key with the same order as the one before it, one that is always the original order, and a layer behind the one that cuts it
 - `areas`: areas off the canvas and outlines that cross themselves
 - `shapes`: those that fold at 1, that move nothing, that push farther than their points, and points closer together than the mesh
+- `forms`: looks that fold (also those that are a sum), keys that their control never reaches, layers that the form never moves, and points closer together than the mesh
 - `with`: outfits in which a layer shows while the bone that moves it is off. Clips and controls are also tried in the clothes that have a `with`
 
 The examples are `examples/claude` (one clip for each big feature, on one picture), `danmu` (physics, outfits, and helpers for brows, shoulders, collar and sleeves), `examples/walker` (walking with IK), `examples/bear` (helpers) and `examples/robot` (lanes, events, drawing order, areas and points, outfits with bones, arms that lengthen, and shapes).

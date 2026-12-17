@@ -13,7 +13,7 @@ There is no editor for people. The same C# core draws on the command line and pl
 
 - **One text file.** Bones, physics, outfits and clips live in `rig.json`, in pixels of the original picture. No vertices or weights to write: they come from the picture's alpha and the bones.
 - **Hair and cloth.** Draw a line from root to tip and it becomes a spring chain that lags, stretches and feels wind and gravity.
-- **Head turns from one picture.** A head is treated as a rounded volume, so it turns without drawings for each angle.
+- **Head turns from one picture.** A head is treated as a rounded volume, so it turns without drawings for each angle. For a face up close, key forms as in Live2D set the outline and the features for each angle.
 - **Joints that fix themselves.** Helper joints keep elbows from thinning, swell muscles and let soft parts wobble.
 - **IK, eyelid warps, shapes, outfits and texture atlases.** Limbs can lengthen to reach, and outfits can bring their own bones and cloth.
 - **Ready for a game.** Play clips on top of each other, hear events, change the drawing order, ask what was hit and attach things to a hand.
@@ -34,7 +34,7 @@ All but one of these come from one generated figure and one file, [examples/clau
 <td align="center" valign="top" width="33%"><img src="docs/features/gravity.gif" width="240" alt="Gravity"><br><b>Gravity</b><br>the <code>gravity</code> track, 0 to -1<br><code>float</code></td>
 </tr>
 <tr>
-<td align="center" valign="top" width="33%"><img src="docs/features/turn.gif" width="240" alt="Head turn from one picture"><br><b>Head turn from one picture</b><br><code>volume</code> on the head bone<br><code>look</code></td>
+<td align="center" valign="top" width="33%"><img src="docs/features/turn.gif" width="240" alt="Head turn with key forms"><br><b>Head turn from one picture</b><br><code>forms</code>: a look for each angle<br><code>look</code></td>
 <td align="center" valign="top" width="33%"><img src="docs/features/face.gif" width="240" alt="Blinking and smiling"><br><b>Blinking and smiling</b><br><code>warps</code> for the lids, another drawing of the mouth swapped in while the eyes are shut<br><code>smile</code></td>
 <td align="center" valign="top" width="33%"><img src="docs/features/arm.gif" width="240" alt="Raised arm"><br><b>Raised arm</b><br>another drawing of the arm, a <code>hidden</code> layer that takes over<br><code>wave</code></td>
 </tr>

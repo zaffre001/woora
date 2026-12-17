@@ -24,6 +24,7 @@ namespace Woora.Cli
   info   <rig>                                     names, channels, ranges
   view   <rig>  [--set a=1,b=2] [--clip c --t s]   one pose            -> view.png
   range  <rig>  [--only a,b]                       each control, and each shape without one, at min, half and max -> range.png
+  forms  <rig>  [--only a,b]                       every look of each form on its grid -> forms.png
   sheet  <rig>  --clip c [--frames 12]             a clip laid out     -> sheet.png
   trace  <rig>  --clip c [--points a,b] [--gain 4] paths, speeds, loop seam -> trace.png
   shake  <rig>  [--frames 6] [--clip c --t s]      step, hop and tilt the whole figure: how far hair lags, stretches,
@@ -36,12 +37,12 @@ namespace Woora.Cli
 Shared options
   -o <path>            output file
   --crop x,y,w,h       part of the canvas, in picture pixels
-  --size <px>          output width (per cell for review, diff, range, sheet, shake and looks)
+  --size <px>          output width (per cell for review, diff, range, forms, sheet, shake and looks)
   --bg <rrggbb|none>   background, default ffffff
   --layers a,b         draw only these layers      --hide a,b   leave these out
   --wear outfit=casual,hat=none                    what to wear
   --over wave,nod:add  clips on the lanes above --clip, lowest first; :add adds to what is below instead of covering it
-  --show bones,names,grid,mesh,volume,ik,helpers,areas,vertices   overlays (view, video)
+  --show bones,names,grid,mesh,volume,ik,helpers,areas,vertices,forms   overlays (view, video)
   --hit x,y            name the area at this place of the canvas (view)";
 
         static Dictionary<string, string> opt = new Dictionary<string, string>();
@@ -72,6 +73,7 @@ Shared options
                     case "info": return Info(pos[1]);
                     case "view": return ViewCmd(pos[1]);
                     case "range": return Range(pos[1]);
+                    case "forms": return FormsCmd(pos[1]);
                     case "sheet": return Sheet(pos[1]);
                     case "trace": return Trace(pos[1]);
                     case "shake": return ShakeCmd(pos[1]);
@@ -80,7 +82,7 @@ Shared options
                     case "atlas": return AtlasCmd(pos[1]);
                     case "review": return Review(pos[1]);
                     case "diff": if (pos.Count < 3) throw new Fail("diff needs two rigs: the one before and the one after"); return Diff(pos[1], pos[2]);
-                    default: throw new Fail($"unknown command \"{pos[0]}\". {Names.Hint(pos[0], new[] { "import", "check", "info", "view", "range", "sheet", "trace", "shake", "video", "looks", "atlas", "review", "diff" })}");
+                    default: throw new Fail($"unknown command \"{pos[0]}\". {Names.Hint(pos[0], new[] { "import", "check", "info", "view", "range", "forms", "sheet", "trace", "shake", "video", "looks", "atlas", "review", "diff" })}");
                 }
             }
             catch (Exception e) when (e is Fail || e is ArgumentException || e is IOException || e is InvalidDataException || e is UnauthorizedAccessException) { Out(new { error = e.Message }); return 1; }
@@ -185,6 +187,7 @@ Shared options
                 everywhere = "wind gravity",
                 warps = rig.Warps,
                 shapes = rig.Shapes,
+                forms = InfoForms(),
                 areas = InfoAreas(),
                 points = InfoPoints(),
                 controls = rig.Controls.Where(c => !c.Name.Contains('.')).Select(c => new { name = c.Name, range = new[] { c.Min, c.Max } }),
@@ -220,7 +223,7 @@ Shared options
                 var said = new HashSet<string>(); Action<string, string, string> By(Skin[] fit) => In(fit, said, (a, m, h) => Add(a, m, h));
                 foreach (var fit in Fittings()) CheckIk(By(fit), fit);
                 CheckSkins((a, m, h) => Add(a, m, h));
-                CheckPlay((a, m, h) => Add(a, m, h)); CheckOrder((a, m, h) => Add(a, m, h)); CheckAreas((a, m, h) => Add(a, m, h)); CheckShapes((a, m, h) => Add(a, m, h));
+                CheckPlay((a, m, h) => Add(a, m, h)); CheckOrder((a, m, h) => Add(a, m, h)); CheckAreas((a, m, h) => Add(a, m, h)); CheckShapes((a, m, h) => Add(a, m, h)); CheckForms((a, m, h) => Add(a, m, h));
                 foreach (var l in rig.Layers)
                 {
                     var p = Pic(l.Image); int L = 0, R = 0, T = 0, B = 0;
@@ -283,7 +286,7 @@ Shared options
         static readonly uint[] Hue = { 0xE6194B, 0x3CB44B, 0x0082C8, 0xF58231, 0x911EB4, 0x008080, 0xF032E6, 0x808000, 0x9A6324, 0x000080 };
         static void Overlay(Picture p, Skel s, View v, string[] show)
         {
-            foreach (var x in show) if (!new[] { "bones", "names", "grid", "mesh", "volume", "ik", "helpers", "areas", "vertices" }.Contains(x)) throw new Fail($"--show: unknown overlay \"{x}\". use bones, names, grid, mesh, volume, ik, helpers, areas, vertices");
+            foreach (var x in show) if (!new[] { "bones", "names", "grid", "mesh", "volume", "ik", "helpers", "areas", "vertices", "forms" }.Contains(x)) throw new Fail($"--show: unknown overlay \"{x}\". use bones, names, grid, mesh, volume, ik, helpers, areas, vertices, forms");
             var pen = new Pen(p); float X(float x) => (x - v.X) * v.Scale; float Y(float y) => (y - v.Y) * v.Scale;
             if (show.Contains("grid"))
             {
@@ -300,6 +303,7 @@ Shared options
             if (show.Contains("ik")) OverlayIk(pen, s, X, Y);
             if (show.Contains("helpers")) OverlayHelpers(pen, s, X, Y);
             if (show.Contains("areas")) OverlayAreas(pen, s, X, Y);
+            if (show.Contains("forms")) OverlayForms(pen, s, X, Y);
             if (show.Contains("vertices")) OverlayVertices(pen, s, X, Y);
             if (show.Contains("bones") || show.Contains("names"))
             {
