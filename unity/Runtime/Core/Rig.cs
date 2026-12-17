@@ -3,7 +3,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 
-namespace Skel2D
+namespace Woora
 {
     /// <summary>Alpha channel of one layer picture, row 0 at the top. A packed layer has no pixels, only which mesh cells are filled.</summary>
     public sealed class AlphaImage { public int W, H; public byte[] A; public int GridX, GridY; public bool[] Filled; }
@@ -185,7 +185,7 @@ namespace Skel2D
         void Read(Node n, Func<string, AlphaImage> images)
         {
             if (!n.IsObj) { n.Error("the document must be an object"); return; }
-            if (n["skel2d"].Num(0) != 1) n["skel2d"].Error("format version must be 1");
+            if (n["woora"].Num(0) != 1) n["woora"].Error("format version must be 1");
             names["wind"] = new Node(null, "the built-in wind channel", Issues); names["gravity"] = new Node(null, "the built-in gravity channel", Issues);
             var c = n["canvas"].Nums(2, "[width, height]");
             if (c == null) { if (!n["canvas"].Exists) n["canvas"].Error("canvas [width, height] is required"); c = new float[] { 1, 1 }; }

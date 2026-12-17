@@ -1,7 +1,7 @@
 // The springs: how chains swing, stretch and hang while the figure moves, turns and stands in the wind.
 using System;
 
-namespace Skel2D
+namespace Woora
 {
     /// <summary>Run: springs swing. Hold: chains keep the shape they have now and go along with their parent. Off: chains are stiff, as drawn plus .rot.</summary>
     public enum SkelPhysics { Run, Hold, Off }

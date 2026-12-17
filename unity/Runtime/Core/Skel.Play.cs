@@ -2,7 +2,7 @@
 using System;
 using System.Collections.Generic;
 
-namespace Skel2D
+namespace Woora
 {
     /// <summary>A moment written in a clip that is playing has come.</summary>
     public readonly struct SkelEvent

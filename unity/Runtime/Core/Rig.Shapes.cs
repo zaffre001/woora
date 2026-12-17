@@ -3,7 +3,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 
-namespace Skel2D
+namespace Woora
 {
     /// <summary>What one shape does to one layer. Holds only the vertices that move: their numbers, and how far each goes at 1.</summary>
     public sealed class ShapeUse { public int Channel; public int[] At; public float[] Dx, Dy; }

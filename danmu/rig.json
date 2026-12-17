@@ -1,5 +1,5 @@
 {
-  "skel2d": 1,
+  "woora": 1,
   "canvas": [1280, 1280],
   "images": "layers",
   "notes": "단순체. --wear outfit=navy,ribbon=wine 로 갈아입힌다. 새 옷 그림은 recolor.py가 원래 그림의 색만 바꿔 만들었으므로 at, bind, mesh, depth가 원본과 똑같다. R = 화면 왼쪽. 앞머리와 옆머리는 같은 bind를 써서 잘린 이음매가 벌어지지 않는다. 화면은 --crop 246,14,788,1182 로 잡는다(뒷머리가 잘린 가장자리를 숨김).",

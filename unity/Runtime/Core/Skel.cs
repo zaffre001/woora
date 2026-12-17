@@ -2,7 +2,7 @@
 using System;
 using System.Collections.Generic;
 
-namespace Skel2D
+namespace Woora
 {
     /// <summary>x' = A x + C y + Tx, y' = B x + D y + Ty</summary>
     public struct Mat

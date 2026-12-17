@@ -1,8 +1,8 @@
 {
-  "skel2d": 1,
+  "woora": 1,
   "canvas": [640, 640],
   "images": "layers",
-  "notes": "Everything a game asks for at once. walk plays on lane 0 and pick on lane 1 above it: skel video rig.json --clip walk --loops 5 --over pick. Compare clothes: skel looks rig.json. R is on the right of the screen.",
+  "notes": "Everything a game asks for at once. walk plays on lane 0 and pick on lane 1 above it: woora video rig.json --clip walk --loops 5 --over pick. Compare clothes: woora looks rig.json. R is on the right of the screen.",
 
   "bones": {
     "root":   { "at": [320, 600], "tip": [320, 560] },

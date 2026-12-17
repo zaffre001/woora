@@ -1,5 +1,5 @@
 // Unlit, transparent. Works in the built-in pipeline and in URP. One mesh holds a whole figure, and one texture all its pictures.
-Shader "Skel2D/Layer"
+Shader "Woora/Layer"
 {
     Properties
     {

@@ -5,10 +5,10 @@ using UnityEngine;
 using UnityEngine.Events;
 using UnityEngine.Rendering;
 
-namespace Skel2D
+namespace Woora
 {
     /// <summary>
-    /// Shows a skel2d rig as one mesh, so a figure with a one-page atlas is one draw call. The origin is the bottom centre of the canvas.
+    /// Shows a woora rig as one mesh, so a figure with a one-page atlas is one draw call. The origin is the bottom centre of the canvas.
     /// </summary>
     [ExecuteAlways, DisallowMultipleComponent, RequireComponent(typeof(SortingGroup), typeof(MeshFilter), typeof(MeshRenderer))]
     public sealed class SkelPlayer : MonoBehaviour
@@ -16,7 +16,7 @@ namespace Skel2D
         [Serializable] public struct Outfit { public string group; [Tooltip("Empty or none: wear nothing.")] public string option; }
 
         public TextAsset rig;
-        [Tooltip("atlas.json, written by Assets > Skel2D > Make Prefab or by skel atlas.")] public TextAsset atlas;
+        [Tooltip("atlas.json, written by Assets > Woora > Make Prefab or by woora atlas.")] public TextAsset atlas;
         [Tooltip("atlas_0.png, atlas_1.png ... in this order.")] public Texture2D[] pages = new Texture2D[0];
         public Shader shader;
         public string clip = "";
@@ -94,7 +94,7 @@ namespace Skel2D
         public void Build()
         {
             stale = false; Clear(); if (rig == null) throw new InvalidOperationException("SkelPlayer needs a rig");
-            if (atlas == null) { Debug.LogError($"{name}: SkelPlayer needs an atlas. Select {rig.name}.json and use Assets > Skel2D > Make Prefab", this); return; }
+            if (atlas == null) { Debug.LogError($"{name}: SkelPlayer needs an atlas. Select {rig.name}.json and use Assets > Woora > Make Prefab", this); return; }
             sheet = Atlas.Load(atlas.text); var r = sheet.LoadRig(rig.text);
             foreach (var i in r.Issues) if (i.Level == "error") Debug.LogError($"{rig.name}: {i}", this); else Debug.LogWarning($"{rig.name}: {i}", this);
             for (int i = 0; i < sheet.Pages.Count; i++)
@@ -135,7 +135,7 @@ namespace Skel2D
         Material Mat(int page, Use use)
         {
             int i = 4 * page + (int)use; if (mats[i] != null) return mats[i];
-            var k = (shader != null ? shader : Shader.Find("Skel2D/Layer"), pages[page], use);
+            var k = (shader != null ? shader : Shader.Find("Woora/Layer"), pages[page], use);
             if (!pool.TryGetValue(k, out var p))
             {
                 p = pool[k] = new Shared { Mat = new Material(k.Item1) { name = pages[page].name, mainTexture = pages[page], hideFlags = HideFlags.HideAndDontSave } };

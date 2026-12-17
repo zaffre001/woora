@@ -5,7 +5,7 @@ using System.Collections.Generic;
 using System.Globalization;
 using System.Text;
 
-namespace Skel2D
+namespace Woora
 {
     public sealed class Issue
     {

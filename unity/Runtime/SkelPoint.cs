@@ -1,7 +1,7 @@
 using System;
 using UnityEngine;
 
-namespace Skel2D
+namespace Woora
 {
     /// <summary>Keeps this object on a point of a figure, such as a sword in a hand. Works on a child of the figure and on any other object.
     /// To hold something a little off the point, make it a child of this object.</summary>

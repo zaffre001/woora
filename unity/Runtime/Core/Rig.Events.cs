@@ -3,7 +3,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 
-namespace Skel2D
+namespace Woora
 {
     /// <summary>A moment of a clip. Number or Text is what was written next to the time, and Plain says that nothing was.</summary>
     public sealed class ClipEvent { public string Name, Text; public float Time, Number; public bool Plain; }

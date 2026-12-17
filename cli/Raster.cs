@@ -3,7 +3,7 @@ using System;
 using System.Collections.Generic;
 using System.Threading.Tasks;
 
-namespace Skel2D.Cli
+namespace Woora.Cli
 {
     /// <summary>The part of the canvas to draw and how large.</summary>
     public struct View

@@ -1,4 +1,4 @@
-// skel: make, check and draw skel2d rigs from the command line. Results are JSON on stdout.
+// woora: make, check and draw woora rigs from the command line. Results are JSON on stdout.
 using System;
 using System.Collections.Generic;
 using System.Diagnostics;
@@ -7,13 +7,13 @@ using System.IO;
 using System.Linq;
 using System.Text;
 
-namespace Skel2D.Cli
+namespace Woora.Cli
 {
     sealed class Fail : Exception { public Fail(string m) : base(m) { } }
 
     static partial class Program
     {
-        const string Help = @"skel <command> <rig.json> [options]
+        const string Help = @"woora <command> <rig.json> [options]
 
   import <file.psd | folder of PNGs> -o <folder>   write layer PNGs and a starter rig
   check  <rig>                                     format errors and rigging problems
@@ -154,7 +154,7 @@ Shared options
                 Png.Write(Path.Combine(dir, "layers", png), l.Image.Cut(b[0], b[1], b[2], b[3])); int x = l.X + b[0], y = l.Y + b[1];
                 rows.Add($"    {{ \"name\": {Quote(u)}, \"image\": {Quote(png)}, \"at\": [{x}, {y}], \"bind\": \"root\" }}"); list.Add(new { name = u, image = png, at = new[] { x, y }, size = new[] { b[2], b[3] }, hidden = l.Hidden });
             }
-            if (!keep) File.WriteAllText(rigPath, $"{{\n  \"skel2d\": 1,\n  \"canvas\": [{W}, {H}],\n  \"images\": \"layers\",\n  \"bones\": {{\n    \"root\": {{ \"at\": [{W / 2}, {H}] }}\n  }},\n  \"layers\": [\n{string.Join(",\n", rows)}\n  ]\n}}\n");
+            if (!keep) File.WriteAllText(rigPath, $"{{\n  \"woora\": 1,\n  \"canvas\": [{W}, {H}],\n  \"images\": \"layers\",\n  \"bones\": {{\n    \"root\": {{ \"at\": [{W / 2}, {H}] }}\n  }},\n  \"layers\": [\n{string.Join(",\n", rows)}\n  ]\n}}\n");
             Out(new { rig = rigPath, rigWritten = !keep, canvas = new[] { W, H }, emptyLayersSkipped = empty, layersBackToFront = list }); return 0;
         }
         static string Quote(string s) { var b = new StringBuilder(); Write(b, s, 0); return b.ToString(); }

@@ -1,7 +1,7 @@
 // Turns IK limbs so that they reach their targets.
 using System;
 
-namespace Skel2D
+namespace Woora
 {
     public sealed partial class Skel
     {

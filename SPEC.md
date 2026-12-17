@@ -1,4 +1,4 @@
-# skel2d 스펙 v1
+# woora 스펙 v1
 
 레이어로 나뉜 2D 그림을 뼈대로 움직이는 런타임. **에이전트가 텍스트 파일과 명령만으로 리깅하고, 결과를 이미지와 숫자로 확인**하는 것이 목적이다. 사람용 편집기는 만들지 않는다.
 
@@ -17,7 +17,7 @@
 
 ```jsonc
 {
-  "skel2d": 1,
+  "woora": 1,
   "canvas": [1280, 1280],
   "images": "layers",            // 이 파일 기준 폴더
   "bones": {...}, "helpers": {...}, "chains": {...}, "layers": [...],
@@ -375,7 +375,7 @@ skel.PlayingOn(1);                               // 그 레인의 동작 이름.
 - 같은 자리에 점을 두 번 적으면 오류다. 한 shape에 256개까지 쓴다.
 
 **vertices**
-- 정점은 `skel view rig.json --show vertices --layers face`로 찾는다. 정점마다 점을 찍고, 자리가 있으면 그림 좌표도 적는다. `--crop`과 `--size`로 크게 보면 좌표가 모두 보인다.
+- 정점은 `woora view rig.json --show vertices --layers face`로 찾는다. 정점마다 점을 찍고, 자리가 있으면 그림 좌표도 적는다. `--crop`과 `--size`로 크게 보면 좌표가 모두 보인다.
 - 정점이 메시 한 칸보다 멀거나 두 항목이 같은 정점을 가리키면 오류다.
 - `mesh`를 바꾸면 정점 자리도 바뀐다. 한 칸만 꺾이므로 부드러운 변형에는 `points`를 쓴다.
 
@@ -427,9 +427,9 @@ skel.Point("hand", out x, out y, out angle)       // 부착 점의 자리와 방
 
 `unity/` 폴더가 그대로 패키지다. 코어 소스도 이 안에 있고 명령줄 도구가 같은 파일을 빌드한다.
 
-1. 프로젝트의 `Packages/manifest.json`에 `"com.skel2d.runtime": "file:<unity 폴더 경로>"`를 넣는다.
-2. `rig.json`과 레이어 폴더를 `Assets` 아래로 복사한다. 레이어 대신 `skel atlas`가 만든 파일들을 넣어도 된다.
-3. `rig.json`을 고르고 메뉴 **Assets > Skel2D > Make Prefab**을 누른다. 레이어가 있으면 아틀라스를 새로 묶는다. 다시 눌러도 프리팹에 설정한 값은 남는다. 화면 없이 할 때는 `-executeMethod Skel2D.EditorTools.SkelImport.FromCommandLine -skelRig Assets/이름/rig.json`을 쓴다.
+1. 프로젝트의 `Packages/manifest.json`에 `"com.woora.runtime": "file:<unity 폴더 경로>"`를 넣는다.
+2. `rig.json`과 레이어 폴더를 `Assets` 아래로 복사한다. 레이어 대신 `woora atlas`가 만든 파일들을 넣어도 된다.
+3. `rig.json`을 고르고 메뉴 **Assets > Woora > Make Prefab**을 누른다. 레이어가 있으면 아틀라스를 새로 묶는다. 다시 눌러도 프리팹에 설정한 값은 남는다. 화면 없이 할 때는 `-executeMethod Woora.EditorTools.SkelImport.FromCommandLine -wooraRig Assets/이름/rig.json`을 쓴다.
 
 프리팹의 `SkelPlayer`에서 `Play("idle")`, `Set("blink", 1)`, `Wear("outfit", "navy")`, `MoveTo("footR", 월드 좌표)`를 부른다. 실행 중에 `rig`을 바꿨으면 `Build()`를 부른다. 원점은 캔버스 아래쪽 가운데다. 처음 입을 옷은 인스펙터의 `outfits`에 적는다.
 
@@ -447,10 +447,10 @@ skel.Point("hand", out x, out y, out angle)       // 부착 점의 자리와 방
 
 ### 아틀라스
 
-`skel atlas rig.json`은 레이어 그림을 모두 `atlas_0.png`(넘치면 `atlas_1.png`…) 한 장에 모으고 `atlas.json`을 쓴다. 리그는 바꾸지 않는다. 가로세로는 2의 거듭제곱이다. 그렇지 않으면 Unity가 밉맵 있는 텍스처를 압축하지 않는다. `--pot 0`은 더 빽빽하게 묶는다.
+`woora atlas rig.json`은 레이어 그림을 모두 `atlas_0.png`(넘치면 `atlas_1.png`…) 한 장에 모으고 `atlas.json`을 쓴다. 리그는 바꾸지 않는다. 가로세로는 2의 거듭제곱이다. 그렇지 않으면 Unity가 밉맵 있는 텍스처를 압축하지 않는다. `--pot 0`은 더 빽빽하게 묶는다.
 
 ```jsonc
-{ "skel2dAtlas": 1, "pages": [{ "image": "atlas_0.png", "size": [2048, 1536] }],
+{ "wooraAtlas": 1, "pages": [{ "image": "atlas_0.png", "size": [2048, 1536] }],
   "images": { "face.png": { "page": 0, "at": [4, 4], "size": [401, 429], "grid": [17, 18], "cells": "ff3c…" } } }
 ```
 
@@ -463,17 +463,17 @@ skel.Point("hand", out x, out y, out angle)       // 부착 점의 자리와 방
 
 | 명령 | 하는 일 |
 |---|---|
-| `skel import 그림.psd -o 폴더` | 레이어를 PNG로 꺼내고 시작용 리그를 쓴다 |
-| `skel check rig.json` | 형식 오류와 리깅 문제를 JSON으로 알려 준다 |
-| `skel info rig.json` | 이름, 채널, 범위를 요약한다 |
-| `skel view rig.json --set head.turn=12 --show bones,grid` | 자세 한 장을 그린다 |
-| `skel range rig.json` | 컨트롤마다, 그리고 어느 컨트롤도 움직이지 않는 shape마다 최소·중간·최대를 한 장에 그린다 |
-| `skel sheet rig.json --clip idle --frames 12` | 동작을 한 장에 늘어놓는다 |
-| `skel trace rig.json --clip idle` | 뼈 끝의 이동 범위, 속도, 이음매 오차를 숫자와 궤적 그림으로 낸다 |
-| `skel shake rig.json` | 캐릭터를 통째로 움직여 보고 머리카락의 반응을 숫자와 그림으로 낸다 |
-| `skel video rig.json --clip idle -o idle.mp4` | 영상 또는 투명 PNG 묶음을 만든다 |
-| `skel looks rig.json` | 묶음마다 모든 의상을 한 장에 그린다 |
-| `skel atlas rig.json` | 레이어를 아틀라스로 묶는다 |
+| `woora import 그림.psd -o 폴더` | 레이어를 PNG로 꺼내고 시작용 리그를 쓴다 |
+| `woora check rig.json` | 형식 오류와 리깅 문제를 JSON으로 알려 준다 |
+| `woora info rig.json` | 이름, 채널, 범위를 요약한다 |
+| `woora view rig.json --set head.turn=12 --show bones,grid` | 자세 한 장을 그린다 |
+| `woora range rig.json` | 컨트롤마다, 그리고 어느 컨트롤도 움직이지 않는 shape마다 최소·중간·최대를 한 장에 그린다 |
+| `woora sheet rig.json --clip idle --frames 12` | 동작을 한 장에 늘어놓는다 |
+| `woora trace rig.json --clip idle` | 뼈 끝의 이동 범위, 속도, 이음매 오차를 숫자와 궤적 그림으로 낸다 |
+| `woora shake rig.json` | 캐릭터를 통째로 움직여 보고 머리카락의 반응을 숫자와 그림으로 낸다 |
+| `woora video rig.json --clip idle -o idle.mp4` | 영상 또는 투명 PNG 묶음을 만든다 |
+| `woora looks rig.json` | 묶음마다 모든 의상을 한 장에 그린다 |
+| `woora atlas rig.json` | 레이어를 아틀라스로 묶는다 |
 
 그리는 명령에는 모두 `--wear outfit=casual,hat=none`을 줄 수 있다. `--show ik`는 팔다리와 목표를, `--show helpers`는 보조 관절과 그것이 따라가는 뼈, `--show areas`는 영역과 점, `--show vertices`는 메시 정점을 표시한다. 지금 의상에서 꺼진 것은 그리지 않는다.
 
@@ -498,7 +498,7 @@ skel.Point("hand", out x, out y, out angle)       // 부착 점의 자리와 방
 
 예제는 `danmu`(물리, 의상 교체, 눈썹·어깨·옷깃·소매의 보조 관절), `examples/walker`(IK로 걷기), `examples/bear`(보조 관절), `examples/robot`(레인, 이벤트, 그리는 순서, 영역과 점, 뼈가 딸린 의상, 늘어나는 팔, shape)이다.
 
-결과는 모두 JSON으로 나온다. 실패하면 종료 코드가 0이 아니다. `skel test`는 답을 아는 작은 리그로 코어를 검증한다. 빌드에는 Unity에 들어 있는 컴파일러를 쓰므로 따로 설치할 것이 없다.
+결과는 모두 JSON으로 나온다. 실패하면 종료 코드가 0이 아니다. `woora test`는 답을 아는 작은 리그로 코어를 검증한다. 빌드에는 Unity에 들어 있는 컴파일러를 쓰므로 따로 설치할 것이 없다.
 
 ## 6. v1에 넣지 않는 것
 

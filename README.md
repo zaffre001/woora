@@ -1,0 +1,83 @@
+# woora
+
+2D skeletal animation for AI agents and Unity.
+
+<img src="docs/danmu.gif" width="300" alt="danmu breathing, looking around and blinking while the hair sways"> <img src="docs/danmu-bones.png" width="400" alt="The same figure with its bones and hair chains drawn on top">
+
+An agent rigs a layered picture by writing one text file and running commands, and checks the result in images and numbers.
+There is no editor for people. The same C# core draws on the command line and plays in Unity.
+
+*Woora is from 裏 (ura), the lining hidden inside a garment that gives it its shape.*
+
+## What it does
+
+- **One text file.** Bones, physics, outfits and clips live in `rig.json`, in pixels of the original picture. No vertices or weights to write: they come from the picture's alpha and the bones.
+- **Hair and cloth.** Draw a line from root to tip and it becomes a spring chain that lags, stretches and feels wind and gravity.
+- **Head turns from one picture.** A head is treated as a rounded volume, so it turns without drawings for each angle.
+- **Joints that fix themselves.** Helper joints keep elbows from thinning, swell muscles and let soft parts wobble.
+- **IK, eyelid warps, outfits and texture atlases.**
+- **Deterministic.** Physics runs at a fixed 120 Hz; the same input gives the same output.
+- **Errors meant to be acted on.** Each names its place in the file, the reason and similar names.
+
+<img src="docs/bear.gif" width="280" alt="A bear folding its arms; the elbows stay thick"> <img src="docs/walker.gif" width="200" alt="A figure walking on the spot, its legs driven by IK">
+
+## Requirements
+
+- macOS with Unity installed through Unity Hub. `woora` builds itself with the compiler inside Unity. If Unity is elsewhere, set `WOORA_UNITY` to its `Unity.app/Contents`.
+- `ffmpeg`, only for writing videos.
+
+Tested with Unity 6000.2. The package asks for 2021.3 or newer, but older versions have not been tested.
+
+## Try it
+
+```bash
+./woora check examples/bear/rig.json
+./woora sheet examples/bear/rig.json --clip flex -o sheet.png
+./woora view danmu/rig.json --set head.turn=12 --show bones -o view.png
+```
+
+Start from your own art with `./woora import picture.psd -o folder`. Run `./woora --help` for every command, and `./woora test` for the tests.
+
+A rig looks like this:
+
+```jsonc
+{
+  "woora": 1,
+  "canvas": [640, 600],
+  "images": "layers",
+  "bones": {
+    "body": { "at": [320, 500], "tip": [320, 270] },
+    "head": { "parent": "body", "at": [320, 250], "tip": [320, 100] }
+  },
+  "layers": [
+    { "name": "body", "at": [196, 242], "bind": "body" },
+    { "name": "head", "at": [212, 66], "bind": "head" }
+  ],
+  "clips": {
+    "nod": { "length": 2, "loop": true, "tracks": { "head.rot": { "wave": [[4, 1, 0]] } } }
+  }
+}
+```
+
+[SPEC.md](SPEC.md) describes the whole format, the commands and the C# API. It is in Korean.
+
+## Unity
+
+1. Add the package to `Packages/manifest.json`: `"com.woora.runtime": "file:/path/to/woora/unity"`.
+2. Copy `rig.json` and its layer folder into `Assets`.
+3. Select `rig.json` and choose **Assets > Woora > Make Prefab**.
+
+```csharp
+var player = GetComponent<Woora.SkelPlayer>();
+player.Play("idle");
+player.Set("blink", 1);
+player.Wear("outfit", "navy");
+```
+
+## Status
+
+A personal project, shared as it is. The format may change, and issues may go unanswered.
+
+## License
+
+Code: [MIT](LICENSE). Example art: AI-generated, [CC0](LICENSE-ART.md).

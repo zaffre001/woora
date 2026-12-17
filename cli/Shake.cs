@@ -1,9 +1,9 @@
-// skel shake: how hair and cloth answer when the whole figure is moved, as numbers and as pictures.
+// woora shake: how hair and cloth answer when the whole figure is moved, as numbers and as pictures.
 using System;
 using System.Collections.Generic;
 using System.Linq;
 
-namespace Skel2D.Cli
+namespace Woora.Cli
 {
     static partial class Program
     {

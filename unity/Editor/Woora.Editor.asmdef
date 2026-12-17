@@ -1,0 +1,1 @@
+{ "name": "Woora.Editor", "references": ["Woora"], "includePlatforms": ["Editor"] }

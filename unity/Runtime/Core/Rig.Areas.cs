@@ -3,7 +3,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 
-namespace Skel2D
+namespace Woora
 {
     /// <summary>A closed outline that moves like a layer with the same bind and depth.</summary>
     public sealed class Area

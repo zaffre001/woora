@@ -2,7 +2,7 @@
 using System;
 using System.Linq;
 
-namespace Skel2D.Cli
+namespace Woora.Cli
 {
     static partial class Program
     {

@@ -5,7 +5,7 @@ using System.IO;
 using System.IO.Compression;
 using System.Text;
 
-namespace Skel2D.Cli
+namespace Woora.Cli
 {
     public sealed class PsdLayer { public string Name; public int X, Y; public bool Hidden; public Picture Image; }
 

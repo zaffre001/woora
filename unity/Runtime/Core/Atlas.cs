@@ -6,7 +6,7 @@ using System.Globalization;
 using System.Linq;
 using System.Text;
 
-namespace Skel2D
+namespace Woora
 {
     public sealed class Atlas
     {
@@ -25,7 +25,7 @@ namespace Skel2D
         public static Atlas Load(string json)
         {
             var a = new Atlas(); var bad = new List<Issue>(); var n = new Node(Json.Parse(json), "", bad);
-            if (n["skel2dAtlas"].Num(0) != 1) n["skel2dAtlas"].Error("format version must be 1");
+            if (n["wooraAtlas"].Num(0) != 1) n["wooraAtlas"].Error("format version must be 1");
             foreach (var p in n["pages"].Items()) { var s = Whole(p["size"], 2, 1); a.Pages.Add(new Page { Image = p["image"].Str(""), W = s[0], H = s[1] }); p.Done(); }
             foreach (var f in n["images"].Fields())
             {
@@ -87,7 +87,7 @@ namespace Skel2D
 
         public string ToJson()
         {
-            var b = new StringBuilder("{\n  \"skel2dAtlas\": 1,\n  \"pages\": [\n"); string C(int v) => v.ToString(CultureInfo.InvariantCulture);
+            var b = new StringBuilder("{\n  \"wooraAtlas\": 1,\n  \"pages\": [\n"); string C(int v) => v.ToString(CultureInfo.InvariantCulture);
             string Cells(Grid g)
             {
                 var s = new StringBuilder($"\"grid\": [{C(g.X)}, {C(g.Y)}], \"cells\": \"");
