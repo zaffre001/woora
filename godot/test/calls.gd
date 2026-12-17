@@ -27,8 +27,11 @@ func run(t):
 	var box: PackedVector2Array = f.area("body"); var middle := Vector2.ZERO; for p in box: middle += p / box.size()
 	t.ok("areas and hits", f.hit(f.to_global(middle)) == "body" and f.hit(Vector2(-9999, 0)) == "")
 
+	await outfits(t)
+
 	print("       the errors from here on are meant to be there")
 	f.play("nope"); f.wear("nope", "x"); f.set_control("nope", 1); f.set_control("body.color", [1]); f.point("nope"); t.ok("a mistake is told, and the figure lives on", f.playing() != "nope")
+	t.ok("a missing outfit is told", f.add_outfit("res://nowhere.json") == "" and not f.remove_outfit("nope") and f.added_outfits().is_empty() and f.playing() != "")
 	f.rig = "res://nowhere.json"; t.ok("no rig", f.build() == false); f.play("idle")
 	f.rig = "res://test/rigs/bear/rig.json"; t.ok("another rig", f.build() and "flex" in f.clips())
 	view.remove_child(f); f.advance(0.1); view.add_child(f); f.advance(0.1); view.free()
@@ -53,3 +56,19 @@ func looks(t, f, view: SubViewport):
 	var child := ColorRect.new(); child.size = Vector2(40, 40); child.position = Vector2(-20, -1200); child.color = Color.RED; f.add_child(child)
 	now = await t.picture(view); t.ok("children are in front", now.get_pixel(840, 900).is_equal_approx(Color.RED)); child.free()
 	f.hide(); now = await t.picture(view); t.ok("hide", now.get_pixel(840, 900) == Color.WHITE); f.show()
+
+# An outfit file comes and goes while a clip plays. The figure is drawn as one that never had it, before and after.
+func outfits(t):
+	var one: Array = t.show_figure("bear", Vector2i(640, 600)); var two: Array = t.show_figure("bear", Vector2i(640, 600)); var f = one[0]; var plain = two[0]; var party := "res://test/rigs/party/outfit.json"; var said := []
+	for p in [f, plain]: p.play("flex", 0)
+	f.clip_event.connect(func(name, _v, _c, _l): said.append(name))
+	for i in 20: f.advance(0.03); plain.advance(0.03)
+	t.ok("an outfit has its name", f.add_outfit(party) == "party" and f.added_outfits() == PackedStringArray(["party"]) and f.worn("party") == "all" and "cheer" in f.clips())
+	var now: Image = await t.picture(one[1]); var was: Image = await t.picture(two[1]); if t.seen: t.ok("and is seen at once", now.get_pixel(320, 60) != was.get_pixel(320, 60))
+	f.play("cheer", 0, 1); for i in 20: f.advance(0.03); plain.advance(0.03)
+	t.ok("its clips and events", said == ["hooray"] and f.playing(1) == "cheer" and f.playing() == "flex"); f.wear("party", "hat only"); f.advance(0.0); f.wear("party", "all")
+	t.ok("it stays when the figure is built again", f.build() and f.worn("party") == "all"); f.play("flex", 0); for i in 40: f.advance(0.03)
+	t.ok("and goes again", f.remove_outfit("party") and f.added_outfits().is_empty() and not "cheer" in f.clips())
+	now = await t.picture(one[1]); was = await t.picture(two[1]); if t.seen: t.ok("without a trace", now.compute_image_metrics(was, false).max == 0)
+	for i in 10: f.add_outfit(party); f.advance(0.01); f.remove_outfit("party")
+	f.add_outfit(party); one[1].free(); two[1].free() # it goes while it wears one

@@ -32,7 +32,8 @@ namespace Woora.Cli
   video  <rig>  --clip c [--fps 30] [--loops 1]    .mp4, .gif, .webm (transparent) or folder/ of PNGs
   looks  <rig>                                     every outfit and every face side by side -> looks.png
   atlas  <rig>  [-o folder] [--max 4096] [--pad 4] all layers on as few pages as possible; --pot 0 packs tighter,
-                                                   but Unity then leaves the page uncompressed
+                                                   but Unity then leaves the page uncompressed.
+                                                   An outfit file in place of the rig is packed by itself
 
 Shared options
   -o <path>            output file
@@ -40,6 +41,7 @@ Shared options
   --size <px>          output width (per cell for review, diff, range, forms, sheet, shake and looks)
   --bg <rrggbb|none>   background, default ffffff
   --layers a,b         draw only these layers      --hide a,b   leave these out
+  --with gown.json,hat.json                        outfit files to add to the rig, for every command that reads one
   --wear outfit=casual,hat=none                    what to wear
   --face smile         the expression, or one for each group: eyes=wink,mouth=smile
   --over wave,nod:add  clips on the lanes above --clip, lowest first; :add adds to what is below instead of covering it
@@ -47,7 +49,7 @@ Shared options
   --hit x,y            name the area at this place of the canvas (view)";
 
         static Dictionary<string, string> opt = new Dictionary<string, string>();
-        static readonly string[] Known = { "o", "set", "clip", "t", "only", "frames", "points", "gain", "fps", "loops", "crop", "size", "bg", "layers", "hide", "show", "wear", "face", "max", "pad", "pot", "over", "hit" };
+        static readonly string[] Known = { "o", "set", "clip", "t", "only", "frames", "points", "gain", "fps", "loops", "crop", "size", "bg", "layers", "hide", "show", "wear", "face", "max", "pad", "pot", "over", "hit", "with" };
 
         internal static int Main(string[] argv)
         {
@@ -105,16 +107,16 @@ Shared options
         static string Lend; // a folder whose pictures stand in for those missing next to the rig
         static Picture Pic(string image)
         {
-            if (pics.TryGetValue(image, out var p)) return p; string at = Path.Combine(Path.GetDirectoryName(Path.GetFullPath(file)), imagesDir, image);
+            if (pics.TryGetValue(image, out var p)) return p; string at = OutfitFile(image) ?? Path.Combine(Path.GetDirectoryName(Path.GetFullPath(file)), imagesDir, image);
             if (Lend != null && !File.Exists(at)) at = Path.Combine(Lend, imagesDir, image); return pics[image] = Png.Read(at);
         }
         static string imagesDir = "";
         static void Load(string path, bool strict = true)
         {
             if (!File.Exists(path)) throw new Fail($"no file at {path}");
-            file = path; string text = File.ReadAllText(path);
+            file = path; string text = File.ReadAllText(path); if (IsOutfit(text)) throw new Fail($"{path} is an outfit file. Give the rig it is for, and then --with {path}");
             try { if (Json.Parse(text) is JObj o && o.Map.TryGetValue("images", out var d) && d is string s) imagesDir = s; } catch (FormatException) { }
-            rig = Rig.Load(text, i => Pic(i).Alpha());
+            rig = Rig.Load(text, i => Pic(i).Alpha()); AddOutfits();
             if (strict && !rig.Ok) { Out(new { ok = false, issues = rig.Issues.Select(Show) }); Environment.Exit(1); }
             if (!rig.Ok) return;
             foreach (var l in rig.Layers) if (l.Cell != null && !pics.ContainsKey(l.Image)) pics[l.Image] = Pic(l.File).Cut(l.Cell.X, l.Cell.Y, l.Cell.W, l.Cell.H);
@@ -270,7 +272,7 @@ Shared options
                     if (worst > 0.5f) add($"clips.{c.Name}", $"the loop does not close: {worst:0.0}px apart", "springs may need more damping");
                 }, q => By(q.fit));
             }
-            return issues;
+            return rig.Outfits.Count == 0 ? issues : issues.Select(Placed).ToList();
         }
         /// <summary>Works on everything at once; the results come in the order of the questions. A rig is only read, so every Skel may have its own thread.</summary>
         internal static R[] Together<T, R>(IEnumerable<T> all, Func<T, R> work)

@@ -11,7 +11,7 @@ namespace Woora
         public SkelPlayer player;
         [Tooltip("A name under areas in rig.json.")] public string area = "";
 
-        Skel skel; string named; Area found;                   // what found was looked up for
+        Rig rig; string named; Area found;                   // what found was looked up for
         PolygonCollider2D body; readonly List<Vector2> path = new List<Vector2>(); // path: as last written
 
         void Reset() { player = GetComponentInParent<SkelPlayer>(); }
@@ -19,9 +19,9 @@ namespace Woora
         void LateUpdate()
         {
             var s = player == null ? null : player.Running; if (s == null || body == null || string.IsNullOrEmpty(area)) return;
-            if (s != skel || named != area)
+            if (s.Rig != rig || named != area)
             {
-                skel = s; named = area; found = null; path.Clear();
+                rig = s.Rig; named = area; found = null; path.Clear();
                 try { found = s.Rig.FindArea(area); } catch (ArgumentException e) { Debug.LogError($"{name}: {e.Message}", this); } // once, not every frame
             }
             if (found == null) return;

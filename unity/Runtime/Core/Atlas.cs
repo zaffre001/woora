@@ -8,7 +8,7 @@ using System.Text;
 
 namespace Woora
 {
-    public sealed class Atlas
+    public sealed partial class Atlas
     {
         public sealed class Page { public string Image; public int W, H; /** Only there right after packing. */ public byte[] Px; }
         /// <summary>Which cells of a layer's mesh have anything in them, row by row.</summary>

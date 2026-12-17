@@ -11,7 +11,7 @@ namespace Woora
     /// Shows a woora rig as one mesh, so a figure with a one-page atlas is one draw call. The origin is the bottom centre of the canvas.
     /// </summary>
     [ExecuteAlways, DisallowMultipleComponent, RequireComponent(typeof(SortingGroup), typeof(MeshFilter), typeof(MeshRenderer))]
-    public sealed class SkelPlayer : MonoBehaviour
+    public sealed partial class SkelPlayer : MonoBehaviour
     {
         [Serializable] public struct Outfit { public string group; [Tooltip("Empty or none: wear nothing.")] public string option; }
         [Serializable] public struct Expression { public string face, group; }
@@ -92,10 +92,15 @@ namespace Woora
 
         void Clear()
         {
+            Release(); if (skel != null) { skel.Event -= Heard; skel.Ended -= Done; } // it may be in the middle of telling
+            skel = null;
+        }
+        /// <summary>Gives back what Lay has made.</summary>
+        void Release()
+        {
             if (mesh != null) { GetComponent<MeshFilter>().sharedMesh = null; Kill(mesh); }
             foreach (var k in held) if (--pool[k].Uses == 0) { Kill(pool[k].Mat); pool.Remove(k); }
-            if (skel != null) { skel.Event -= Heard; skel.Ended -= Done; } // it may be in the middle of telling
-            held.Clear(); mesh = null; skel = null;
+            held.Clear(); mesh = null;
         }
         static void Kill(UnityEngine.Object o) { if (Application.isPlaying) Destroy(o); else DestroyImmediate(o); }
 
@@ -105,18 +110,18 @@ namespace Woora
             if (atlas == null) { Debug.LogError($"{name}: SkelPlayer needs an atlas. Select {rig.name}.json and use Assets > Woora > Make Prefab", this); return; }
             sheet = Atlas.Load(atlas.text); var r = sheet.LoadRig(rig.text);
             foreach (var i in r.Issues) if (i.Level == "error") Debug.LogError($"{rig.name}: {i}", this); else Debug.LogWarning($"{rig.name}: {i}", this);
-            for (int i = 0; i < sheet.Pages.Count; i++)
-            {
-                var t = i < pages.Length ? pages[i] : null; var p = sheet.Pages[i]; if (t != null && Mathf.Abs(t.width * p.H / (float)(t.height * p.W) - 1) < 0.01f) continue;
-                Debug.LogError($"{name}: page {i} should be {p.Image}, {p.W}x{p.H}" + (t == null ? "" : $", but {t.name} is {t.width}x{t.height}. Pack the atlas again"), this); return;
-            }
-            if (!r.Ok) return;
+            string misfit = Misfit(sheet, pages); if (misfit != null) { Debug.LogError($"{name}: {misfit}", this); return; }
+            if (!r.Ok) return; r = Again(r);
             var s = new Skel(r); if (!string.IsNullOrEmpty(clip)) try { s.Play(clip); } catch (ArgumentException e) { Debug.LogError($"{name}: {e.Message}", this); }
             foreach (var o in outfits) try { s.Wear(o.group, string.IsNullOrEmpty(o.option) ? null : o.option); } catch (ArgumentException e) { Debug.LogError($"{name}: {e.Message}", this); }
             foreach (var f in faces) if (!string.IsNullOrEmpty(f.face)) try { s.Face(f.face, string.IsNullOrEmpty(f.group) ? null : f.group, 0); } catch (ArgumentException e) { Debug.LogError($"{name}: {e.Message}", this); }
             last = transform.position; angle = 0; side = 0; Turn(s); s.Settle();
-
-            int n = r.Layers.Count, nv = 0, nt = 0; drawable = new bool[n]; easy = new bool[n]; shown = new bool[n];
+            Lay(r); skel = s; s.Event += Heard; s.Ended += Done; Draw();
+        }
+        /// <summary>Makes the mesh and all that has the size of a rig.</summary>
+        void Lay(Rig r)
+        {
+            Release(); int n = r.Layers.Count, nv = 0, nt = 0; drawable = new bool[n]; easy = new bool[n]; shown = new bool[n];
             foreach (var l in r.Layers)
             {
                 var m = l.Clip < 0 ? null : r.Layers[l.Clip]; drawable[l.Index] = l.Count > 0 && (m == null || m.Count > 0); if (!drawable[l.Index]) continue;
@@ -127,7 +132,6 @@ namespace Woora
             mesh.MarkDynamic(); mesh.SetVertexBufferParams(nv, Format); mesh.SetVertexBufferData(verts, 0, 0, nv); // Unity reads the buffer before the first Draw fills it
             if (isActiveAndEnabled) GetComponent<MeshFilter>().sharedMesh = mesh; // built while it is off, it is shown once it is on
             var show = GetComponent<MeshRenderer>(); show.shadowCastingMode = ShadowCastingMode.Off; show.receiveShadows = false; show.lightProbeUsage = LightProbeUsage.Off; show.reflectionProbeUsage = ReflectionProbeUsage.Off;
-            skel = s; s.Event += Heard; s.Ended += Done; Draw();
         }
         int PageOf(Layer l) => sheet.Images[l.Image].Page;
         /// <summary>Moves with one bone and never bends, so one matrix says where any point falls in the picture.</summary>
@@ -144,10 +148,10 @@ namespace Woora
         Material Mat(int page, Use use, Mix mix = Mix.Plain)
         {
             int i = 16 * page + 4 * (int)mix + (int)use; if (mats[i] != null) return mats[i];
-            var k = (shader != null ? shader : Shader.Find("Woora/Layer"), pages[page], use, mix);
+            var k = (shader != null ? shader : Shader.Find("Woora/Layer"), textures[page], use, mix);
             if (!pool.TryGetValue(k, out var p))
             {
-                p = pool[k] = new Shared { Mat = new Material(k.Item1) { name = pages[page].name, mainTexture = pages[page], hideFlags = HideFlags.HideAndDontSave } };
+                p = pool[k] = new Shared { Mat = new Material(k.Item1) { name = textures[page].name, mainTexture = textures[page], hideFlags = HideFlags.HideAndDontSave } };
                 if (use == Use.Masked) p.Mat.SetFloat("_StencilComp", (float)CompareFunction.Equal);
                 if (use == Use.MaskOn || use == Use.MaskOff) { p.Mat.EnableKeyword("SKEL_MASK"); p.Mat.SetFloat("_ColorMask", 0); p.Mat.SetFloat("_StencilOp", (float)(use == Use.MaskOn ? StencilOp.Replace : StencilOp.Zero)); }
                 if (mix != Mix.Plain)

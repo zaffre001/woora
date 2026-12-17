@@ -30,7 +30,7 @@ namespace Woora.EditorTools
             if (!probe.Ok) throw new Exception(rigPath + " has errors:\n" + string.Join("\n", probe.Issues));
             string At(string image) => (probe.Images == "" ? dir : dir + "/" + probe.Images) + "/" + image;
             var missing = probe.Layers.Select(l => At(l.File)).Distinct().Where(p => !File.Exists(p)).ToList();
-            if (missing.Count == 0) Pack(text.text, At, dir, atlasPath);
+            if (missing.Count == 0) Pack(p => Rig.Load(text.text, p), At, dir, atlasPath);
             else if (!File.Exists(atlasPath)) throw new Exception($"no picture at {missing[0]}, and no {atlasPath} to use instead");
             else Debug.Log($"Woora: {missing.Count} layer pictures are not in the project, using {atlasPath} as it is");
             AssetDatabase.ImportAsset(atlasPath); var atlas = Atlas.Load(File.ReadAllText(atlasPath)); var r = atlas.LoadRig(text.text);
@@ -44,10 +44,23 @@ namespace Woora.EditorTools
             go.SetActive(true); prefab = PrefabUtility.SaveAsPrefabAsset(go, to); UnityEngine.Object.DestroyImmediate(go); return prefab;
         }
 
-        static void Pack(string rig, Func<string, string> at, string dir, string atlasPath)
+        [MenuItem("Assets/Woora/Pack Outfit", true)] static bool CanOutfit() => Can();
+        [MenuItem("Assets/Woora/Pack Outfit")] static void OutfitMenu() => PackOutfit(AssetDatabase.GetAssetPath(Selection.activeObject));
+
+        /// <summary>Packs the layer pictures of an outfit file into atlas.json and atlas_0.png beside it, for SkelPlayer.AddOutfit. It needs a folder of its own. Gives the pages.</summary>
+        public static Texture2D[] PackOutfit(string path)
+        {
+            var text = AssetDatabase.LoadAssetAtPath<TextAsset>(path); if (text == null) throw new ArgumentException("no outfit file at " + path); string dir = Path.GetDirectoryName(path).Replace('\\', '/'), atlasPath = dir + "/atlas.json";
+            var probe = Rig.Pictures(text.text, _ => new AlphaImage { W = 1, H = 1, A = new byte[] { 255 } }, true); if (!probe.Ok) throw new Exception(path + " has errors:\n" + string.Join("\n", probe.Issues));
+            if (File.Exists(dir + "/rig.json")) throw new Exception($"there is a rig in {dir}, whose atlas would be lost: give the outfit a folder of its own");
+            Pack(p => Rig.Pictures(text.text, p), i => (probe.Images == "" ? dir : dir + "/" + probe.Images) + "/" + i, dir, atlasPath); AssetDatabase.ImportAsset(atlasPath);
+            return Atlas.Load(File.ReadAllText(atlasPath)).Pages.Select(p => Page(dir + "/" + p.Image)).ToArray();
+        }
+
+        static void Pack(Func<Func<string, AlphaImage>, Rig> load, Func<string, string> at, string dir, string atlasPath)
         {
             var pics = new Dictionary<string, (AlphaImage alpha, byte[] px)>(); (AlphaImage alpha, byte[] px) Pic(string i) => pics.TryGetValue(i, out var p) ? p : pics[i] = Read(at(i));
-            var r = Rig.Load(rig, i => Pic(i).alpha); if (!r.Ok) throw new Exception("the rig has errors:\n" + string.Join("\n", r.Issues));
+            var r = load(i => Pic(i).alpha); if (!r.Ok) throw new Exception("the rig has errors:\n" + string.Join("\n", r.Issues));
             var a = Atlas.Pack(r, i => Pic(i).px, powerOfTwo: true); File.WriteAllText(atlasPath, a.ToJson());
             foreach (var p in a.Pages)
             {

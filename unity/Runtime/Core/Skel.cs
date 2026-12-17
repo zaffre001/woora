@@ -15,21 +15,26 @@ namespace Woora
     public sealed partial class Skel
     {
         public const float Step = 1f / 120;
-        public readonly Rig Rig;
+        public Rig Rig { get; private set; }
         /// <summary>Bone matrices from the original picture to the current pose.</summary>
-        public readonly Mat[] World;
+        public Mat[] World { get; private set; }
         /// <summary>Channel values of the current pose; 0 is the original picture.</summary>
-        public readonly float[] Channels;
+        public float[] Channels { get; private set; }
 
-        readonly float[] manual, controls;                     // Set() values, control sums
-        readonly float[] rot;                                  // turned angle of each bone, radians
-        readonly float[] sinT, cosT, sinN, cosN;               // turn and nod
-        readonly float[][] verts; readonly bool[] dirty;
+        float[] manual, controls;                              // Set() values, control sums
+        float[] rot;                                           // turned angle of each bone, radians
+        float[] sinT, cosT, sinN, cosN;                        // turn and nod
+        float[][] verts; bool[] dirty;
         bool primed; float carry, driven;                      // driven: wind coming from controls
 
         public Skel(Rig rig)
         {
             if (!rig.Ok) throw new InvalidOperationException("the rig has errors:\n" + string.Join("\n", rig.Issues));
+            Start(rig); Refresh();
+        }
+        /// <summary>Makes room for a rig. Swap calls it again for another one, so what is made here must be made anew, and numbers that are kept for longer stay as they are.</summary>
+        void Start(Rig rig)
+        {
             Rig = rig; int n = rig.Bones.Count;
             World = new Mat[n]; Channels = new float[rig.ChannelCount]; controls = new float[rig.Controls.Count];
             manual = new float[rig.ChannelCount + rig.Controls.Count];
@@ -38,7 +43,6 @@ namespace Woora
             StartPhysics(); StartHair(); StartIk(); StartHelpers(); StartSkins(); StartOrder(); StartAreas(); StartForms(); StartLattices();
             verts = new float[rig.Layers.Count][]; dirty = new bool[verts.Length];
             for (int i = 0; i < verts.Length; i++) verts[i] = new float[2 * rig.Layers[i].Count];
-            Refresh();
         }
 
         /// <summary>Hold a control or channel at a value, added on top of the clip. 0 releases it.</summary>

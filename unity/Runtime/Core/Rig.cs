@@ -97,6 +97,8 @@ namespace Woora
         public List<ShapeUse> Shapes = new List<ShapeUse>();
         public List<FormUse> Forms = new List<FormUse>(); public Lattice Lattice;
         public int GridX, GridY; public bool[] Filled;         // the mesh grid: which cells have anything in them
+        /// <summary>The outfit file that has brought this layer, or null for one of the rig.</summary>
+        public string Outfit; internal Layer Beside;           // Beside: the layer that an outfit has put it next to
         internal string ClipName; internal Node Node;
     }
 
@@ -187,7 +189,7 @@ namespace Woora
         /// <summary>images gives the picture of a file. With cut it is asked for Layer.Image instead, so that a cell of a sheet comes by itself.</summary>
         public static Rig Load(string json, Func<string, AlphaImage> images, bool cut = false)
         {
-            var r = new Rig { cut = cut };
+            var r = new Rig { cut = cut, text = json };
             object doc;
             try { doc = Json.Parse(json); }
             catch (FormatException e) { r.Issues.Add(new Issue { Level = "error", Path = "", Message = "not valid JSON: " + e.Message }); return r; }
@@ -205,7 +207,7 @@ namespace Woora
         void Read(Node n, Func<string, AlphaImage> images)
         {
             if (!n.IsObj) { n.Error("the document must be an object"); return; }
-            if (n["woora"].Num(0) != 1) n["woora"].Error("format version must be 1");
+            if (n["woora"].Num(0) != 1) n["woora"].Error("format version must be 1", n["wooraOutfit"].Exists ? "this is an outfit file, which is added to a rig" : null);
             names["wind"] = new Node(null, "the built-in wind channel", Issues); names["gravity"] = new Node(null, "the built-in gravity channel", Issues);
             var c = n["canvas"].Nums(2, "[width, height]");
             if (c == null) { if (!n["canvas"].Exists) n["canvas"].Error("canvas [width, height] is required"); c = new float[] { 1, 1 }; }
@@ -215,6 +217,7 @@ namespace Woora
             Order = Enumerable.Range(0, Bones.Count).ToArray(); ReadIk(n["ik"]); ReadHelpers();
             if (Iks.Count > 0 || Helpers.Count > 0) OrderBones();
             foreach (var l in n["layers"].Items()) ReadLayer(l, images);
+            PlaceLayers();
             foreach (var l in Layers)
             {
                 if (l.ClipName == null) continue;
@@ -349,7 +352,7 @@ namespace Woora
             var at = n["at"].Nums(2, "a point [x, y]"); if (at != null) { l.X = at[0]; l.Y = at[1]; } else if (!n["at"].Exists) n["at"].Error("at [x, y] (top left corner) is required");
             float step = n["mesh"].Num(0, 0, 400); var bind = n["bind"]; l.Hidden = n["hidden"].Bool(false); l.Blend = ReadBlend(n["blend"]); var pivot = n["pivot"].Nums(2, "a point [x, y]");
             AlphaImage img = null;
-            try { img = Picture(l, n, images); } catch (Exception e) { n["image"].Error($"cannot read \"{(cut ? l.Image : l.File)}\": {e.Message}"); }
+            try { img = Fetch(l, n, images); } catch (Exception e) { n["image"].Error($"cannot read \"{(cut ? l.Image : l.File)}\": {e.Message}"); }
             Layers.Add(l);
             var held = ReadBind(bind);
             n.Done();

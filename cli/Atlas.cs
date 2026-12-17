@@ -10,7 +10,7 @@ namespace Woora.Cli
     {
         static int AtlasCmd(string path)
         {
-            int max = (int)Num("max", 4096, 64, 16384), pad = (int)Num("pad", 4, 2, 256); Load(path); string dir = Opt("o", Path.GetDirectoryName(Path.GetFullPath(path)));
+            int max = (int)Num("max", 4096, 64, 16384), pad = (int)Num("pad", 4, 2, 256); if (!OutfitPictures(path)) Load(path); string dir = Opt("o", Path.GetDirectoryName(Path.GetFullPath(path)));
             var a = Atlas.Pack(rig, i => Pic(i).Px, max, pad, Num("pot", 1, 0, 1) > 0); // pot: sides are powers of two, or Unity does not compress a page with mipmaps
             Directory.CreateDirectory(dir);
             foreach (var p in a.Pages) Png.Write(Path.Combine(dir, p.Image), new Picture(p.W, p.H) { Px = p.Px });

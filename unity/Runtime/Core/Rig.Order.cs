@@ -54,7 +54,7 @@ namespace Woora
         /// <summary>The whole order that one key stands for: the rig's, with the moves applied as they are written.</summary>
         int[] Move(Node moves)
         {
-            var order = Enumerable.Range(0, Layers.Count).ToList();
+            var order = Enumerable.Range(0, Layers.Count).ToList(); var moved = new HashSet<int>();
             foreach (var f in moves.Fields())
             {
                 var m = f.Value; int from = LayerNamed(f.Key, m); if (!m.IsObj) { m.Error("expected { \"behind\": layer } or { \"front\": layer }"); continue; }
@@ -63,7 +63,7 @@ namespace Woora
                 if (behind.Exists && front.Exists) { m.Error("a layer goes behind or in front of one other layer, not both"); continue; }
                 string name = to.Str(); if (name == null) continue; int by = LayerNamed(name, to); if (from < 0 || by < 0) continue;
                 if (by == from) { to.Error("a layer cannot be moved next to itself"); continue; }
-                order.Remove(from); order.Insert(order.IndexOf(by) + (front.Exists ? 1 : 0), from);
+                MoveLayer(order, from, by, front.Exists, moved);
             }
             moves.Done(); return order.ToArray(); // every name was read, so Done only finds one that is there twice
         }

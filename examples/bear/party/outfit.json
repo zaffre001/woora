@@ -1,0 +1,39 @@
+{
+  "wooraOutfit": 1,
+  "name": "party",
+  "images": "layers",
+  "notes": "Clothes for the bear that its rig knows nothing of. view ../rig.json --with outfit.json",
+
+  "chains": {
+    "capeR": { "parent": "body", "path": [[375, 275], [405, 380], [425, 490]], "bones": 4 },
+    "capeC": { "parent": "body", "path": [[320, 275], [320, 380], [320, 500]], "bones": 4 },
+    "capeL": { "parent": "body", "path": [[265, 275], [235, 380], [215, 490]], "bones": 4 }
+  },
+  "hair": { "cape": { "chains": ["capeR", "capeC", "capeL"], "feel": "cloth light" } },
+
+  "layers": [
+    { "name": "cape", "behind": "legs", "at": [180, 262], "bind": { "base": "body", "chains": ["capeR", "capeC", "capeL"], "fade": 70 } },
+    { "name": "stripes", "front": "body", "at": [196, 310], "clip": "body", "blend": "multiply", "bind": { "base": "body", "zones": { "belly": [320, 420, 130, 125] } } },
+    { "name": "hat", "front": "head", "at": [263, 2], "bind": "head" }
+  ],
+
+  "skins": {
+    "party": {
+      "options": {
+        "all": { "show": ["cape", "stripes", "hat"], "with": ["capeR", "capeC", "capeL"] },
+        "hat only": ["hat"]
+      }
+    }
+  },
+
+  "clips": {
+    "cheer": {
+      "length": 1.2, "loop": false,
+      "events": { "hooray": [0.3] },
+      "tracks": {
+        "hat.moveY": { "keys": [[0, 0], [0.3, -40, "outQuad"], [0.6, 0]] },
+        "hat.spin": { "keys": [[0, 0, "inOutSine"], [0.6, 360]] }
+      }
+    }
+  }
+}
