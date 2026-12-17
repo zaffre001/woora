@@ -179,7 +179,7 @@ namespace Woora
         /// <summary>Hold and Off: the link goes along with its parent, and keeps the speed it has doing so.</summary>
         void Stiff(int i)
         {
-            float moved = rigid[i] - (prevAngle[i] - offset[i]); if (Physics == SkelPhysics.Off) offset[i] = stretch[i] = 0;
+            float moved = rigid[i] - (prevAngle[i] - offset[i]); if (pathTurn.Length > 0) moved -= Round * MathF.Round(moved / Round); if (Physics == SkelPhysics.Off) offset[i] = stretch[i] = 0;
             angle[i] = rigid[i] + offset[i]; prevAngle[i] = angle[i] - moved; prevStretch[i] = stretch[i];
             speed[i] = Math.Min(40, Math.Max(-40, (moved + turned) / Step)); stretchSpeed[i] = ax[i] = ay[i] = 0; slack[i] = Fresh;
         }

@@ -111,7 +111,7 @@ namespace Woora
             if (soft > 0 && room < 0.9 * soft) n["soft"].Warn($"soft is cut to {room:0.##}px: the limb is that close to straight in the picture, which must not change", $"move \"{b.Name}\".at further {Way(k.Bend)} for more");
         }
 
-        /// <summary>Parents first, a target with everything above it before the limb that reaches for it, and what a helper follows before the helper.</summary>
+        /// <summary>Parents first, a target with everything above it before the limb that reaches for it, what carries a path before the first bone on it, and what a helper follows before the helper.</summary>
         void OrderBones()
         {
             var order = new List<int>(); var done = new bool[Bones.Count]; var path = new List<int>();
@@ -127,12 +127,14 @@ namespace Woora
                         h.Node.Error(path.Count - loop == 2 ? "a helper cannot follow itself" : "this helper waits for itself: " + string.Join(", ", Enumerable.Range(loop, path.Count - loop - 1).Select(e => $"\"{Bones[path[e]].Name}\" needs \"{Bones[path[e + 1]].Name}\"")),
                             "follow only bones that neither hang from this helper nor follow it"); return false;
                     }
+                    if (PathLoop(path.GetRange(loop, path.Count - loop))) return false;
                     var limbs = new List<Ik>(); for (int q = loop; q + 1 < path.Count; q++) { var k = Bones[path[q]].Ik; if (k != null && k.Target == path[q + 1]) limbs.Add(k); }
                     limbs[0].Node["target"].Error("limbs wait for each other: " + string.Join(", ", limbs.Select((k, q) => $"\"{k.Name}\" reaches for \"{Bones[k.Target].Name}\", which moves with \"{limbs[(q + 1) % limbs.Count].Name}\"")),
                         "put one of these targets under a bone that none of these limbs moves"); return false;
                 }
                 if (Bones[i].Parent >= 0 && !Visit(Bones[i].Parent) || Bones[i].Ik != null && !Visit(Bones[i].Ik.Target)) return false;
                 if (Bones[i].Helper != null) foreach (int k in Bones[i].Helper.Needs) if (!Visit(k)) return false;
+                if (Bones[i].Path != null && Bones[i].PathLink == 0) foreach (int k in Bones[i].Path.Needs) if (!Visit(k)) return false;
                 path.RemoveAt(path.Count - 1); done[i] = true; order.Add(i); return true;
             }
             for (int i = 0; i < Bones.Count; i++) if (!Visit(i)) return;

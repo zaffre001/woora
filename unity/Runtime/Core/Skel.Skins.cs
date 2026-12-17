@@ -60,7 +60,7 @@ namespace Woora
 
         // ---- bones and constraints that come with an option ----
 
-        bool[] brought;                 // by bone, then by limb: named by some option, so off unless such an option is worn. Empty when no option brings any
+        bool[] brought;                 // by bone, then by limb, then by path: named by some option, so off unless such an option is worn. Empty when no option brings any
         bool[] active, live;            // the same order: on in the current outfit, and in the pose
         bool[] fresh;                   // comes on in this change of clothes
         bool changed, muted;            // the outfit is not in the pose yet; something is off in the pose
@@ -71,8 +71,8 @@ namespace Woora
 
         void StartBrought()
         {
-            int n = Rig.Bones.Count, all = n + Rig.Iks.Count; active = new bool[all]; live = new bool[all]; young = new int[n + Rig.Hair.Count]; bool any = false; brought = new bool[all];
-            foreach (var g in Rig.SkinGroups) foreach (var o in g.Options) { foreach (int i in o.With) any = brought[i] = true; foreach (int k in o.Limbs) any = brought[n + k] = true; }
+            int n = Rig.Bones.Count, limbs = n + Rig.Iks.Count, all = limbs + Rig.Paths.Count; active = new bool[all]; live = new bool[all]; young = new int[n + Rig.Hair.Count]; bool any = false; brought = new bool[all];
+            foreach (var g in Rig.SkinGroups) foreach (var o in g.Options) { foreach (int i in o.With) any = brought[i] = true; foreach (int k in o.Limbs) any = brought[n + k] = true; foreach (int k in o.Paths) any = brought[limbs + k] = true; }
             if (!any) brought = new bool[0];
             int some = any ? n : 0; fresh = new bool[some]; oldX = new float[some]; oldY = new float[some]; old = new Stance[some];
             Follow(); Array.Copy(active, live, all); muted = Array.IndexOf(live, false) >= 0;
@@ -82,13 +82,16 @@ namespace Woora
         public bool Active(Bone b) => active[b.Index];
         /// <summary>Whether a limb reaches for its target in the current outfit.</summary>
         public bool Active(Ik k) => active[Rig.Bones.Count + Rig.Iks.IndexOf(k)];
+        /// <summary>Whether a path moves its bones in the current outfit.</summary>
+        public bool Active(BonePath p) => active[Rig.Bones.Count + Rig.Iks.Count + p.Index];
 
         void Follow()
         {
-            int n = Rig.Bones.Count; for (int i = 0; i < active.Length; i++) active[i] = brought.Length == 0 || !brought[i];
-            for (int g = 0; g < worn.Length; g++) if (worn[g] >= 0) { var o = Rig.SkinGroups[g].Options[worn[g]]; foreach (int i in o.With) active[i] = true; foreach (int k in o.Limbs) active[n + k] = true; }
+            int n = Rig.Bones.Count, limbs = n + Rig.Iks.Count; for (int i = 0; i < active.Length; i++) active[i] = brought.Length == 0 || !brought[i];
+            for (int g = 0; g < worn.Length; g++) if (worn[g] >= 0) { var o = Rig.SkinGroups[g].Options[worn[g]]; foreach (int i in o.With) active[i] = true; foreach (int k in o.Limbs) active[n + k] = true; foreach (int k in o.Paths) active[limbs + k] = true; }
             for (int i = 0; i < n; i++) { int p = Rig.Bones[i].Parent; if (p >= 0 && !active[p]) active[i] = false; } // parents come first in the list
-            for (int i = n; i < active.Length; i++) { var k = Rig.Iks[i - n]; if (!active[k.First] || k.Second >= 0 && !active[k.Second]) active[i] = false; }
+            for (int i = n; i < limbs; i++) { var k = Rig.Iks[i - n]; if (!active[k.First] || k.Second >= 0 && !active[k.Second]) active[i] = false; }
+            foreach (var p in Rig.Paths) foreach (int b in p.Bones) if (!active[b]) active[limbs + p.Index] = false;
         }
 
         /// <summary>Takes a change of clothes into the pose before anything else happens to it. Springs that come on start at rest where they are now;
@@ -112,7 +115,8 @@ namespace Woora
                 if (live[i]) continue; var b = Rig.Bones[i]; int c = i * Rig.PerBone; Array.Clear(Channels, c, Rig.PerBone);
                 if (b.Helper != null) Channels[c + Rig.HelperMix] = -1; else if (b.Chain != null && b.Link == 0) Channels[c + Rig.ChainMix] = -1;
             }
-            for (int i = n; i < live.Length; i++) if (!live[i]) { var k = Rig.Iks[i - n]; Channels[k.MixChannel] = -k.Mix; }
+            int limbs = n + Rig.Iks.Count; foreach (var p in Rig.Paths) if (!live[limbs + p.Index]) Channels[p.MixChannel] = -p.Mix;
+            for (int i = n; i < limbs; i++) if (!live[i]) { var k = Rig.Iks[i - n]; Channels[k.MixChannel] = -k.Mix; }
         }
 
         /// <summary>While dressing, a spring that was on already only goes along with its pivot, its place of rest and the way its parent points.

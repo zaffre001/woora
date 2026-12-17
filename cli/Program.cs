@@ -43,7 +43,7 @@ Shared options
   --wear outfit=casual,hat=none                    what to wear
   --face smile         the expression, or one for each group: eyes=wink,mouth=smile
   --over wave,nod:add  clips on the lanes above --clip, lowest first; :add adds to what is below instead of covering it
-  --show bones,names,grid,mesh,volume,ik,helpers,areas,vertices,forms   overlays (view, video)
+  --show bones,names,grid,mesh,volume,ik,paths,helpers,areas,vertices,forms   overlays (view, video)
   --hit x,y            name the area at this place of the canvas (view)";
 
         static Dictionary<string, string> opt = new Dictionary<string, string>();
@@ -196,6 +196,7 @@ Shared options
                 hair = rig.Hair.Count == 0 ? null : rig.Hair.Select(InfoMass),
                 layers = rig.Layers.Select(InfoLayer),
                 ik = InfoIk(),
+                paths = rig.Paths.Count == 0 ? null : InfoPaths(),
                 helpers = InfoHelpers(),
                 skins = InfoSkins(),
                 everywhere = "wind gravity",
@@ -243,11 +244,13 @@ Shared options
                 var bound = new HashSet<string>(rig.Layers.SelectMany(Bound));
                 foreach (int b in Carriers(rig)) bound.Add(rig.Bones[b].Chain?.Name ?? rig.Bones[b].Name); // the game uses these
                 foreach (var c in Read(rig)) bound.Add(c.Name); // a form does
+                CheckPaths(rig, bound, (a, m, h) => Add(a, m, h));
+                foreach (int b in rig.Paths.SelectMany(p => p.Needs)) bound.Add(rig.Bones[b].Chain?.Name ?? rig.Bones[b].Name); // a path does
                 foreach (var c in rig.Chains) if (!bound.Contains(c.Name)) Add("chains." + c.Name, "no layer, area or point is bound to this chain");
                 CheckHelpers(bound, (a, m, h) => Add(a, m, h));
                 // clips and controls are tried in all clothes that bring something, which is only the default outfit when none do
                 var said = new HashSet<string>(); Action<string, string, string> By(Skin[] fit) => In(fit, said, (a, m, h) => Add(a, m, h));
-                foreach (var fit in Fittings()) CheckIk(By(fit), fit);
+                foreach (var fit in Fittings()) { CheckIk(By(fit), fit); CheckPaths(By(fit), fit); }
                 CheckSkins((a, m, h) => Add(a, m, h));
                 CheckPlay((a, m, h) => Add(a, m, h)); CheckOrder((a, m, h) => Add(a, m, h)); CheckAreas((a, m, h) => Add(a, m, h)); CheckShapes((a, m, h) => Add(a, m, h)); CheckForms((a, m, h) => Add(a, m, h)); CheckFaces((a, m, h) => Add(a, m, h));
                 foreach (var l in rig.Layers)
@@ -313,7 +316,7 @@ Shared options
         static readonly uint[] Hue = { 0xE6194B, 0x3CB44B, 0x0082C8, 0xF58231, 0x911EB4, 0x008080, 0xF032E6, 0x808000, 0x9A6324, 0x000080 };
         static void Overlay(Picture p, Skel s, View v, string[] show)
         {
-            foreach (var x in show) if (!new[] { "bones", "names", "grid", "mesh", "volume", "ik", "helpers", "areas", "vertices", "forms" }.Contains(x)) throw new Fail($"--show: unknown overlay \"{x}\". use bones, names, grid, mesh, volume, ik, helpers, areas, vertices, forms");
+            foreach (var x in show) if (!new[] { "bones", "names", "grid", "mesh", "volume", "ik", "paths", "helpers", "areas", "vertices", "forms" }.Contains(x)) throw new Fail($"--show: unknown overlay \"{x}\". use bones, names, grid, mesh, volume, ik, paths, helpers, areas, vertices, forms");
             var pen = new Pen(p); float X(float x) => (x - v.X) * v.Scale; float Y(float y) => (y - v.Y) * v.Scale;
             if (show.Contains("grid"))
             {
@@ -328,6 +331,7 @@ Shared options
                 foreach (var b in rig.Bones.Where(b => b.Volume != null))
                     for (int i = 0; i < 48; i++) { float a0 = i * MathF.PI / 24, a1 = (i + 1) * MathF.PI / 24; var m = s.World[b.Index]; float x0 = b.Volume.Cx + b.Volume.Rx * MathF.Cos(a0), y0 = b.Volume.Cy + b.Volume.Ry * MathF.Sin(a0), x1 = b.Volume.Cx + b.Volume.Rx * MathF.Cos(a1), y1 = b.Volume.Cy + b.Volume.Ry * MathF.Sin(a1); pen.Line(X(m.X(x0, y0)), Y(m.Y(x0, y0)), X(m.X(x1, y1)), Y(m.Y(x1, y1)), 0x00A0A0, 2); }
             if (show.Contains("ik")) OverlayIk(pen, s, X, Y);
+            if (show.Contains("paths")) OverlayPaths(pen, s, X, Y);
             if (show.Contains("helpers")) OverlayHelpers(pen, s, X, Y);
             if (show.Contains("areas")) OverlayAreas(pen, s, X, Y);
             if (show.Contains("forms")) OverlayForms(pen, s, X, Y);
@@ -368,6 +372,7 @@ Shared options
             int t = rig.Targets[n]; if (t >= rig.ChannelCount && !n.Contains('.')) { var c = rig.Controls[t - rig.ChannelCount]; return (c.Min, c.Max); }
             if (rig.Warps.Contains(n) || rig.Shapes.Contains(n)) return (0, 1); if (n == "wind" || n == "gravity") return (-1, 1); if (n.EndsWith(".sx") || n.EndsWith(".sy")) return (-0.1f, 0.1f); if (n.EndsWith(".moveX") || n.EndsWith(".moveY") || n.EndsWith(".spin") || n.EndsWith(".skew")) return (-20, 20); if (n.EndsWith(".scaleX") || n.EndsWith(".scaleY")) return (-0.5f, 0.5f); if (n.EndsWith(".r") || n.EndsWith(".g") || n.EndsWith(".b")) return (-1, 0); if (n.EndsWith(".glowR") || n.EndsWith(".glowG") || n.EndsWith(".glowB")) return (0, 1); if (n.EndsWith(".alpha")) return rig.Layers.Any(l => l.Hidden && n == l.Name + ".alpha") ? (0, 1) : (-1, 0);
             if (rig.Iks.Find(k => n == k.Name + ".mix") is Ik ik) return (-ik.Mix, 1 - ik.Mix);
+            if (rig.Paths.Find(p => n.StartsWith(p.Name + ".")) is BonePath path) return n.EndsWith(".mix") ? (-path.Mix, 1 - path.Mix) : n.EndsWith(".slide") ? (-0.25f, 0.25f) : (-0.5f, 0.5f);
             if (rig.Helpers.Any(h => n == rig.Bones[h.Bone].Name + ".mix")) return (-1, 0); if (n.EndsWith(".swing")) return (-1, 1);
             if (rig.Chains.Any(c => n.StartsWith(c.Name + ".")))
             {
