@@ -1,7 +1,8 @@
 <!-- Each kind of build has its own folder: one with AOT strips the code the other needs. Stops the search, so that the settings of the command line tool do not apply here. -->
 <Project>
   <PropertyGroup>
-    <BaseIntermediateOutputPath>$(MSBuildThisFileDirectory)../.build/obj/web-$(Aot)/</BaseIntermediateOutputPath>
-    <BaseOutputPath>$(MSBuildThisFileDirectory)../.build/bin/web-$(Aot)/</BaseOutputPath>
+    <VtuberTag Condition="'$(Vtuber)' == 'true'">-vtuber</VtuberTag>
+    <BaseIntermediateOutputPath>$(MSBuildThisFileDirectory)../.build/obj/web-$(Aot)$(VtuberTag)/</BaseIntermediateOutputPath>
+    <BaseOutputPath>$(MSBuildThisFileDirectory)../.build/bin/web-$(Aot)$(VtuberTag)/</BaseOutputPath>
   </PropertyGroup>
 </Project>

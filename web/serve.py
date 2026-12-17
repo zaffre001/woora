@@ -1,13 +1,15 @@
 #!/usr/bin/env python3
 """Shows the built demo to every device in your network: python3 web/serve.py [--port 8443] [--only-here]
 
+With --only-here it is http://localhost:8080, for this computer alone and with no certificate: OBS takes no page whose certificate nobody has signed.
+
 Phones give the camera only to https pages, so this makes a certificate of its own in .build/cert. Browsers warn about it once, as nobody
 has signed it. Only the files in .build/web-site are served, and only for reading. Stop it with Ctrl-C."""
 import argparse, functools, http.server, os, pathlib, socket, ssl, subprocess, sys
 
 root = pathlib.Path(__file__).resolve().parent.parent / '.build'; site = root / 'web-site'
 args = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-args.add_argument('--port', type=int, default=8443); args.add_argument('--only-here', action='store_true', help='not for other devices'); args = args.parse_args()
+args.add_argument('--port', type=int); args.add_argument('--only-here', action='store_true', help='not for other devices'); args = args.parse_args(); args.port = args.port or (8080 if args.only_here else 8443)
 if not (site / 'woora.js').exists(): sys.exit('nothing to show yet: run web/build.sh first')
 
 
@@ -47,9 +49,11 @@ class Server(http.server.ThreadingHTTPServer):
 
 
 ip = '127.0.0.1' if args.only_here else address(); name = socket.gethostname().split('.')[0].lower() + '.local'
-context = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER); context.load_cert_chain(*certificate(ip, name))
 with Server(('127.0.0.1' if args.only_here else '0.0.0.0', args.port), functools.partial(Handler, directory=str(site))) as server:
-    server.socket = context.wrap_socket(server.socket, server_side=True, do_handshake_on_connect=False)  # each connection shakes hands in its own thread
-    print(f'this computer:  https://localhost:{args.port}/demo/face.html', *([] if args.only_here else [f'other devices:  https://{ip}:{args.port}/demo/face.html', f'           or:  https://{name}:{args.port}/demo/face.html']), sep='\n', flush=True)
+    if not args.only_here:
+        context = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER); context.load_cert_chain(*certificate(ip, name))
+        server.socket = context.wrap_socket(server.socket, server_side=True, do_handshake_on_connect=False)  # each connection shakes hands in its own thread
+    page = 'demo/face.html' if (site / 'demo/face.html').exists() else 'demo/' # the face demo is there only after web/build.sh --vtuber
+    print(f'this computer:  http{"" if args.only_here else "s"}://localhost:{args.port}/{page}', *([] if args.only_here else [f'other devices:  https://{ip}:{args.port}/{page}', f'           or:  https://{name}:{args.port}/{page}']), sep='\n', flush=True)
     try: server.serve_forever()
     except KeyboardInterrupt: pass

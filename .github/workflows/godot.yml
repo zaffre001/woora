@@ -3,9 +3,9 @@ name: godot
 on:
   push:
     branches: [main]
-    paths: [godot/**, unity/Runtime/Core/**, cli/**, examples/**, danmu/**, .github/workflows/godot.yml]
+    paths: [godot/**, unity/Runtime/Core/**, unity-vtuber/Runtime/Core/**, cli/**, examples/**, danmu/**, .github/workflows/godot.yml]
   pull_request:
-    paths: [godot/**, unity/Runtime/Core/**, cli/**, examples/**, danmu/**, .github/workflows/godot.yml]
+    paths: [godot/**, unity/Runtime/Core/**, unity-vtuber/Runtime/Core/**, cli/**, examples/**, danmu/**, .github/workflows/godot.yml]
 permissions:
   contents: read
 env:
@@ -69,6 +69,12 @@ jobs:
           name: library-${{ matrix.rid }}
           path: godot/addons/woora/bin
           retention-days: 7
+      - name: The VTuber module is only in the build that asks for it # last, since it takes the place of the library above
+        if: matrix.rid == 'linux-x64'
+        run: |
+          has() { python3 -c "import sys; sys.exit('wooraFollo'.encode('utf-16-le') not in open('godot/addons/woora/bin/linux-x64/woora.so', 'rb').read())"; } # .NET keeps its texts as UTF-16, and may share the last letter
+          if has; then echo "the usual build contains it"; exit 1; fi
+          godot/build.sh --vtuber linux-x64; has; GODOT="$GODOT_NEW" godot/test.sh --headless
   addon:
     needs: build
     runs-on: ubuntu-latest

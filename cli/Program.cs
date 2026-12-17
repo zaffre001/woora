@@ -7,6 +7,7 @@ using System.IO;
 using System.Linq;
 using System.Text;
 using System.Threading.Tasks;
+using Woora.Vtuber;
 
 namespace Woora.Cli
 {
@@ -32,10 +33,14 @@ namespace Woora.Cli
   shake  <rig>  [--frames 6] [--clip c --t s]      step, hop and tilt the whole figure: how far hair lags, stretches,
                                                    how often it swings back, how soon it rests -> shake.png
   video  <rig>  --clip c [--fps 30] [--loops 1]    .mp4, .gif, .webm (transparent) or folder/ of PNGs
+  follow <rig>  --take t.json [--map follow.json]  a face (take) on the figure: a contact sheet, or a video of the
+                [--frames 12] [--fps 30] [-o f.png]  take's length (.mp4, .gif, .webm or folder/), and what each control did -> follow.png
   looks  <rig>                                     every outfit and every face side by side -> looks.png
   atlas  <rig>  [-o folder] [--max 4096] [--pad 4] all layers on as few pages as possible; --pot 0 packs tighter,
                                                    but Unity then leaves the page uncompressed.
                                                    An outfit file in place of the rig is packed by itself
+  pack   <rig>  [-o hero.woora] [--map follow.json]  the whole figure in one file, with the follow.json beside it: a model
+                [--crop x,y,w,h]                   for the streaming page. --crop is the part it shows at first
 
 Shared options
   -o <path>            output file
@@ -51,7 +56,7 @@ Shared options
   --hit x,y            name the area at this place of the canvas (view)";
 
         static Dictionary<string, string> opt = new Dictionary<string, string>();
-        static readonly string[] Known = { "o", "set", "clip", "t", "only", "frames", "points", "gain", "fps", "loops", "crop", "size", "bg", "layers", "hide", "show", "wear", "face", "max", "pad", "pot", "over", "hit", "with", "replace" };
+        static readonly string[] Known = { "o", "set", "clip", "t", "only", "frames", "points", "gain", "fps", "loops", "crop", "size", "bg", "layers", "hide", "show", "wear", "face", "max", "pad", "pot", "over", "hit", "with", "replace", "take", "map" };
 
         internal static int Main(string[] argv)
         {
@@ -84,11 +89,13 @@ Shared options
                     case "trace": return Trace(pos[1]);
                     case "shake": return ShakeCmd(pos[1]);
                     case "video": return Video(pos[1]);
+                    case "follow": return Follow(pos[1]);
                     case "looks": return Looks(pos[1]);
                     case "atlas": return AtlasCmd(pos[1]);
+                    case "pack": return PackCmd(pos[1]);
                     case "review": return Review(pos[1]);
                     case "diff": if (pos.Count < 3) throw new Fail("diff needs two rigs: the one before and the one after"); return Diff(pos[1], pos[2]);
-                    default: throw new Fail($"unknown command \"{pos[0]}\". {Names.Hint(pos[0], new[] { "import", "convert", "check", "info", "view", "range", "forms", "sheet", "trace", "shake", "video", "looks", "atlas", "review", "diff" })}");
+                    default: throw new Fail($"unknown command \"{pos[0]}\". {Names.Hint(pos[0], new[] { "import", "convert", "check", "info", "view", "range", "forms", "sheet", "trace", "shake", "video", "looks", "atlas", "pack", "review", "follow", "diff" })}");
                 }
             }
             catch (Exception e) when (e is Fail || e is ArgumentException || e is IOException || e is InvalidDataException || e is UnauthorizedAccessException) { Out(new { error = e.Message }); return 1; }
@@ -230,9 +237,10 @@ Shared options
 
         static int Check(string path)
         {
-            Load(path, false); var issues = Problems();
-            Out(new { ok = rig.Ok, errors = issues.Count(i => i.Level == "error"), warnings = issues.Count(i => i.Level != "error"), issues = issues.Select(Show) });
-            return rig.Ok ? 0 : 1;
+            Load(path, false); var issues = Problems(); bool follows = true;
+            if (Opt("map") is string map) { var m = FollowMap.Load(ReadFile(map, "follow file", "give --map, or put follow.json beside the rig"), rig.Ok ? rig : null); issues.AddRange(Named(map, m.Issues)); follows = m.Ok; } // the follow file is checked against the rig, when the rig has no errors
+            Out(new { ok = rig.Ok && follows, errors = issues.Count(i => i.Level == "error"), warnings = issues.Count(i => i.Level != "error"), issues = issues.Select(Show) });
+            return rig.Ok && follows ? 0 : 1;
         }
         /// <summary>The issues of the loaded rig, and if it has no errors, whatever looks wrong when it moves.</summary>
         static List<Issue> Problems()
@@ -390,9 +398,16 @@ Shared options
         static int Sheet(string path)
         {
             Load(path); var s = Posed(true); var c = rig.Clips[s.Playing]; int n = (int)Num("frames", 12, 1, 200); var v = Frame(300); int w = v.PxW, h = v.PxH;
-            int cols = Math.Min(n, Math.Max(1, (int)MathF.Round(MathF.Sqrt(n * 1.6f * h / w)))), rows = (n + cols - 1) / cols; var sheet = new Picture(cols * (w + 6) - 6, rows * (h + 22)); var pen = new Pen(sheet); pen.Fill(0x303030); s.Settle();
-            for (int i = 0; i < n; i++) { if (i > 0) Run(s, c.Length / n); int x = i % cols * (w + 6), y = i / cols * (h + 22); pen.Paste(raster.Draw(s, v, Bg()), x, y + 18); pen.Text(x + 4, y + 3, $"{c.Length * i / n:0.00}s", 0xFFFFFF, 2); }
+            s.Settle(); var sheet = SheetOf(n, w, h, i => { if (i > 0) Run(s, c.Length / n); return raster.Draw(s, v, Bg()); }, i => $"{c.Length * i / n:0.00}s", out int cols);
             Out(new { image = Save(sheet, "sheet.png"), size = new[] { sheet.W, sheet.H }, columns = cols }); return 0;
+        }
+        /// <summary>n pictures of w x h in rows of cols, each with a label above it. draw(i) is asked for them in order, label(i) gives the words of each.</summary>
+        static Picture SheetOf(int n, int w, int h, Func<int, Picture> draw, Func<int, string> label, out int cols)
+        {
+            cols = Math.Min(n, Math.Max(1, (int)MathF.Round(MathF.Sqrt(n * 1.6f * h / w)))); int rows = (n + cols - 1) / cols;
+            var sheet = new Picture(cols * (w + 6) - 6, rows * (h + 22)); var pen = new Pen(sheet); pen.Fill(0x303030);
+            for (int i = 0; i < n; i++) { int x = i % cols * (w + 6), y = i / cols * (h + 22); pen.Paste(draw(i), x, y + 18); pen.Text(x + 4, y + 3, label(i), 0xFFFFFF, 2); }
+            return sheet;
         }
         static void Run(Skel s, float seconds) { int k = Math.Max(1, (int)MathF.Ceiling(seconds / 0.05f)); for (int i = 0; i < k; i++) s.Update(seconds / k); }
 
@@ -446,9 +461,26 @@ Shared options
         static int Video(string path)
         {
             Load(path); var s = Posed(true); var c = rig.Clips[s.Playing]; string o = Opt("o", c.Name + ".mp4"); float fps = Num("fps", 30, 1, 240); int loops = (int)Num("loops", 1, 1, 100), n = (int)MathF.Round(c.Length * fps) * loops;
-            bool folder = o.EndsWith("/") || Path.GetExtension(o) == "", webm = o.EndsWith(".webm"), gif = o.EndsWith(".gif"); var show = List("show"); var v = Frame(0); int w = v.PxW, h = v.PxH; var bg = opt.ContainsKey("bg") || !(folder || webm) ? Bg() : null;
-            if (!folder) { w += w & 1; h += h & 1; v.W = w / v.Scale; v.H = h / v.Scale; }
-            s.Settle(); Process ff = null; var dir = Path.GetDirectoryName(Path.GetFullPath(o)); Directory.CreateDirectory(dir);
+            var show = List("show"); var v = VideoView(o, out int w, out int h); var bg = VideoBg(o);
+            s.Settle();
+            Encode(o, n, fps, w, h, f => { var p = raster.Draw(s, v, bg); if (show != null) Overlay(p, s, v, show); s.Update(1 / fps); return p; });
+            Out(new { output = o, frames = n, fps, size = new[] { w, h } }); return 0;
+        }
+        /// <summary>The view of a video, and its size. ffmpeg wants even sizes; PNG frames keep the size as it is.</summary>
+        static View VideoView(string o, out int w, out int h)
+        {
+            var v = Frame(0); w = v.PxW; h = v.PxH;
+            if (!FolderOut(o)) { w += w & 1; h += h & 1; v.W = w / v.Scale; v.H = h / v.Scale; }
+            return v;
+        }
+        /// <summary>The background of a video: transparent for webm and for PNG frames, unless --bg says otherwise.</summary>
+        static float[] VideoBg(string o) => opt.ContainsKey("bg") || !(FolderOut(o) || o.EndsWith(".webm")) ? Bg() : null;
+        /// <summary>A folder of PNG frames rather than a movie: a name that ends in a slash, or has no extension.</summary>
+        static bool FolderOut(string o) => o.EndsWith("/") || Path.GetExtension(o) == "";
+        /// <summary>Writes n pictures of w x h, in order, as a movie through ffmpeg (.mp4, .gif or .webm), or as PNG files into a folder. frame(f) makes picture f and is asked for them in order.</summary>
+        static void Encode(string o, int n, float fps, int w, int h, Func<int, Picture> frame)
+        {
+            bool folder = FolderOut(o), webm = o.EndsWith(".webm"), gif = o.EndsWith(".gif"); Process ff = null; var dir = Path.GetDirectoryName(Path.GetFullPath(o)); Directory.CreateDirectory(dir);
             if (!folder)
             {
                 var a = new ProcessStartInfo("ffmpeg") { RedirectStandardInput = true, RedirectStandardError = true, UseShellExecute = false };
@@ -457,10 +489,9 @@ Shared options
                 try { ff = Process.Start(a); } catch (System.ComponentModel.Win32Exception) { throw new Fail("ffmpeg is not installed; use -o folder/ to write PNG frames instead"); }
             }
             var err = ff?.StandardError.ReadToEndAsync();
-            try { for (int f = 0; f < n; f++) { var p = raster.Draw(s, v, bg); if (show != null) Overlay(p, s, v, show); if (folder) Png.Write(Path.Combine(o, $"{f:0000}.png"), p); else ff.StandardInput.BaseStream.Write(p.Px, 0, p.Px.Length); s.Update(1 / fps); } ff?.StandardInput.Close(); }
+            try { for (int f = 0; f < n; f++) { var p = frame(f); if (folder) Png.Write(Path.Combine(o, $"{f:0000}.png"), p); else ff.StandardInput.BaseStream.Write(p.Px, 0, p.Px.Length); } ff?.StandardInput.Close(); }
             catch (IOException) when (ff != null) { }
             if (ff != null) { ff.WaitForExit(); if (ff.ExitCode != 0) throw new Fail("ffmpeg failed: " + err.Result.Trim()); }
-            Out(new { output = o, frames = n, fps, size = new[] { w, h } }); return 0;
         }
 
         // ---- JSON output ----

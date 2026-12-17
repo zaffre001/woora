@@ -14,8 +14,11 @@
     <EventSourceSupport>false</EventSourceSupport>
     <StripSymbols>true</StripSymbols>
     <DisableTransitiveFrameworkReferenceDownloads>true</DisableTransitiveFrameworkReferenceDownloads>
+    <Vtuber Condition="'$(Vtuber)' == ''">false</Vtuber>
   </PropertyGroup>
   <ItemGroup>
     <Compile Include="*.cs;../../unity/Runtime/Core/*.cs" />
+    <!-- The vtuber kind, Vtuber=true, which the vtuber argument of build.sh sets: following a face and a voice, which a default build leaves out. -->
+    <Compile Include="vtuber/*.cs;../../unity-vtuber/Runtime/Core/*.cs" Condition="'$(Vtuber)' == 'true'" />
   </ItemGroup>
 </Project>

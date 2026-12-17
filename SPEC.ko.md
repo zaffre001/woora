@@ -798,6 +798,7 @@ skel.Event += e => Sound(e.Name);                 // 동작의 events(2.6.1). En
 skel.Play("idle", fade: 0.3f);                    // lane, add로 겹친다(2.6.2). Stop, Strength, PlayingOn도 있다
 skel.Set("blink", 1f);                            // 동작 위에 더해진다
 skel.Set("body.glow", "#ffffff");                 // 색(2.16). null이면 놓는다
+skel.Cover("blink", 1f);                          // 동작이 준 값을 0~1만큼 가려서 Set이 대신하게 한다. 0이면 돌려준다
 skel.Update(deltaTime);
 skel.Moved(dx, dy)                                // 캐릭터 자체가 자기 축으로 이동한 픽셀. 머리카락이 뒤처진다. 한 Update에 500px를 넘으면 순간 이동으로 본다
 skel.Turned(degrees, x, y)                        // 캐릭터 자체가 캔버스의 (x, y)를 중심으로 시계 방향으로 돈 각도. 뼈 각도는 그대로이고
@@ -903,6 +904,85 @@ $Hero.add_outfit("user://party/outfit.json")        # 의상 파일(2.19). 이�
 - `blend`: `add`는 앞뒤의 normal 레이어와 한 드로콜로 그리므로 비용이 없다. `multiply`와 `screen`은 블렌드 상태가 달라서 따로 그린다. 같은 모드가 잇달아 있으면 드로콜 하나이고, 그다음 레이어부터 새 드로콜이 시작된다. 캐릭터 중간에 그림자가 하나 있으면 드로콜이 하나에서 셋이 되고, 그림자 둘이 잇달아 있어도 셋이다.
 - 배경이 불투명하고 색 공간이 감마면 Unity 화면은 명령줄 그림과 같다(255단계 중 1단계 이내). 리니어 색 공간에서는 같은 공식을 선형 값에 적용하므로 반투명한 가장자리와 `add`, `screen`이 조금 달라 보인다. `normal`도 마찬가지다. 투명한 렌더 텍스처에서 `screen`은 명령줄과 같지만 `multiply`와 `add`는 알파를 바꾸지 않는다. 아래에 아무것도 없는 곳에서 `multiply`는 아무것도 그리지 않고, `add`는 빛만 남긴다. 이 빛은 텍스처를 미리 곱한 알파(premultiplied)로 다른 그림 위에 그릴 때 보인다.
 
+### 버튜버 모듈
+
+`unity-vtuber/`는 캐릭터가 얼굴과 목소리를 따라 하게 한다. 버튜버 앱을 위한 것이고 따로 떨어져 있다. **리그를 재생하기만 하는 게임에는 일부러 넣지 않는 한 들어가지 않는다.** 코어는 이 모듈을 모른다.
+
+| | 평소(없음) | 넣을 때 |
+|---|---|---|
+| Unity | `com.woora.runtime`만 | `Packages/manifest.json`에 `"com.woora.vtuber": "https://github.com/zaffre001/woora.git?path=/unity-vtuber#<릴리스>"`를 더한다 |
+| Godot | `godot/build.sh` | `godot/build.sh --vtuber` |
+| 브라우저 | `web/build.sh` | `web/build.sh --vtuber` |
+
+무엇이 무엇을 따르는지는 `rig.json` 옆의 `follow.json`에 따로 적는다. 리그에는 이 파일에 대한 말이 없으니 게임에는 넣지 않으면 된다.
+
+```jsonc
+{
+  "wooraFollow": 1,
+  "mirror": true,                  // 생략 가능, 기본값: 거울처럼
+  "strength": 1,                   // 생략 가능, 0.1~5: full과 most를 쓴 연결 모두에 걸린다
+  "mouth": "both",                 // 생략 가능: face, voice, both. both면 말하는 동안은 목소리를, 아니면 얼굴을 따른다
+  "controls": {                    // 리그의 컨트롤이나 채널
+    "turn":   { "from": "yaw", "full": 26, "most": 14 },                // most * tanh(strength * yaw / full): 14를 넘지 않는다
+    "browR.y": { "from": "browR", "range": [-0.375, 0.625], "to": [3, -5] },    // 3에서 -5까지 비율대로
+    "smileMouth": { "from": "smile", "above": 0.6, "below": 0.45 },     // 스위치: 0.6을 넘으면 1, 0.45 아래로 내려가면 다시 0
+    "purse":  { "from": "smile", "range": [0.5, 0.85], "to": [1, 0], "with": "smileMouth" },   // 그 스위치가 꺼져 있으면 0
+    "talk":   "talk"                                                    // 신호 그대로
+  }
+}
+```
+
+| 신호 | 값 |
+|---|---|
+| `yaw` `pitch` `roll` | 앉은 자세에서 잰 각도. 화면 오른쪽, 아래, 시계 방향이 양수 |
+| `x` `y` | 오른쪽과 아래로 몇 센티미터 |
+| `lookX` `lookY` | 시선. 대략 -1~1 |
+| `brow`, `browL` `browR` | 두 눈썹 또는 한쪽. 0보다 크면 위, 작으면 아래 |
+| `lidL` `lidR` | 0이면 뜬 눈, 1이면 감은 눈. 이미 깔끔하게 움직이므로 그대로 쓴다 |
+| `smile` `puff` `talk` | 0~1: 웃음, 부푼 볼, 입을 벌린 정도 |
+| `mouthForm` | "우"처럼 오므리면 -1, "이"처럼 벌리면 1 |
+
+- 왼쪽과 오른쪽은 캐릭터 기준이고, 거울 처리는 신호에 이미 들어 있다.
+- 처음 0.5초 동안 앉은 자세를 정면으로 본다. `Recenter`로 다시 잡는다.
+- **동작은 계속 재생된다.** 따라 하는 컨트롤은 동작이 그 컨트롤에 준 값을 대신한다. 그 컨트롤이 움직이는 채널과, 같은 채널을 움직이는 다른 컨트롤(대기 동작의 `blink` 등)도 함께 대신한다. 머리카락, 호흡, 팔은 그대로 움직인다. 얼굴이 0.6초 동안 보이지 않으면 모두 동작에 돌려준다. 코어에서는 `skel.Cover(name, share)`가 이 일을 한다.
+- 목소리만 있으면 `talk`와 `mouthForm`만 움직인다.
+- **한 사람의 목소리에 맞추면** 립싱크가 아·이·우·에·오(`a i u e o`)를 구분한다. 모음마다 1초쯤 길게 소리 내게 한다. 먼저 `Learn`을 부르고, `Learned`가 1이 되면 충분하다. `Finish`가 `Voice`를 준다. 그 글은 모음의 특징을 나타내는 숫자만 담은 작은 파일(`"wooraVoice": 1`)이고 소리는 들어 있지 않다. 보관했다가 `LipSync.Voice`에 다시 넣는다. 그 사람과 그 마이크에만 맞는다. 비슷하게 들린 모음은 `Voice.Told`가 알려 준다. 맞추지 않으면 둥근지 넓은지만 짐작한다.
+- **테이크**는 추적기가 본 것을 숫자로 적은 파일이다: `{ "wooraTake": 1, "names": ["yaw", "jawOpen", …], "frames": [[0, 1.5, 0.2], [0.033], …] }`. 프레임은 시각으로 시작하고, 시각만 있으면 얼굴이 없는 것이다. 이름은 `yaw pitch roll x y`, ARKit의 52개 모양, `voice`, `voiceForm`이다. `woora follow rig.json --take t.json`으로 재생하므로 카메라 없이 확인할 수 있다.
+
+**Unity**: 프리팹에 `SkelFollower`를 붙이고 `follow.json`을 넣는다. 소스가 `Vmc`면 VMC 프로토콜로 이 컴퓨터의 39539번 포트에 보내는 추적 앱을 듣는다. 다른 추적기는 `Face`를 채워 `See(face, 초)`를 부른다. `otherWay`(좌우 뒤집기)와 `strength`(배율)는 파일의 값에 더해진다. 옆에 `SkelVoice`를 붙이면 마이크 소리로 입을 움직이고, 다른 소리는 `Hear`로 넣는다. 목소리에 맞추려면 `Learn(0)`부터 `Learn(4)`까지 부른 뒤 `FinishLearning`을 부른다. 보관한 목소리는 `voice` 칸이나 `UseVoice(text)`에 넣는다.
+
+**Godot**:
+
+```gdscript
+$Hero.follow("res://hero/follow.json")              # 39539번 포트에서 VMC를 듣는다. 둘째 인수로 포트를 바꾸고, 0이면 듣지 않는다. 안 되면 false
+$Hero.see({ "yaw": 12.0, "jawOpen": 0.4 }, delta)   # 직접 만든 추적기. 아무도 없으면 {}
+$Hero.hear(capture.get_buffer(n), AudioServer.get_mix_rate())   # 립싱크. AudioEffectCapture에서 받는다
+$Hero.learn_vowel("a")                               # 이어서 i, u, e, o. hear로 소리를 넣으며 learned()가 1이 될 때까지
+var mine = $Hero.finish_voice()                     # 목소리를 글로 받는다. 다음에는 use_voice(mine)
+$Hero.recenter(); $Hero.unfollow()                  # following(), follow_mirror(on), follow_strength(value)도 있다
+```
+
+**브라우저**: `import { Follower, read } from './vtuber.js'`. `web/demo/face.html`이 MediaPipe로 쓰는 예다. 이 `Follower`에는 `learn`, `learned`, `finishVoice`, `useVoice`가 있다. `?stream`을 붙이면 패널이 없고 배경이 투명하다.
+
+**OBS 방송**(28 이상)에는 서버도 플러그인도 필요 없다. 카메라를 쓰는 페이지는 평소 쓰는 브라우저에 두고, OBS에는 투명한 배경에 캐릭터만 그리는 `web/demo/obs.html`을 띄운다. 둘 사이는 `obs.js`가 같은 컴퓨터의 OBS에 들어 있는 WebSocket 서버로 잇는다.
+
+1. OBS의 *도구 → WebSocket 서버 설정*에서 서버를 켜고 비밀번호를 복사한다.
+2. `face.html`에서 자기 모델을 연다. `woora pack hero/rig.json -o hero.woora`로 만든 파일이다. 만드는 방법은 [내 그림으로 방송용 모델 만들기](docs/vtuber-model.ko.md)에 있다. 열지 않으면 데모 캐릭터가 나온다. 모델의 클립, 표정, 의상은 버튼이 되고, 보이는 부분을 옮기거나 확대할 수 있다.
+3. *OBS에 띄우기*에서 그 비밀번호로 연결하고 *지금 장면에 캐릭터 넣기*를 누른다. 크롬은 이 페이지가 이 컴퓨터에 접근해도 되는지 한 번 묻는다.
+4. 방송하는 동안 페이지를 열어 둔다. 다른 창에 가려져도 계속 움직이고, OBS를 껐다 켜면 저절로 다시 연결된다.
+
+```js
+import { Obs, Sender, receive } from './obs.js'
+const obs = await Obs.connect({ password, port: 4455, onclose })   // 실패하면 Error의 `why`가 'password', 'blocked', 'absent' 중 하나다
+const source = await obs.place({ name: 'hero', url, shape: 1.3 })  // 지금 나가는 장면에 브라우저 소스로 넣는다
+const sender = new Sender({ gesture: '' }); sender.obs = obs       // 카메라가 있는 페이지
+await sender.give(source, await readModel(text))                   // .woora 파일. readModel은 './model.js'에 있다. OBS에 그려지면 true
+sender.send(values, dt, voice); sender.set({ gesture: 'wave' }); sender.recenter()   // recenter는 follower의 것과 함께 부른다
+const link = receive({ follower, onstate, onmodel })               // OBS 안의 페이지. 예는 web/demo/obs.html. link.shows(id)로 지금 그린 모델을 알린다
+```
+
+`woora.js`의 `load(canvas, { model })`도 이 파일을 그린다. 사람에 대해서는 숫자만 보내고 영상이나 소리는 보내지 않는다. 다만 그 OBS의 모든 브라우저 소스가 이 숫자를 받는다. 모델은 암호화해서 보내고 열쇠는 캐릭터 소스의 주소에만 있으므로, 다른 소스는 읽을 수 없다. 그 컴퓨터의 OBS를 열 수 있는 사람은 읽을 수 있다. 모델은 컴퓨터 밖으로 나가지 않고 브라우저와 OBS에만 저장된다. 모델을 보내는 1초 남짓 동안 소스의 왼쪽 위 구석에 지금 그린 모델을 알리는 작은 점들이 보인다. 비밀번호로 OBS 전체를 조작할 수 있으므로, `face.html`은 사용자가 고를 때만 브라우저에 저장한다. OBS는 서명되지 않은 인증서를 쓰는 페이지를 열지 않는다. 직접 빌드한 것을 한 컴퓨터에서 써 보려면 `http://localhost:8080`으로 여는 `python3 web/serve.py --only-here`를 쓴다.
+
 ## 5. 명령
 
 | 명령 | 하는 일 |
@@ -921,7 +1001,9 @@ $Hero.add_outfit("user://party/outfit.json")        # 의상 파일(2.19). 이�
 | `woora shake rig.json` | 캐릭터를 통째로 움직여 보고 머리카락의 반응을 숫자와 그림으로 낸다 |
 | `woora video rig.json --clip idle -o idle.mp4` | 영상(`.mp4`, 투명한 `.webm`, `.gif`)을 만든다. `-o 폴더/`면 투명 PNG 묶음을 만든다. `--show`로 `view`와 같은 표시를 겹쳐 그린다 |
 | `woora looks rig.json` | 묶음마다 모든 의상과 표정을 한 장에 그린다 |
+| `woora follow rig.json --take t.json` | 얼굴 추적기가 본 것을 캐릭터에 재생해 그림이나 영상으로 낸다(버튜버 모듈 참고). 연결 파일은 `--map`으로 주고, 없으면 리그 옆의 `follow.json`을 쓴다. `--clip`으로 동작을 함께 재생한다. `woora check rig.json --map follow.json`은 연결 파일을 리그와 맞춰 본다 |
 | `woora atlas rig.json` | 레이어를 아틀라스로 묶는다. `woora atlas outfit.json`은 의상 파일(2.19)을 묶는다 |
+| `woora pack rig.json -o hero.woora` | 리그, 아틀라스, 페이지와 옆에 있는 `follow.json`(또는 `--map`)까지 캐릭터 전체를 파일 하나로 묶는다. `--crop`은 페이지가 처음에 보여 줄 부분이다. 4장의 방송 페이지에서 쓴다 |
 
 `import`가 PSD(8비트 RGB)를 옮기는 방식:
 

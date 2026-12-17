@@ -1,0 +1,20 @@
+<!DOCTYPE html>
+<html lang="en"><meta charset="utf-8"><title>For OBS · woora</title><meta name="robots" content="noindex">
+<!-- The figure alone on a transparent page, for a browser source in OBS. face.html puts it there, moves it and gives it its model, through OBS itself (vtuber/obs.js). It needs no camera and talks to nobody. -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval'; style-src 'unsafe-inline'; img-src 'self' blob: data:">
+<style>html, body { margin: 0; height: 100%; overflow: hidden; background: transparent } canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block }</style>
+<body><div id="stage"></div>
+<script type="module">
+  import { receive } from '../obs.js'
+  import { readModel, shelf } from '../model.js'
+  import { demo, dress, open } from './figure.js'
+  let shown = null, turn = 0
+  async function show(model) { const me = ++turn, next = await open(document.querySelector('#stage'), model); if (me !== turn) return next.close(); shown?.close(); shown = window.shown = next; if (link.state) dress(shown, link.state); link.shows(model.id) }
+  const link = receive({ follower: () => shown?.follow,
+    onstate: state => { if (shown) dress(shown, state); if (state.model === '' && shown?.model.id !== '') own() },
+    onmodel: async text => { await show(await readModel(text)); await shelf.put(text) } }) // kept, so that it is there again when the source is opened the next time
+  let owning = null; const own = () => owning ??= demo().then(show).then(() => shelf.put(null)).catch(console.error).finally(() => owning = null)
+  let last = 0; requestAnimationFrame(function tick(now) { const dt = Math.min(0.1, (now - last) / 1000 || 0); last = now; if (shown) { shown.follow.step(dt); shown.figure.frame(dt) } requestAnimationFrame(tick) })
+  const kept = await shelf.get(); try { if (kept && !shown) await show(await readModel(kept)) } catch (e) { console.error(e) }
+  setTimeout(() => { if (!shown && !link.state?.model) own() }, 1500) // nothing kept, and nobody has said that a model is coming
+</script></html>

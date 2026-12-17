@@ -156,8 +156,8 @@ $Hero.wear("outfit", "navy")
 ## In the browser
 
 ```bash
-web/build.sh             # needs the .NET 10 SDK and `dotnet workload install wasm-tools`
-python3 web/serve.py     # shows the demo to this computer and, over https, to phones in the same network
+web/build.sh --vtuber    # with the demo that follows a face. Needs the .NET 10 SDK and `dotnet workload install wasm-tools`
+python3 web/serve.py     # shows the demo to this computer and, over https, to phones in the same network. With --only-here: http://localhost:8080, which OBS takes too
 web/publish.sh           # puts the demo on the GitHub Pages of your own copy
 ```
 
@@ -168,6 +168,16 @@ figure.play('idle'); figure.set('blink', 1); figure.wear('outfit', 'navy')
 ```
 
 In the demo that follows your face, the video stays in the page. The face tracker (MediaPipe) is downloaded when you start it. The browser player is new, so expect its functions to change.
+
+## For VTubers
+
+An optional module makes a figure follow a face and a voice, in Unity, Godot and the browser, while its clips, hair and cloth play on. Games that only play rigs do not contain it: in Unity it is a second package, and elsewhere a `--vtuber` flag of the build. The lip sync can be fitted to one voice by saying five vowels. A small file beside the rig says which control follows what, and `woora follow` shows the result without a camera. See [The VTuber module](SPEC.md#the-vtuber-module).
+
+To stream with your own character:
+
+1. Give your layered PSD to an agent. [Make a streaming model from your art](docs/vtuber-model.md) ([한국어](docs/vtuber-model.ko.md)) says how to prepare the picture, what to ask for and what to check; the agent follows [its own guide](skills/woora/vtuber.md). Live2D files cannot be opened.
+2. You get one file, `hero.woora`, made with `./woora pack hero/rig.json -o hero.woora`.
+3. Open that file in the [face page](https://zaffre001.github.io/woora/demo/face.html), connect it to OBS, and put the figure into your scene. The background is transparent, and it needs no plugin and no server. Your model stays on your computer.
 
 ## Is it for you?
 

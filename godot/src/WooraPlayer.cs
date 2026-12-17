@@ -29,6 +29,10 @@ namespace Woora.Godot
             ("clip_event", new[] { ("name", VT.String), ("value", VT.Nil), ("clip", VT.String), ("lane", VT.Int) }), ("clip_ended", new[] { ("clip", VT.String), ("lane", VT.Int) })
         };
 
+        static partial void More(List<Method> all); // extra methods, from a file that a build may leave out
+        partial void Before(float seconds); // the figure is about to be updated by that many seconds, which are not times speed
+        partial void Leave(); // the node goes away
+
         public static Method[] Methods()
         {
             var all = new List<Method>();
@@ -72,6 +76,7 @@ namespace Woora.Godot
             Add("build", VT.Bool, (p, a) => { p.Build(); return p.skel != null; }, none);
             Add("clips", VT.Strings, (p, a) => Variant.Strings(p.Skel.Rig.Clips.Keys), none);
             Add("controls", VT.Strings, (p, a) => Variant.Strings(p.Skel.Rig.Controls.Select(c => c.Name).Where(n => !n.Contains('.'))), none);
+            More(all);
             return all.ToArray();
         }
         static string Or(in Variant v) { var t = v.Text; return t == "" ? null : t; }
@@ -107,7 +112,7 @@ namespace Woora.Godot
                 using var d = Gd.Call(Self, "get_process_delta_time"); Advance(d.Float);
             }
         }
-        public void Gone() { Clear(); foreach (var v in kept.Values) v.Dispose(); kept.Clear(); }
+        public void Gone() { Leave(); Clear(); foreach (var v in kept.Values) v.Dispose(); kept.Clear(); }
 
         string Read(string path)
         {
@@ -139,7 +144,7 @@ namespace Woora.Godot
         void Advance(float seconds)
         {
             var s = Skel; var now = Place(); Turn(s, now); // first: Moved is along the axes the figure has after it
-            var d = now.Back(now.Ox - last.Ox, now.Oy - last.Oy); last = now; s.Moved(d.X * (float)inertia, d.Y * (float)inertia); s.Update(seconds * (float)speed); Draw();
+            var d = now.Back(now.Ox - last.Ox, now.Oy - last.Oy); last = now; s.Moved(d.X * (float)inertia, d.Y * (float)inertia); Before(seconds); s.Update(seconds * (float)speed); Draw();
             if (told.Count == 0) return;
             var all = told.ToArray(); told.Clear();
             foreach (var (e, ended, lane) in all)

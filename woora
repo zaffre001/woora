@@ -2,7 +2,7 @@
 # Builds the tool when its sources changed, then runs it. Uses an installed .NET SDK (8 or newer), or else the compiler inside Unity.
 # Setting WOORA_UNITY to .../Unity.app/Contents picks Unity even when there is an SDK.
 set -e
-here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"; name=woora; project=cli/woora.csproj; main=Woora.Cli.Program; src=("$here/unity/Runtime/Core" "$here/cli")
+here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"; name=woora; project=cli/woora.csproj; main=Woora.Cli.Program; src=("$here/unity/Runtime/Core" "$here/unity-vtuber/Runtime/Core" "$here/cli")
 if [ "$1" = test ]; then name=test; project=tests/tests.csproj; main=Woora.Tests.Tests; src+=("$here/tests"); shift; fi
 stale() { [ ! -f "$dll" ] || [ -n "$(find "$here/Directory.Build.props" "${src[@]}" \( -name '*.cs' -o -name '*.csproj' -o -name '*.props' \) -newer "$dll" -print -quit)" ]; }
 

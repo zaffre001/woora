@@ -22,6 +22,7 @@ namespace Woora
         public float[] Channels { get; private set; }
 
         float[] manual, controls;                              // Set() values, control sums
+        float[] covered; int covers;                           // Cover() shares, and how many are above 0
         float[] rot;                                           // turned angle of each bone, radians
         float[] sinT, cosT, sinN, cosN;                        // turn and nod
         internal struct Ball { public bool Turned; public float Cx, Cy, SinT, CosT, SinN, CosN; }
@@ -40,7 +41,7 @@ namespace Woora
         {
             Rig = rig; int n = rig.Bones.Count;
             World = new Mat[n]; Channels = new float[rig.ChannelCount]; controls = new float[rig.Controls.Count];
-            manual = new float[rig.ChannelCount + rig.Controls.Count];
+            manual = new float[rig.ChannelCount + rig.Controls.Count]; covered = new float[manual.Length]; covers = 0;
             rot = new float[n]; StartPlay();
             sinT = new float[n]; cosT = new float[n]; sinN = new float[n]; cosN = new float[n];
             balls = new Ball[n]; for (int i = 0; i < n; i++) { var v = rig.Bones[i].Volume; if (v != null) { balls[i].Cx = v.Cx; balls[i].Cy = v.Cy; } }
@@ -57,6 +58,19 @@ namespace Woora
             manual[i] = value;
         }
         public void ClearSet() { Array.Clear(manual, 0, manual.Length); }
+
+        /// <summary>How much of what the clips do with a control or channel is hidden, 0..1, so that Set takes their place there and everything else plays on. 0 gives it back to them.
+        /// Expressions still add to it, and it does not hide wind.</summary>
+        public void Cover(string name, float share)
+        {
+            if (!Rig.Targets.TryGetValue(name, out int i)) throw new ArgumentException($"nothing named \"{name}\" can be covered. {Names.Hint(name, Rig.Targets.Keys)}");
+            if (covered[i] > 0) covers--; covered[i] = share > 0 ? Math.Min(1, share) : 0; if (covered[i] > 0) covers++;
+        }
+        void Uncover() // the clips' share, once they are mixed
+        {
+            for (int i = 0; i < Channels.Length; i++) Channels[i] *= 1 - covered[i];
+            for (int i = 0; i < controls.Length; i++) controls[i] *= 1 - covered[Channels.Length + i];
+        }
 
         /// <summary>Jump to a time with the springs already settled into the clip's rhythm. Lanes above 0 stay at their own time. No event is told.</summary>
         public void Settle(float at = 0, float seconds = 0)
@@ -88,7 +102,7 @@ namespace Woora
         void Evaluate(float ahead)
         {
             Array.Clear(Channels, 0, Channels.Length); Array.Clear(controls, 0, controls.Length);
-            MixVoices(ahead);
+            MixVoices(ahead); if (covers > 0) Uncover();
             for (int i = 0; i < manual.Length; i++) if (manual[i] != 0) Put(i, manual[i]);
             driven = 0; if (faces.Length > 0) MixFaces(ahead);
             for (int i = 0; i < controls.Length; i++)

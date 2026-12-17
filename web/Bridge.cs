@@ -96,6 +96,8 @@ namespace Woora.Web
         [JSExport] internal static void Set(int f, string name, float value) => figures[f].Skel.Set(name, value);
         [JSExport] internal static void SetColor(int f, string name, string color) => figures[f].Skel.Set(name, color);
         [JSExport] internal static void Wear(int f, string group, string option) => figures[f].Skel.Wear(group, option);
+        /// <summary>The expression, in one group or, with null, in every group that has it. A null name leaves it to the clips. fade below 0: as long as the rig says.</summary>
+        [JSExport] internal static void ShowFace(int f, string name, string group, float fade) => figures[f].Skel.Face(name, group, fade);
         [JSExport] internal static void Moved(int f, float dx, float dy) => figures[f].Skel.Moved(dx, dy);
         [JSExport] internal static void Settle(int f, float at) => figures[f].Skel.Settle(at);
         [JSExport] internal static string Hit(int f, float x, float y) => figures[f].Skel.Hit(x, y);

@@ -31,6 +31,11 @@ jobs:
       - run: ./woora test
       - name: Check the examples
         run: for r in danmu examples/bear examples/walker examples/robot examples/claude examples/snake; do ./woora check $r/rig.json; done
+      - name: The VTuber module stays out of games
+        run: |
+          if grep -rnil vtuber unity/ godot/src/*.cs web/Bridge.cs web/woora.js; then echo "a game would contain the module"; exit 1; fi
+          for r in examples/claude danmu; do ./woora check $r/rig.json --map $r/follow.json; done
+          ./woora follow examples/claude/rig.json --take examples/claude/nod.take.json --clip idle -o renders/follow.png
       - name: Draw the examples
         run: |
           ./woora sheet danmu/rig.json --clip idle --frames 8 -o renders/danmu.png

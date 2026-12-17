@@ -1,6 +1,6 @@
 ---
 name: woora
-description: Rig and animate a layered 2D character (PSD or PNG layers) with a text file and commands, check it in images and numbers, and play it in Unity, Godot or the browser. Use for 2D skeletal animation, rigging cut-out or Live2D-style art, hair and cloth physics, head turns, blinking, idle loops, walk cycles with IK, outfit changes, or any file that starts with "woora": 1.
+description: Rig and animate a layered 2D character (PSD or PNG layers) with a text file and commands, check it in images and numbers, and play it in Unity, Godot or the browser. Use for 2D skeletal animation, rigging cut-out or Live2D-style art, hair and cloth physics, head turns, blinking, idle loops, walk cycles with IK, outfit changes, VTuber models that follow a face in OBS, or any file that starts with "woora": 1.
 license: MIT
 ---
 
@@ -48,6 +48,7 @@ Results are JSON on stdout, and the exit code is not 0 on failure.
 - Clothes that a game loads later, from a file of their own, go into an outfit file (SPEC 2.19): `"wooraOutfit": 1`, a `name`, and layers placed with `behind` or `front`. Try it with `woora review hero/rig.json --with gown/outfit.json`, and pack it with `woora atlas gown/outfit.json`. Clothes that ship with the character stay in the rig.
 - Keys take easings by the names tween libraries use (`[0.4, 30, "outBack"]`), and a track can `repeat`, `yoyo` and `stagger` over several targets (SPEC 2.6). Do not write such motion out key by key.
 - `woora view ... --clip walk --over wave` shows one clip on top of another.
+- For a figure that follows a face on a stream (a VTuber model), read [vtuber.md](vtuber.md) before you rig. It says which layers the art needs, the order of work, how to write `follow.json`, how to check it without a camera and how to hand over a `.woora` file. A game does not need any of this.
 - Do not say a rig works until `check` has no errors and you have looked at the picture from `review`.
 
 ## Examples to copy from

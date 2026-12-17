@@ -1,0 +1,132 @@
+# Making a streaming model with woora
+
+For an agent that gets a layered PSD and is to hand back a `.woora` file that follows the person's face on a stream. [SKILL.md](SKILL.md) tells how to rig; this tells what a streaming model needs on top, in which order, and when it is done. Numbers like 2.12 are sections of `SPEC.md`.
+
+The person is often not a programmer. Run the commands yourself, show pictures, and speak of "the left eye" and not of `lidR`.
+
+## 1. Before you rig
+
+**Ask only what you cannot see**, in one message: what moves by itself besides hair (ears, tail, wings), which outfits and expressions are wanted as buttons, and whether something must not move. Without an answer, go on with what the picture suggests.
+
+**Import and take stock.** Run `woora import art.psd -o hero`, read `lost`, `blendModesLost` and `emptyLayersSkipped`, and look at the whole picture with `woora view` and at each layer of the face by itself with `--layers`. Names may be missing, wrong or in any language, so go by the picture. Then fill in this table:
+
+| Part | Needed as layers of their own | If it is missing |
+|---|---|---|
+| eyes, each | white, iris, upper lashes; better also lower lashes | ask. Without the split an eye can neither blink nor look |
+| mouth | a line for the shut mouth, the dark inside; better also a tongue and teeth | ask, or offer to draw a simple inside yourself |
+| brows | one each | they stay still |
+| face | skin without eyes, mouth and hair, painted on under the bangs | gaps show when the head turns |
+| hair | front, sides, back | hair in one piece with the face cannot swing |
+| neck and body | neck painted on up under the chin, body | a gap opens under the chin when the head nods |
+
+Tell the person in one list what is missing, what will not work because of it, and what you suggest. **Do not paint over their art or make up parts without their yes.** What you draw goes into files of its own, never into theirs. If the layers are merged into one picture, stop and say that the artist has to split it.
+
+`R` in names is the left side of the screen, the figure's own right. Keep to it everywhere: the signals `lidR` and `browR` mean the same side.
+
+## 2. Rig in this order
+
+Copy the structure of `examples/claude/rig.json` (a face with `forms` and `openings`) and of `danmu/rig.json` (a figure down to the waist). Never copy their coordinates. How far things move can be copied if you scale it: the face of `claude` is 120 px from cheek to cheek, so on a face of 280 px a chin that goes 12 there goes 28, and a brow that goes 5 goes 12. Run `woora review` after each step and look at the picture.
+
+1. **Bones**: `root`, `chest`, `neck`, `head`, `irisR` and `irisL`, shoulders if arms are seen. Bind every layer; what sits on the head hangs from `head`. Clothes to change go under `skins` (2.8); take away the `hidden` that `import` gave them.
+2. **Eyes**: iris with `clip` to the white, a warp for each lid (2.4), and `blink`, `lookX`, `lookY`. Read the lines off a close-up with `--show grid`. `from` and `to` run over the **whole** lash, from the inner corner to the tip of the wing, also where it is longer than the white. The inner corner comes down as well, or the line curls up there. `to` lies on the lower edge of the white, not above it, also toward the outer corner. At `lidR=1` no white and no iris may show. An iris must not come off its white at the ends of `lookX` and `lookY`.
+3. **Mouth**: `openings` (2.13) with `"by": ["talk", "mouthForm"]`, so that it can say *ah*, *oo* and *ee*. Give `mouthForm` an empty `drive`. Keys for `talk` 0, 0.5 and 1, each with `mouthForm` -1, 0 and 1. The lower lip is the picture of the shut line used a second time, as `lip lower` in the example. At *oo* make the mouth narrow **and** high, about as high as wide; at *ee* leave enough height to see the inside. If the shut mouth slants, let the lines of every key slant with it. For a smile raise the corners with a shape, or change over to another drawing.
+4. **Head**: `turn`, `nod` and `tilt` as controls. `turn` and `nod` go into `forms` (2.12) for the whole face, with `mirror` at the middle between the eyes if the face looks straight at us; a face drawn from the side or tilted needs keys for both ways. Move the head bone a little too. Ears are the part that is forgotten. If hair covers most of them, put their layers below the face, or the far one ends up on the cheek; if they are seen, give them a form of their own, as `ear look` in the example. The front hair needs a form too. On a turn it goes by a third to a half of what the eyes do. On a nod, bangs that end just above the eyes go by two thirds or more, or they cover the eyes when the figure looks up.
+5. **Hair and cloth**: chains under `hair` (2.17), with `avoid` for the face. **Where a lock goes on from one layer into another, both layers get the same `bind`**: the same list of chains and the same `fade`, as `hair side R`, `hair side L` and `hair front` in `danmu`. With different chains the lock breaks in a straight step at the edge. Draw the layers one by one to find where they meet. Check with `woora shake`.
+6. **Body**: `breath`, and the whole body leaning a little with the head.
+7. **Clips**: `idle`, a loop of 6 to 10 s with breath and small sways. It must hold up on its own: it is what shows when the camera loses the face. Then short clips for buttons, such as `wave`, if the art has an arm for it.
+8. **Buttons**: each clip, each option under `skins` and each expression under `faces` becomes a button on the streaming page, with its name as the label. Name them for the person, in their language. If the face at rest smiles already, make the smile more than that with a wider mouth and raised lower lids (`cheeks` in the example). Upper lids that come down half way look sleepy, not happy.
+
+## 3. Let it follow a face
+
+Put `follow.json` beside the rig. This fits a rig with the controls above:
+
+```jsonc
+{
+  "wooraFollow": 1,
+  "controls": {
+    "turn":  { "from": "yaw",   "full": 26, "most": 14 },      // most: the end of the control's range
+    "nod":   { "from": "pitch", "full": 18, "most": 10 },
+    "tilt":  { "from": "roll",  "full": 18, "most": 10 },
+    "lookX": { "from": "lookX", "full": 0.45, "most": 1 },
+    "lookY": { "from": "lookY", "full": 0.45, "most": 1 },
+    "browR.y": { "from": "browR", "range": [-0.375, 0.625], "to": [3, -5] },   // pixels: more on a large picture
+    "browL.y": { "from": "browL", "range": [-0.375, 0.625], "to": [3, -5] },
+    "lidR": "lidR", "lidL": "lidL",
+    "happy": "smile", "talk": "talk", "mouthForm": "mouthForm"
+  }
+}
+```
+
+Leave out what the rig does not have. If a smile already pushes the lids, look at a smile with shut eyes too.
+
+## 4. Check it as the stream will see it
+
+```bash
+woora check hero/rig.json --map hero/follow.json
+woora follow hero/rig.json --take <folder of this file>/poses.take.json --frames 20 --crop <head> --size 400 -o poses.png
+```
+
+`poses.take.json` makes one face a second, so each cell of the picture shows one:
+
+| Cell | The figure | Cell | The figure |
+|---|---|---|---|
+| 0 | straight ahead, as drawn | 11, 12 | brows up, down |
+| 1, 2 | turns to the left of the screen, to the right | 13 | both eyes shut |
+| 3, 4 | looks down, up | 14 | only the eye on the left of the screen shut |
+| 5 | left and down | 15 | smiles |
+| 6 | right and up | 16, 17, 18 | says *ah*, *oo*, *ee* |
+| 7, 8 | tilts to the left, to the right | 19 | laughs: smile and *ah* |
+| 9, 10 | eyes to the right, eyes down | | |
+
+**This picture is too small to judge by.** Faults that spoil a stream are a few pixels wide and pass for fine in it. Draw these close-ups too and look at each one by itself, asking what is wrong with it and not whether it is all right:
+
+```bash
+woora view hero/rig.json --set lidR=1,lidL=1 --crop <one eye> --size 1200 -o eyeR.png       # each eye by itself, also at 0.5
+woora view hero/rig.json --set talk=1,mouthForm=-1 --crop <mouth> --size 900 -o oo.png      # also 0 and 1, and talk=0.5
+woora view hero/rig.json --set turn=14,nod=-10 --crop <face and side hair> --size 1200 -o turn1.png    # all four corners
+woora shake hero/rig.json --crop <all the hair> -o shake.png
+```
+
+What is easily missed: a strip of white under a shut lid, above all at the outer corner; a lash that curls up at one end; an ear lying on the cheek; an eye under the bangs when looking up; a lock of hair that breaks in a straight step where two layers meet; a gap between bangs and face; an *oo* that is only a smaller *ah*; a smile that looks like the face at rest.
+
+**Done means all of these hold:**
+
+- [ ] `check` has no errors, and you have an answer for every warning.
+- [ ] Every cell shows what the table says, each clearly different from cell 0, and nothing moves that should not.
+- [ ] Turned and nodding: both eyes stay inside the face, the features keep their distances, no gap at the neck, behind the hair or under the bangs, the ears where they belong, and no lock of hair broken.
+- [ ] Shut eyes are a clean line from corner to corner, in the close-up of each eye. One eye can shut alone.
+- [ ] The mouth is open in 16 and 19, round in 17, wide in 18 and shut in 0, with lips of even thickness.
+- [ ] `atEnd` in the report is near 0 for `turn`, `nod` and `tilt`. Otherwise lower `most` or widen the range.
+- [ ] `shake`: hair comes to rest and does not cover the eyes.
+- [ ] `woora sheet --clip idle` and each button clip look right, also with every outfit.
+
+Fix and look again until they do. Say plainly what you could not solve: a fault that the person finds after you said it was done costs more trust than one you named. (Names that are not in Latin letters show as `??` on these pictures. That is only the label.)
+
+## 5. Hand it over
+
+```bash
+woora pack hero/rig.json -o hero.woora --crop <x,y,w,h>
+```
+
+`--crop` is what the stream shows at first: head and upper body, with room above the hair and for arms that are raised. `pack` must report `"follows": true`.
+
+Give the person the `.woora` file, `poses.png`, a short video of `idle`, the names of the buttons, and what does not work yet. Then these steps:
+
+1. Open https://zaffre001.github.io/woora/demo/face.html in Chrome, open the file and start the camera.
+2. In OBS, *Tools > WebSocket Server Settings*: switch the server on and copy the password.
+3. On the page, connect with it and put the figure into the scene.
+
+You have not seen it with their face. Ask them to turn, blink, smile and say *ah, ee, oo* in front of the camera, and to tell you what looks wrong.
+
+| What they say | Where to look |
+|---|---|
+| turns too little or too much | `most` of `turn`, `nod`, `tilt`; `full` for how soon. Or the strength on the page |
+| the face looks bent when it turns | keys of the `forms`: chin less than nose, the far eye inside the outline |
+| eyes do not shut, or a white line stays | `to` and `hold` of the lid |
+| the eyes are half shut all the time | usually the camera: light from the front, glasses. Then `strength` and the drives of `happy` |
+| the mouth hardly opens, or too much | the keys at `talk` 1 |
+| vowels look alike | the keys at `mouthForm` -1 and 1; let them fit the page to their voice |
+| hair swings too much, too stiff | the words in `feel`, then `shake` |
+| left and right are swapped | the mirror on the page, not the rig |
+
+Copy the rig before a change and run `woora diff` after it, so that a fix for the mouth does not move the hair. Pack again, and they open the new file.

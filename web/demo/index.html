@@ -18,7 +18,7 @@
   const $ = q => document.querySelector(q), t0 = performance.now()
   try {
     const f = window.figure = await load($('canvas'), { rig: 'claude/rig.json', atlas: 'claude/atlas.json' }), ready = performance.now() - t0
-    $('#note').innerHTML = 'Drag on the picture to make her look around, or let her <a href="face.html">follow your face</a>.'
+    $('#note').innerHTML = 'Drag on the picture to make her look around<span data-vtuber>, or let her <a href="face.html">follow your face</a></span>.'
     const pick = (box, names, on, act) => { for (const n of names) { const b = document.createElement('button'); b.textContent = n.replace('=', ': '); b.setAttribute('aria-pressed', n === on); b.onclick = () => { act(n); const g = n.split('=')[0]; for (const o of box.children) if (!n.includes('=') || o.dataset.n.startsWith(g + '=')) o.setAttribute('aria-pressed', o === b) }; b.dataset.n = n; box.append(b) } }
     const first = f.clips.includes('idle') ? 'idle' : f.clips[0]; f.play(first, { fade: 0 }); pick($('#clips'), f.clips, first, n => f.play(n))
     pick($('#outfits'), f.outfits, null, n => f.wear(...n.split('=')))

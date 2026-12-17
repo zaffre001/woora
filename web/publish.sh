@@ -4,12 +4,12 @@
 set -e
 cd "$(dirname "$0")/.."; PATH="$HOME/.dotnet:$PATH"; export PATH
 if [ "$1" != --dry ] && [ -n "$(git status --porcelain)" ]; then echo "commit first: the pages name the commit they were built from" >&2; exit 1; fi
-from=$(git rev-parse --short HEAD); sh web/build.sh
+from=$(git rev-parse --short HEAD); sh web/build.sh --vtuber
 out=.build/pages; rm -rf "$out"; cp -R .build/web-site "$out"
 find "$out" \( -name '*.br' -o -name '*.gz' \) -delete                    # GitHub compresses by itself
 touch "$out/.nojekyll"                                                    # or it would leave out _framework
 cp web/site/* llms.txt "$out"; mkdir "$out/img"; cp docs/danmu-bones.png docs/walker.gif "$out/img"   # the front page, for people and search engines
-{ cat llms.txt; for f in skills/woora/SKILL.md SPEC.md; do printf '\n---\n\nFile: %s\n\n' "$f"; cat "$f"; done; } > "$out/llms-full.txt"   # all an agent needs in one file
+{ cat llms.txt; for f in skills/woora/SKILL.md skills/woora/vtuber.md SPEC.md; do printf '\n---\n\nFile: %s\n\n' "$f"; cat "$f"; done; } > "$out/llms-full.txt"   # all an agent needs in one file
 cp LICENSE LICENSE-ART.md "$out"
 # the .NET runtime is part of the pages, so its licence goes with it
 sdk=$(dirname "$(readlink -f "$(command -v dotnet)")"); cp "$sdk/LICENSE.txt" "$out/_framework/LICENSE.txt"; cp "$sdk/ThirdPartyNotices.txt" "$out/_framework/ThirdPartyNotices.txt"

@@ -1,0 +1,193 @@
+// Moves a figure after a face and a voice. The same numbers give the same movement in Unity, in Godot, in the browser and on the command line.
+using System;
+using System.Collections.Generic;
+
+namespace Woora.Vtuber
+{
+    /// <summary>Calm when the value rests, quick when it moves: the 1 euro filter of Casiez, Roussel and Vogel.</summary>
+    sealed class Smooth
+    {
+        readonly double calm, quick; double v, speed; bool any;
+        public Smooth(double calm, double quick) { this.calm = calm; this.quick = quick; }
+        static double Share(double hz, double dt) => 1 / (1 + 1 / (2 * Math.PI * hz * dt));
+        public double Next(double to, double dt)
+        {
+            if (!any) { any = true; return v = to; } if (!(dt > 0)) return v;
+            speed += Share(1, dt) * ((to - v) / dt - speed); return v += Share(calm + quick * Math.Abs(speed), dt) * (to - v);
+        }
+    }
+
+    /// <summary>
+    /// The lids. People blink every two or three seconds, and a lid that copies the score of every picture flutters. So an eye is either open or shut here: it shuts
+    /// at one score and opens at a lower one, and what lies between changes nothing. Each change is drawn as the same clean movement, at the rate of the screen.
+    /// </summary>
+    sealed class Lids
+    {
+        const double Shut = 0.28, Open = 0.5;      // an open eye shuts this far above its own score, and opens once it has lost this share of the way it went
+        const double Settle = 1.5, Most = 0.25;    // seconds in which the score of the open eye follows, as when somebody looks down or laughs, and how far at most. Also of one that is only just shut, so that looking down cannot keep it shut
+        const double Wink = 0.1;                   // seconds that one eye has to be shut alone, so that a blink that starts unevenly is no wink
+        const double Aside = 15;                   // degrees: turned further than this, the far eye is hard to see and does as the near one
+        const double Down = 0.07, Up = 0.14;       // seconds that a lid takes
+        bool any; double alone; readonly double[] now = new double[2], peak = new double[2], at = new double[2], far = new double[2]; readonly bool[] shut = new bool[2], falling = new bool[2], own = new bool[2];
+
+        /// <summary>One picture of the camera. v: the scores of the person's own left and right eye, 0 to 1. rest: those of the open eyes. yaw: degrees.</summary>
+        public void See(double[] v, double[] rest, double yaw, double dt)
+        {
+            for (int i = 0; i < 2; i++)
+            {
+                double x = v[i], r = Math.Min(0.5, rest[i]), n = any ? now[i] : r; now[i] = shut[i] && x > r + 1.2 * Shut ? n : Math.Min(r + Most, Math.Max(r, n + (x - n) * Math.Min(1, dt / Settle)));
+                far[i] = (x - now[i]) / Shut; own[i] = shut[i] ? far[i] > Open * peak[i] : far[i] > 1;
+            }
+            any = true; int near = yaw > Aside ? 1 : yaw < -Aside ? 0 : -1;
+            for (int i = 0; i < 2; i++) peak[i] = Math.Min(1.5, Math.Max(shut[i] ? peak[i] : 1, far[i])); // no higher, so that a screwed up eye need not open wide again
+            if (near >= 0) { shut[0] = shut[1] = own[near]; alone = 0; return; }
+            if (own[0] == own[1]) { shut[0] = shut[1] = own[0]; alone = 0; return; }
+            if (far[own[0] ? 1 : 0] > Open) { shut[0] = shut[1] = true; alone = 0; return; } // the other one is on its way
+            alone += dt; if (alone >= Wink) { shut[0] = own[0]; shut[1] = own[1]; }
+        }
+        /// <summary>Moves a lid on by dt seconds and gives how far it is shut. A lid that has begun to fall reaches the bottom, however short the blink.</summary>
+        public double Step(int i, double dt)
+        {
+            if (shut[i] && at[i] < 1) falling[i] = true;
+            double a = at[i] = Math.Min(1, Math.Max(0, at[i] + (falling[i] || shut[i] ? dt / Down : -dt / Up))); if (a == 1) falling[i] = false; return a * a * (3 - 2 * a);
+        }
+    }
+
+    /// <summary>
+    /// Give it every picture of a face with See, what is heard with Hear, and call Step before each Skel.Update. Until it has seen a face for half a second, and after Recenter, it takes how the person sits as looking straight ahead.
+    /// While it follows, it takes the place of what clips do with the same controls and channels, and the rest of the clips plays on. When the face is gone, it hands them back softly.
+    /// </summary>
+    public sealed class Follower
+    {
+        // what is kept of a face, smoothed. The first seven and the brows are measured from how the person sits
+        const int Yaw = 0, Pitch = 1, Roll = 2, X = 3, Y = 4, LookX = 5, LookY = 6, Brow = 7, BrowL = 8, BrowR = 9, Jaw = 10, Smile = 11, Wide = 12, Round = 13, Puff = 14, Kept = 15;
+        static readonly (double calm, double quick)[] feel = { (1.2, 0.04), (1.2, 0.04), (1.2, 0.04), (1, 0.1), (1, 0.1), (2, 2), (2, 2), (2, 2), (2, 2), (2, 2), (6, 2), (2, 2), (4, 2), (4, 2), (2, 2) };
+        static readonly int BrowDownL = Face.Find("browDownLeft"), BrowDownR = Face.Find("browDownRight"), BrowUp = Face.Find("browInnerUp"), BrowOutL = Face.Find("browOuterUpLeft"), BrowOutR = Face.Find("browOuterUpRight"), BlinkL = Face.Find("eyeBlinkLeft"), BlinkR = Face.Find("eyeBlinkRight"),
+            InL = Face.Find("eyeLookInLeft"), InR = Face.Find("eyeLookInRight"), OutL = Face.Find("eyeLookOutLeft"), OutR = Face.Find("eyeLookOutRight"), DownL = Face.Find("eyeLookDownLeft"), DownR = Face.Find("eyeLookDownRight"), UpL = Face.Find("eyeLookUpLeft"), UpR = Face.Find("eyeLookUpRight"),
+            JawOpen = Face.Find("jawOpen"), SmileL = Face.Find("mouthSmileLeft"), SmileR = Face.Find("mouthSmileRight"), StretchL = Face.Find("mouthStretchLeft"), StretchR = Face.Find("mouthStretchRight"), Pucker = Face.Find("mouthPucker"), Funnel = Face.Find("mouthFunnel"), CheekPuff = Face.Find("cheekPuff");
+
+        public const float Forget = 0.6f;          // seconds without a face until the figure is let go
+        const double Soft = 0.15, Settled = 0.4;   // how softly it takes over and hands back, and when it has fully taken over
+        const double Lips = 0.04, Vowel = 0.08;    // seconds: how softly the mouth follows a voice, which comes in pieces, and how softly its form does
+        const double Speaks = 0.1, Pause = 0.5, Pass = 0.1; // a voice this far open speaks, until it has been quiet for this many seconds. And how softly the mouth passes from the camera to the voice and back
+
+        public readonly FollowMap Map;
+        public bool Mirror; public float Strength;
+        /// <summary>Whether a face is being followed, and whether it is known how the person sits.</summary>
+        public bool Following { get; private set; }
+        public bool Ready => centred;
+        /// <summary>What was made of the last picture, by the numbers in Signals. The lids are moved on by Step.</summary>
+        public readonly float[] Signal = new float[Signals.Count];
+
+        sealed class Held { public Link Link; public bool On; public double Value, Share, For; public int[] Over; }
+        readonly Held[] links; readonly Smooth[] filters = new Smooth[Kept]; readonly Lids lids = new Lids();
+        readonly double[] raw = new double[Kept], sum = new double[Kept], zero = new double[Kept], f = new double[Kept], rest = new double[2], eyes = new double[2];
+        bool centred; int count; double seen, lost, since = 1e9, heard = 1e9, quiet = 1e9, open, form, lips, vowel, lead; Rig rig; string[] over = new string[0]; double[] hide;
+
+        public Follower(FollowMap map)
+        {
+            if (!map.Ok) throw new ArgumentException("the follow file has errors:\n" + string.Join("\n", map.Issues));
+            Map = map; Mirror = map.Mirror; Strength = map.Strength; links = new Held[map.Links.Count]; for (int i = 0; i < links.Length; i++) links[i] = new Held { Link = map.Links[i] };
+            for (int i = 0; i < Kept; i++) filters[i] = new Smooth(feel[i].calm, feel[i].quick);
+        }
+        /// <summary>Takes how the person sits from now on as looking straight ahead.</summary>
+        public void Recenter() { centred = false; seen = 0; count = 0; }
+
+        static double Ramp(double v, double lo, double hi) => Math.Min(1, Math.Max(0, (v - lo) / (hi - lo)));
+
+        /// <summary>One picture of the tracker. dt: seconds since the one before. Null, or a face that is not Seen: nobody is there.</summary>
+        public void See(Face face, float dt)
+        {
+            since = 0; if (face == null || !face.Seen) { lost += dt > 0 ? dt : 1 / 30.0; if (lost > Forget) Following = false; return; }
+            lost = 0; Following = true; var s = face.Shapes;
+            raw[Yaw] = face.Yaw; raw[Pitch] = face.Pitch; raw[Roll] = face.Roll; raw[X] = face.X; raw[Y] = face.Y;
+            raw[LookX] = ((double)s[OutL] - s[InL] + s[InR] - s[OutR]) / 2; raw[LookY] = ((double)s[DownL] + s[DownR] - s[UpL] - s[UpR]) / 2;
+            raw[Brow] = s[BrowUp] - ((double)s[BrowDownL] + s[BrowDownR]) / 2; raw[BrowL] = (double)s[BrowUp] - s[BrowDownL] + 0.5 * s[BrowOutL]; raw[BrowR] = (double)s[BrowUp] - s[BrowDownR] + 0.5 * s[BrowOutR];
+            raw[Jaw] = s[JawOpen]; raw[Smile] = ((double)s[SmileL] + s[SmileR]) / 2; raw[Wide] = ((double)s[StretchL] + s[StretchR]) / 2; raw[Round] = Math.Max(s[Pucker], s[Funnel]); raw[Puff] = s[CheekPuff];
+            eyes[0] = s[BlinkL]; eyes[1] = s[BlinkR];
+            if (!centred)
+            {
+                if (seen == 0) { count = 0; Array.Clear(sum, 0, Kept); } count++; seen += dt > 0 ? dt : 1e-3;
+                for (int i = 0; i < 2; i++) rest[i] = count == 1 ? eyes[i] : Math.Min(rest[i], eyes[i]); // open, even if a blink falls into this half second
+                for (int i = 0; i < Kept; i++) { sum[i] += raw[i]; zero[i] = sum[i] / count; } centred = seen >= 0.5;
+            }
+            for (int i = 0; i < Kept; i++) { f[i] = filters[i].Next(raw[i], dt); if (i <= BrowR) f[i] -= zero[i]; }
+            lids.See(eyes, rest, f[Yaw], dt); // not smoothed: that would come late and cut the top off a short blink
+            float side = Mirror ? -1 : 1; Signal[Signals.Yaw] = side * (float)f[Yaw]; Signal[Signals.Pitch] = (float)f[Pitch]; Signal[Signals.Roll] = side * (float)f[Roll]; Signal[Signals.X] = side * (float)f[X]; Signal[Signals.Y] = (float)f[Y];
+            Signal[Signals.LookX] = side * (float)f[LookX]; Signal[Signals.LookY] = (float)f[LookY]; Signal[Signals.Brow] = (float)f[Brow]; Signal[Signals.BrowL] = (float)f[Mirror ? BrowR : BrowL]; Signal[Signals.BrowR] = (float)f[Mirror ? BrowL : BrowR];
+            Signal[Signals.Smile] = (float)Ramp(f[Smile], zero[Smile] + 0.12, zero[Smile] + 0.65); Signal[Signals.Puff] = (float)Ramp(f[Puff], zero[Puff] + 0.15, zero[Puff] + 0.7);
+        }
+        double FaceTalk => Ramp(f[Jaw], Math.Max(0.04, zero[Jaw] + 0.03), 0.5);
+        double FaceForm => Ramp(f[Wide], zero[Wide] + 0.1, zero[Wide] + 0.5) - Ramp(f[Round], zero[Round] + 0.15, zero[Round] + 0.7);
+
+        /// <summary>What a voice says about the mouth, as from LipSync. open: 0 shut to 1 wide open. form: -1 round as in "oo" to 1 wide as in "ee". It lasts a quarter of a second, so call it all the time.</summary>
+        public void Hear(float open, float form) { heard = 0; this.open = Math.Min(1, Math.Max(0, open)); this.form = Math.Min(1, Math.Max(-1, form)); }
+
+        /// <summary>Puts everything on the figure, dt seconds later. To be called for every frame that is drawn, before Skel.Update, also between two pictures of the tracker.</summary>
+        public void Step(Skel skel, float dt)
+        {
+            if (!(dt > 0)) dt = 0; since += dt; heard += dt; if (since > 1) Following = false; // a tracker that has fallen silent
+            if (rig != skel.Rig) Bind(skel.Rig);
+            double left = lids.Step(0, dt), right = lids.Step(1, dt); Signal[Signals.LidL] = (float)(Mirror ? right : left); Signal[Signals.LidR] = (float)(Mirror ? left : right); // the figure's right is on the left of the screen, where a mirror shows your left
+            bool voice = heard < 0.25 && Map.Mouth != FollowMap.Mouths.Face, mouth = Following && Map.Mouth != FollowMap.Mouths.Voice; Mouth(voice, mouth, dt);
+            double k = 1 - Math.Exp(-dt / Soft); Array.Clear(hide, 0, hide.Length);
+            foreach (var h in links)
+            {
+                h.On = Signals.OfVoice(h.Link.Signal) ? voice || mouth : Following; h.For = h.On ? h.For + dt : 0; bool full = h.For > Settled;
+                double to = h.On ? Value(h.Link) : 0; h.Value = full || h.Link.How == Link.Way.Switch ? to : h.Value + k * (to - h.Value); h.Share = full ? 1 : h.Share + k * ((h.On ? 1 : 0) - h.Share); if (!h.On && h.Share < 1e-3) { h.Share = 0; h.Value = 0; }
+                if (rig.Targets.ContainsKey(h.Link.Name)) skel.Set(h.Link.Name, (float)h.Value); foreach (int i in h.Over) hide[i] = Math.Max(hide[i], h.Share);
+            }
+            for (int i = 0; i < over.Length; i++) skel.Cover(over[i], (float)hide[i]);
+        }
+        /// <summary>The mouth, from the camera and the voice. Who speaks is moved by the voice, and else by the camera: never by whichever says more at the moment, as the camera comes later than the sound, so that each syllable would open the mouth twice.</summary>
+        void Mouth(bool voice, bool mouth, double dt)
+        {
+            double Near(double seconds) => 1 - Math.Exp(-dt / seconds);
+            quiet = voice && open > Speaks ? 0 : quiet + dt; bool leads = voice && (!mouth || quiet < Pause);
+            lips += ((voice ? open : 0) - lips) * Near(Lips); vowel += ((voice ? form : 0) - vowel) * Near(Vowel);
+            lead += ((leads ? 1 : 0) - lead) * Near(Pass); if (!leads && lead < 1e-3) lead = 0;
+            double talk = mouth ? FaceTalk : 0, shape = mouth ? FaceForm : 0;
+            Signal[Signals.Talk] = (float)(talk + lead * (lips - talk)); Signal[Signals.MouthForm] = (float)(shape + lead * (1 - Math.Abs(shape)) * vowel); // the camera sees the form better than the voice tells it, so the voice only fills in
+        }
+        readonly Dictionary<Link, bool> on = new Dictionary<Link, bool>();
+        bool Flipped(Link l) { float v = Signal[l.Signal]; on.TryGetValue(l, out bool was); return on[l] = v > (was ? l.Below : l.Above); }
+        double Value(Link l)
+        {
+            if (l.With != null && !Flipped(l.With)) return 0; double v = Signal[l.Signal];
+            switch (l.How)
+            {
+                case Link.Way.Bend: return l.Most * Math.Tanh(Strength * v / l.Full); // never past what is drawn, and no hard stop
+                case Link.Way.Ramp: return l.From + (l.To - l.From) * Ramp(v, l.Low, l.High);
+                case Link.Way.Switch: return Flipped(l) ? 1 : 0;
+                default: return v;
+            }
+        }
+
+        /// <summary>What a link, by its number in Map.Links, puts on the figure now.</summary>
+        public float Given(int link) => (float)links[link].Value;
+
+        /// <summary>What each link hides of the clips: its control or channel, the channels that this control drives, and other controls that drive one of them, such as the blink of a clip when the lids follow a face.</summary>
+        void Bind(Rig r)
+        {
+            rig = r; var names = new Dictionary<int, string>(); foreach (var t in r.Targets) names[t.Value] = t.Key; var all = new List<string>(); var place = new Dictionary<string, int>();
+            foreach (var h in links)
+            {
+                var mine = new HashSet<string>(); if (r.Targets.TryGetValue(h.Link.Name, out int at))
+                {
+                    var moved = new HashSet<int> { at }; mine.Add(h.Link.Name); var c = r.Controls.Find(x => x.Name == h.Link.Name); if (c != null) foreach (var d in c.Drive) moved.Add(d.channel);
+                    foreach (int ch in moved) if (names.TryGetValue(ch, out var n)) mine.Add(n);
+                    foreach (var o in r.Controls) if (o.Drive.Exists(d => moved.Contains(d.channel))) mine.Add(o.Name);
+                }
+                var list = new List<int>(); foreach (var n in mine) { if (!place.TryGetValue(n, out int i)) { i = place[n] = all.Count; all.Add(n); } list.Add(i); } h.Over = list.ToArray();
+            }
+            over = all.ToArray(); hide = new double[over.Length];
+        }
+
+        /// <summary>Lets go of the figure at once, as when the follower is switched off.</summary>
+        public void Release(Skel skel)
+        {
+            Following = false; foreach (var h in links) { h.Value = h.Share = h.For = 0; if (skel.Rig.Targets.ContainsKey(h.Link.Name)) skel.Set(h.Link.Name, 0); }
+            foreach (var n in over) if (skel.Rig.Targets.ContainsKey(n)) skel.Cover(n, 0);
+        }
+    }
+}
