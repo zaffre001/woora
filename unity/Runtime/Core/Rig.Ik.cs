@@ -27,7 +27,6 @@ namespace Skel2D
                 var k = new Ik { Name = f.Key, Node = f.Value }; Iks.Add(k); // also when broken, so that tracks on its .mix do not add more errors
                 ReadLimb(k, f.Value, owner);
             }
-            if (Iks.Count > 0) OrderBones();
         }
 
         void ReadLimb(Ik k, Node n, Dictionary<int, string> owner)
@@ -52,6 +51,7 @@ namespace Skel2D
             {
                 if (i < 0) continue;
                 if (Bones[i].Volume != null) { at.Error($"\"{Bones[i].Name}\" has a volume, and IK cannot turn a bone with volume", "give the volume to the limb's parent, or leave it out"); ok = false; }
+                if (Bones[i].Helper != null) { at.Error($"\"{Bones[i].Name}\" is a helper, which moves by itself", "use a bone from \"bones\" for the limb; a helper can be its target"); ok = false; }
                 if (owner.TryGetValue(i, out var other)) { at.Error($"\"{Bones[i].Name}\" already belongs to the limb \"{other}\"", "a bone can follow only one target"); ok = false; } else owner[i] = k.Name;
             }
             if (t < 0 || !ok) return;
@@ -110,7 +110,7 @@ namespace Skel2D
             if (soft > 0 && room < 0.9 * soft) n["soft"].Warn($"soft is cut to {room:0.##}px: the limb is that close to straight in the picture, which must not change", $"move \"{b.Name}\".at further {Way(k.Bend)} for more");
         }
 
-        /// <summary>Parents first, and a target with everything above it before the limb that reaches for it.</summary>
+        /// <summary>Parents first, a target with everything above it before the limb that reaches for it, and what a helper follows before the helper.</summary>
         void OrderBones()
         {
             var order = new List<int>(); var done = new bool[Bones.Count]; var path = new List<int>();
@@ -120,11 +120,18 @@ namespace Skel2D
                 int loop = path.IndexOf(i); path.Add(i);
                 if (loop >= 0)
                 {
+                    for (int q = loop; q + 1 < path.Count; q++)
+                    {
+                        var h = Bones[path[q]].Helper; if (h == null || Bones[path[q]].Parent == path[q + 1]) continue;
+                        h.Node.Error(path.Count - loop == 2 ? "a helper cannot follow itself" : "this helper waits for itself: " + string.Join(", ", Enumerable.Range(loop, path.Count - loop - 1).Select(e => $"\"{Bones[path[e]].Name}\" needs \"{Bones[path[e + 1]].Name}\"")),
+                            "follow only bones that neither hang from this helper nor follow it"); return false;
+                    }
                     var limbs = new List<Ik>(); for (int q = loop; q + 1 < path.Count; q++) { var k = Bones[path[q]].Ik; if (k != null && k.Target == path[q + 1]) limbs.Add(k); }
                     limbs[0].Node["target"].Error("limbs wait for each other: " + string.Join(", ", limbs.Select((k, q) => $"\"{k.Name}\" reaches for \"{Bones[k.Target].Name}\", which moves with \"{limbs[(q + 1) % limbs.Count].Name}\"")),
                         "put one of these targets under a bone that none of these limbs moves"); return false;
                 }
                 if (Bones[i].Parent >= 0 && !Visit(Bones[i].Parent) || Bones[i].Ik != null && !Visit(Bones[i].Ik.Target)) return false;
+                if (Bones[i].Helper != null) foreach (int k in Bones[i].Helper.Needs) if (!Visit(k)) return false;
                 path.RemoveAt(path.Count - 1); done[i] = true; order.Add(i); return true;
             }
             for (int i = 0; i < Bones.Count; i++) if (!Visit(i)) return;

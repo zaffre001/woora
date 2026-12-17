@@ -55,19 +55,21 @@ namespace Skel2D
                     Vx = (1 + Channels[e + 3]) * (t.X - b.X), Vy = (1 + Channels[e + 4]) * (t.Y - b.Y)
                 };
                 double r = l.Solve(d, k.Bend, k.Soft, out double over), s = Math.Sin(r), q = Math.Cos(r);
-                Turn(j, r, mix); if (d > 0) ikOver[i] = (float)(over * far / d);
+                Turn(j, r, Own(j), mix); if (d > 0) ikOver[i] = (float)(over * far / d);
                 wx = l.Ux + q * l.Vx - s * l.Vy; wy = l.Uy + s * l.Vx + q * l.Vy;
             }
             wx *= sx; wy *= sy;
             // with the target on the pivot every direction is as good, so the last one stays
-            if (d > 1e-5 && wx * wx + wy * wy > 1e-10) Turn(i, Math.Atan2(wx * dy - wy * dx, wx * dx + wy * dy), mix); else ikTurn[i] = mix * ikFull[i];
+            if (d > 1e-5 && wx * wx + wy * wy > 1e-10) Turn(i, Math.Atan2(wx * dy - wy * dx, wx * dx + wy * dy), Own(i), mix); else ikTurn[i] = mix * ikFull[i];
         }
 
-        /// <summary>Turn a bone from its own rot channel towards an angle, the shorter way round. A limb that has passed the half turn keeps
+        double Own(int i) => Channels[i * Rig.PerBone] * (Math.PI / 180);
+
+        /// <summary>Turn a bone from one angle towards another, the shorter way round. A limb that has passed the half turn keeps
         /// its way up to three quarters: flipping there would throw a half mixed arm, or a sleeve on it, to the other side.</summary>
-        void Turn(int i, double to, float mix)
+        void Turn(int i, double to, double from, float mix)
         {
-            const double Round = 2 * Math.PI; double d = to - Channels[i * Rig.PerBone] * (Math.PI / 180);
+            const double Round = 2 * Math.PI; double d = to - from;
             d -= Round * Math.Round((d - ikFull[i]) / Round); if (Math.Abs(d) > 0.75 * Round) d -= Round * Math.Round(d / Round);
             ikFull[i] = (float)d; ikTurn[i] = (float)(mix * d);
         }
