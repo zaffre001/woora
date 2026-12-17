@@ -1,7 +1,7 @@
 {
   "name": "woora",
   "description": "Rig and animate layered 2D characters from a text file, check them in images and numbers, and play them in Unity, Godot and the browser.",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "author": { "name": "Heejeong Park" },
   "homepage": "https://github.com/zaffre001/woora",
   "repository": "https://github.com/zaffre001/woora",

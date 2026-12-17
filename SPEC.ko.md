@@ -834,7 +834,7 @@ skel.Swap(skel.Rig.Without("party"));             // 의상을 다시 뺀다. Ri
 
 `unity/` 폴더가 그대로 패키지다. 코어 소스도 이 안에 있고 명령줄 도구가 같은 파일을 빌드한다.
 
-1. 프로젝트의 `Packages/manifest.json`에 `"com.woora.runtime": "https://github.com/zaffre001/woora.git?path=/unity#v0.2.0"`을 넣는다. `#` 뒤는 릴리스 버전이다. 디스크에 있는 사본을 쓰려면 주소 대신 `"file:<unity 폴더 경로>"`를 적는다. Burst 패키지는 Unity가 알아서 추가한다.
+1. 프로젝트의 `Packages/manifest.json`에 `"com.woora.runtime": "https://github.com/zaffre001/woora.git?path=/unity#v0.3.0"`을 넣는다. `#` 뒤는 릴리스 버전이다. 디스크에 있는 사본을 쓰려면 주소 대신 `"file:<unity 폴더 경로>"`를 적는다. Burst 패키지는 Unity가 알아서 추가한다.
 2. `rig.json`과 레이어 폴더를 `Assets` 아래로 복사한다. 레이어 대신 `woora atlas`가 만든 파일들을 넣어도 된다.
 3. `rig.json`을 고르고 메뉴 **Assets > Woora > Make Prefab**을 누른다. 레이어가 있으면 아틀라스를 새로 묶는다. 다시 눌러도 프리팹에 설정한 값은 남는다. 화면 없이 할 때는 `-executeMethod Woora.EditorTools.SkelImport.FromCommandLine -wooraRig Assets/이름/rig.json`을 쓴다.
 
@@ -910,7 +910,7 @@ $Hero.add_outfit("user://party/outfit.json")        # 의상 파일(2.19). 이�
 
 | | 평소(없음) | 넣을 때 |
 |---|---|---|
-| Unity | `com.woora.runtime`만 | `Packages/manifest.json`에 `"com.woora.vtuber": "https://github.com/zaffre001/woora.git?path=/unity-vtuber#<릴리스>"`를 더한다 |
+| Unity | `com.woora.runtime`만 | `Packages/manifest.json`에 `"com.woora.vtuber": "https://github.com/zaffre001/woora.git?path=/unity-vtuber#v0.3.0"`를 더한다 |
 | Godot | `godot/build.sh` | `godot/build.sh --vtuber` |
 | 브라우저 | `web/build.sh` | `web/build.sh --vtuber` |
 
