@@ -19,7 +19,7 @@ namespace Skel2D.Cli
   check  <rig>                                     format errors and rigging problems
   info   <rig>                                     names, channels, ranges
   view   <rig>  [--set a=1,b=2] [--clip c --t s]   one pose            -> view.png
-  range  <rig>  [--only a,b]                       each control at min, half and max -> range.png
+  range  <rig>  [--only a,b]                       each control, and each shape without one, at min, half and max -> range.png
   sheet  <rig>  --clip c [--frames 12]             a clip laid out     -> sheet.png
   trace  <rig>  --clip c [--points a,b] [--gain 4] paths, speeds, loop seam -> trace.png
   shake  <rig>  [--frames 6] [--clip c --t s]      step, hop and tilt the whole figure: how far hair lags, stretches,
