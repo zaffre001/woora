@@ -81,9 +81,13 @@ namespace Skel2D
         public int Count; public float[] Rest, Uv; public int[] Tris;
         public int[] BoneIx; public float[] Weight, Z;         // four per vertex
         public List<WarpUse> Warps = new List<WarpUse>();
+        public List<ShapeUse> Shapes = new List<ShapeUse>();
         public int GridX, GridY; public bool[] Filled;         // the mesh grid: which cells have anything in them
         internal string ClipName; internal Node Node;
     }
+
+    /// <summary>The bones that carry a picture or an outline, as written in the rig.</summary>
+    sealed class Bind { public int Base; public float Fade = 60; public Limb Limb; public readonly List<Chain> Chains = new List<Chain>(); public readonly List<(int bone, float[] e)> Zones = new List<(int, float[])>(); }
 
     public sealed class Control { public string Name; public float Min, Max; public List<(int channel, float gain)> Drive = new List<(int, float)>(); }
 
@@ -115,7 +119,7 @@ namespace Skel2D
             else if (j == n) { if (!loop) return KeyV[i]; j = 0; t0 = KeyT[i]; t1 = KeyT[0] + length; }
             else { t0 = KeyT[i]; t1 = KeyT[j]; }
             float h = t1 - t0, u = h <= 0 ? 0 : (t - t0) / h, a = KeyV[i], b = KeyV[j];
-            if (KeyEase[i] == 2) return a;
+            if (KeyEase[i] == 2) return t < t1 - Clip.Early ? a : b;
             if (KeyEase[i] == 1) return a + (b - a) * u;
             float u2 = u * u, u3 = u2 * u;
             return a * (2 * u3 - 3 * u2 + 1) + b * (3 * u2 - 2 * u3) + h * (KeyM[i] * (u3 - 2 * u2 + u) + KeyM[j] * (u3 - u2));
@@ -129,7 +133,12 @@ namespace Skel2D
         }
     }
 
-    public sealed class Clip { public string Name; public float Length, WindTravel; public bool Loop; public List<Track> Tracks = new List<Track>(); }
+    public sealed partial class Clip
+    {
+        /// <summary>Times this close are the same moment, so that rounding cannot put an event, an order key or a step key off to the next frame.</summary>
+        internal const float Early = 1e-4f;
+        public string Name; public float Length, WindTravel; public bool Loop; public List<Track> Tracks = new List<Track>();
+    }
 
     public sealed partial class Rig
     {
@@ -169,7 +178,7 @@ namespace Skel2D
         bool Name(string name, Node at)
         {
             if (name.Length == 0 || name.Contains(".")) { at.Error($"name \"{name}\" must not be empty or contain a dot"); return false; }
-            if (names.TryGetValue(name, out var other)) { at.Error($"name \"{name}\" is already used at {other.Path}", "bones, chains, warps and controls share one set of names"); return false; }
+            if (names.TryGetValue(name, out var other)) { at.Error($"name \"{name}\" is already used at {other.Path}", "bones, helpers, chains, ik, warps, shapes and controls share one set of names"); return false; }
             names[name] = at; return true;
         }
 
@@ -197,7 +206,7 @@ namespace Skel2D
             FitBends(); ReadSkins(n["skins"]);
             var warps = n["warps"].Fields().ToList();
             foreach (var w in warps) if (Name(w.Key, w.Value)) Warps.Add(w.Key);
-            BuildTargets();
+            NameShapes(n); BuildTargets(); ReadShapes(n); ReadAreas(n);
             foreach (var w in warps) if (Warps.Contains(w.Key)) ReadWarp(w.Key, w.Value);
             foreach (var k in n["controls"].Fields()) ReadControl(k.Key, k.Value);
             foreach (var k in n["clips"].Fields()) ReadClip(k.Key, k.Value);
@@ -315,36 +324,45 @@ namespace Skel2D
             AlphaImage img = null;
             try { img = images(l.Image); } catch (Exception e) { n["image"].Error($"cannot read \"{l.Image}\": {e.Message}"); }
             Layers.Add(l);
-            int baseBone = 0; var chains = new List<Chain>(); var zones = new List<(int bone, float[] e)>(); float fade = 60; Limb limb = null;
-            int Find(string b, Node where)
-            {
-                int i = Bones.FindIndex(x => x.Name == b); if (i >= 0) return i;
-                where.Error(b == null ? "a bone name is required" : $"no bone named \"{b}\"", b == null ? null : Names.Hint(b, Bones.Where(x => x.Chain == null).Select(x => x.Name))); return 0;
-            }
-            if (bind.IsStr) baseBone = Find(bind.Str(), bind);
-            else if (!bind.IsObj) bind.Error("bind is required: a bone name, or { base, chains, limb, zones }");
-            else
-            {
-                baseBone = Find(bind["base"].Str(), bind["base"]); fade = bind["fade"].Num(60, 1, 4000);
-                foreach (var c in bind["chains"].Items())
-                {
-                    var s = c.Str(); var ch = Chains.Find(x => x.Name == s);
-                    if (ch == null) c.Error($"no chain named \"{s}\"", s == null ? null : Names.Hint(s, Chains.Select(x => x.Name))); else chains.Add(ch);
-                }
-                if (bind["limb"].Exists) { if (chains.Count > 0) bind["limb"].Error("a layer is bound to chains or to a limb, not to both"); else limb = ReadLimbBind(bind["limb"], baseBone, fade); }
-                foreach (var z in bind["zones"].Fields())
-                {
-                    var e = z.Value.Nums(4, "an ellipse [x, y, rx, ry]"); if (e != null && e[2] > 0 && e[3] > 0) zones.Add((Find(z.Key, z.Value), e));
-                }
-                bind.Done();
-            }
+            var held = ReadBind(bind);
             n.Done();
             if (img == null) return;
             l.W = img.W; l.H = img.H;
             try { BuildMesh(l, img, step > 0 ? step : Math.Min(36, Math.Max(6, MathF.Sqrt(l.W * (float)l.H) / 16))); }
             catch (InvalidOperationException e) { n.Error(e.Message, "pack the atlas again"); return; }
             if (l.Count == 0) { n.Warn("layer picture is fully transparent"); return; }
-            BuildWeights(l, baseBone, chains, limb, zones, fade);
+            BuildWeights(l.Rest, l.Depth, held, out l.BoneIx, out l.Weight, out l.Z);
+        }
+
+        /// <summary>What a layer or an area is bound to.</summary>
+        Bind ReadBind(Node bind, bool layer = true)
+        {
+            var r = new Bind();
+            int Find(string b, Node where)
+            {
+                int i = Bones.FindIndex(x => x.Name == b); if (i >= 0) return i;
+                where.Error(b == null ? "a bone name is required" : $"no bone named \"{b}\"", b == null ? null : Names.Hint(b, Bones.Where(x => x.Chain == null).Select(x => x.Name))); return 0;
+            }
+            if (bind.IsStr) r.Base = Find(bind.Str(), bind);
+            else if (!bind.IsObj) bind.Error("bind is required: a bone name, or { base, chains, limb, zones }");
+            else
+            {
+                r.Base = Find(bind["base"].Str(), bind["base"]); r.Fade = bind["fade"].Num(60, 1, 4000);
+                foreach (var c in bind["chains"].Items())
+                {
+                    var s = c.Str(); var ch = Chains.Find(x => x.Name == s);
+                    if (ch == null) c.Error($"no chain named \"{s}\"", s == null ? null : Names.Hint(s, Chains.Select(x => x.Name))); else r.Chains.Add(ch);
+                }
+                if (bind["limb"].Exists) { if (r.Chains.Count > 0) bind["limb"].Error((layer ? "a layer" : "an area") + " is bound to chains or to a limb, not to both"); else r.Limb = ReadLimbBind(bind["limb"], r.Base, r.Fade, layer); }
+                foreach (var z in bind["zones"].Fields())
+                {
+                    var e = z.Value.Nums(4, "an ellipse [x, y, rx, ry]"); if (e != null && e[2] > 0 && e[3] > 0) r.Zones.Add((Find(z.Key, z.Value), e));
+                    else if (!z.Value.Exists) z.Value.Error("expected an ellipse [x, y, rx, ry], got nothing");
+                    else if (e != null && !layer) z.Value.Error("the radii of a zone must be positive");
+                }
+                bind.Done();
+            }
+            return r;
         }
 
         static void BuildMesh(Layer l, AlphaImage img, float step)
@@ -373,21 +391,23 @@ namespace Skel2D
             for (int i = 0; i < l.Count; i++) { l.Rest[2 * i] = l.Uv[2 * i] + l.X; l.Rest[2 * i + 1] = l.Uv[2 * i + 1] + l.Y; }
         }
 
-        void BuildWeights(Layer l, int baseBone, List<Chain> chains, Limb limb, List<(int bone, float[] e)> zones, float fade)
+        /// <summary>Which bones carry each of the points (x, y pairs of the picture): the four strongest, and how deep the point is on each one's volume.</summary>
+        void BuildWeights(float[] rest, Depth depth, Bind bind, out int[] boneIx, out float[] weight, out float[] deep)
         {
-            l.BoneIx = new int[4 * l.Count]; l.Weight = new float[4 * l.Count]; l.Z = new float[4 * l.Count];
+            int count = rest.Length / 2; var chains = bind.Chains; var zones = bind.Zones; var limb = bind.Limb; float fade = bind.Fade;
+            boneIx = new int[4 * count]; weight = new float[4 * count]; deep = new float[4 * count];
             var w = new Dictionary<int, float>();
             void Add(int b, float v) { if (v > 0) { w.TryGetValue(b, out var o); w[b] = o + v; } }
-            for (int i = 0; i < l.Count; i++)
+            for (int i = 0; i < count; i++)
             {
-                float x = l.Rest[2 * i], y = l.Rest[2 * i + 1], rest = 1; w.Clear();
+                float x = rest[2 * i], y = rest[2 * i + 1], left = 1; w.Clear();
                 if (chains.Count > 0)
                 {
                     float total = 0; var near = new (float s, float share)[chains.Count];
                     for (int c = 0; c < chains.Count; c++) { chains[c].Nearest(x, y, out var s, out var d); near[c] = (s, 1 / (d * d + 200)); total += near[c].share; }
                     for (int c = 0; c < chains.Count; c++)
                     {
-                        var ch = chains[c]; float s = near[c].s, v = near[c].share / total * Smooth(s / fade); rest -= v;
+                        var ch = chains[c]; float s = near[c].s, v = near[c].share / total * Smooth(s / fade); left -= v;
                         float u = Math.Min(ch.Count - 1, Math.Max(0, s / ch.Length * ch.Count - 0.5f)); int k = Math.Min(ch.Count - 1, (int)u); float f = u - k;
                         Add(ch.First + k, v * (1 - f)); if (k + 1 < ch.Count) Add(ch.First + k + 1, v * f);
                     }
@@ -396,16 +416,16 @@ namespace Skel2D
                 {
                     float sum = 0; var zs = new float[zones.Count];
                     for (int z = 0; z < zs.Length; z++) { var e = zones[z].e; zs[z] = Smooth(1 - MathF.Sqrt(Sq((x - e[0]) / e[2]) + Sq((y - e[1]) / e[3]))); sum += zs[z]; }
-                    float k = rest / Math.Max(1, sum), used = 0;
+                    float k = left / Math.Max(1, sum), used = 0;
                     for (int z = 0; z < zs.Length; z++) { Add(zones[z].bone, zs[z] * k); used += zs[z] * k; }
-                    rest -= used;
+                    left -= used;
                 }
-                if (limb == null) Add(baseBone, Math.Max(0, rest)); else limb.Split(x, y, Math.Max(0, rest), Add);
+                if (limb == null) Add(bind.Base, Math.Max(0, left)); else limb.Split(x, y, Math.Max(0, left), Add);
                 var top = w.OrderByDescending(p => p.Value).ThenBy(p => p.Key).Take(4).ToArray(); float n = top.Sum(p => p.Value);
                 for (int k = 0; k < top.Length; k++)
                 {
-                    l.BoneIx[4 * i + k] = top[k].Key; l.Weight[4 * i + k] = top[k].Value / n;
-                    var vol = Bones[top[k].Key].Volume; if (vol != null) l.Z[4 * i + k] = l.Depth.At(vol, x, y);
+                    boneIx[4 * i + k] = top[k].Key; weight[4 * i + k] = top[k].Value / n;
+                    var vol = Bones[top[k].Key].Volume; if (vol != null) deep[4 * i + k] = depth.At(vol, x, y);
                 }
             }
         }
@@ -422,6 +442,7 @@ namespace Skel2D
             foreach (var h in Helpers) foreach (string c in HelperChannels(h).Skip(5)) Targets[Bones[h.Bone].Name + "." + c] = h.Bone * PerBone + (c == "mix" ? HelperMix : HelperSwing);
             int at = Bones.Count * PerBone;
             foreach (var w in Warps) Targets[w] = at++;
+            foreach (var w in Shapes) Targets[w] = at++;
             foreach (var l in Layers) { l.AlphaChannel = at; Targets[l.Name + ".alpha"] = at++; }
             foreach (var k in Iks) { k.MixChannel = at; Targets[k.Name + ".mix"] = at++; }
             WindChannel = at; Targets["wind"] = at++; GravityChannel = at; Targets["gravity"] = at++;
@@ -525,7 +546,7 @@ namespace Skel2D
                 int t = Target(f.Key, f.Value); var tr = new Track { Name = f.Key, Target = t };
                 ReadTrack(tr, f.Value, c); if (t >= 0) c.Tracks.Add(tr);
             }
-            n.Done(); Clips[name] = c;
+            ReadEvents(c, n); ReadOrder(c, n); n.Done(); Clips[name] = c;
         }
 
         static void ReadTrack(Track t, Node n, Clip c)

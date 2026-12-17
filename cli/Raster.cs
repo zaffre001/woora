@@ -37,9 +37,9 @@ namespace Skel2D.Cli
             int W = v.PxW * k, H = v.PxH * k; float s = v.Scale * k; var fb = new float[W * H * 4];
             if (bg != null) for (int i = 0; i < fb.Length; i += 4) { fb[i] = bg[0]; fb[i + 1] = bg[1]; fb[i + 2] = bg[2]; fb[i + 3] = 1; }
             var masks = new Dictionary<int, float[]>();
-            foreach (var l in rig.Layers)
+            foreach (int at in skel.DrawOrder)
             {
-                float a = skel.Alpha(l);
+                var l = rig.Layers[at]; float a = skel.Alpha(l);
                 if (a <= 0 || l.Count == 0 || Only != null && !Only.Contains(l.Name) || Hide != null && Hide.Contains(l.Name)) continue;
                 float[] mask = null;
                 if (l.Clip >= 0 && !masks.TryGetValue(l.Clip, out mask))
@@ -119,7 +119,7 @@ namespace Skel2D.Cli
     /// <summary>Lines, dots and text on top of a picture.</summary>
     public sealed class Pen
     {
-        readonly Picture p; public Pen(Picture pic) { p = pic; }
+        readonly Picture p; public Pen(Picture pic) { p = pic; } public int W => p.W; public int H => p.H;
         void Dot(int x, int y, uint rgb, float a)
         {
             if (x < 0 || y < 0 || x >= p.W || y >= p.H || a <= 0) return; int o = 4 * (y * p.W + x); float b = p.Px[o + 3] / 255f, n = a + b * (1 - a);

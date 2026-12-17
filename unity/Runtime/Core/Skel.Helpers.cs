@@ -23,6 +23,7 @@ namespace Skel2D
         Aid Assist(Bone b, bool simulate, float blend, float parentRot, ref float gx, ref float gy)
         {
             var h = b.Helper; int i = b.Index; var o = new Aid(); float mix = HelperMixOf(b); ikTurn[i] = 0; if (mix == 0 || !primed) ikFull[i] = 0;
+            if (!live[i]) return o; // Mute has set mix to -1
             if (mix > 0)
             {
                 double x = 0, y = 0, turn = 0; // the pivot's way in the parent's space; degrees
@@ -33,6 +34,7 @@ namespace Skel2D
                 }
                 if (h.Bend >= 0 && h.Fade > 0) Fold(h, mix * (rot[h.Bend] - parentRot), ref x, ref y, ref o);
                 if (b.Parent >= 0) { var q = World[b.Parent]; double s = q.A * x + q.C * y; y = q.B * x + q.D * y; x = s; }
+                if (h.Bend >= 0 && h.Fade > 0) LengthenFold(b, mix, parentRot, ref x, ref y);
                 foreach (var (k, share) in h.Place)
                 {
                     if (k == b.Parent) continue; // goes nowhere as the parent sees it
@@ -70,7 +72,7 @@ namespace Skel2D
             double x = World[r.A].X(a.X, a.Y), y = World[r.A].Y(a.X, a.Y);
             if (r.From == Measure.Distance) // as the helper's parent sees it, so that a figure drawn larger measures the same
             {
-                var c = Rig.Bones[r.B]; x -= World[r.B].X(c.X, c.Y); y -= World[r.B].Y(c.X, c.Y); if (!IntoParent(b, ref x, ref y)) return 0;
+                var c = Rig.Bones[r.B]; x -= World[r.B].X(c.X, c.Y); y -= World[r.B].Y(c.X, c.Y); if (!IntoParent(b, ref x, ref y, frame)) return 0;
                 double u = a.X - c.X, v = a.Y - c.Y; return (float)(Math.Sqrt(x * x + y * y) - Math.Sqrt(u * u + v * v));
             }
             if (p >= 0) { x -= World[p].X(a.X, a.Y); y -= World[p].Y(a.X, a.Y); if (!IntoParent(a, ref x, ref y)) return 0; } else { x -= a.X; y -= a.Y; }
@@ -91,7 +93,7 @@ namespace Skel2D
         void Point(Bone b, Helper h, float mix, float gx, float gy, ref Aid o)
         {
             var t = Rig.Bones[h.Aim]; double dx = (double)World[h.Aim].X(t.X, t.Y) - gx, dy = (double)World[h.Aim].Y(t.X, t.Y) - gy; mix *= h.AimMix;
-            if (mix == 0 || !IntoParent(b, ref dx, ref dy)) return;
+            if (mix == 0 || !IntoParent(b, ref dx, ref dy, frame)) return;
             double wx = t.X - b.X, wy = t.Y - b.Y, d = Math.Sqrt(dx * dx + dy * dy), w = Math.Sqrt(wx * wx + wy * wy);
             if (d > 1e-5) Turn(b.Index, Math.Atan2(wx * dy - wy * dx, wx * dx + wy * dy), o.Rot, mix); else ikTurn[b.Index] = mix * ikFull[b.Index];
             o.Rot += ikTurn[b.Index]; if (h.Stretch == 0) return;
@@ -102,25 +104,32 @@ namespace Skel2D
         void Wobble(Bone b, bool simulate, float blend, float parentRot, float mix, ref float gx, ref float gy)
         {
             var sp = b.Helper.Spring; int i = b.Index;
+            float wx = cosF * gx - sinF * gy + originX, wy = sinF * gx + cosF * gy + originY;
             if (simulate)
             {
-                float wx = cosF * gx - sinF * gy + originX, wy = sinF * gx + cosF * gy + originY, way = parentRot + figure, s = MathF.Sin(way), c = MathF.Cos(way);
+                float way = parentRot + figure, s = MathF.Sin(way), c = MathF.Cos(way);
                 // the picture was drawn with the weight on it: what counts is how weight now differs from that
                 float weight = 1 + Channels[Rig.GravityChannel], restX = sp.Sag * weight * s, restY = sp.Sag * (weight * c - 1);
-                if (!primed || resting)
+                bool run = Physics == SkelPhysics.Run;
+                if (Carried(i, wx, wy, new Stance { A = run ? restX : 0, B = run ? restY : 0, Way = way }, out var by))
                 {
+                    softX[i] += by.A; prevSoftX[i] += by.A; softY[i] += by.B; prevSoftY[i] += by.B; facing[i] += by.Way; return;
+                }
+                if (!primed || resting || dressing > 0)
+                {
+                    young[i] = dressing > 0 ? Young : 0;
                     vx[i] = vy[i] = softVx[i] = softVy[i] = 0; bool off = Physics == SkelPhysics.Off;
                     prevSoftX[i] = softX[i] = off ? 0 : restX; prevSoftY[i] = softY[i] = off ? 0 : restY;
                 }
                 else
                 {
-                    float nx = (wx - px[i]) / Step, ny = (wy - py[i]) / Step, ax = nx - vx[i], ay = ny - vy[i]; vx[i] = nx; vy[i] = ny;
+                    float nx = (wx - px[i]) / Step, ny = (wy - py[i]) / Step, feels = Feels(i, nx, ny), ax = nx - vx[i], ay = ny - vy[i]; vx[i] = nx; vy[i] = ny;
                     if (Physics != SkelPhysics.Run) { softVx[i] = softVy[i] = 0; if (Physics == SkelPhysics.Off) softX[i] = softY[i] = 0; }
                     else
                     {
                         float ts = MathF.Sin(facing[i] - way), tc = MathF.Cos(facing[i] - way); // the parent turned, the mass did not
                         float x = tc * softX[i] - ts * softY[i], y = ts * softX[i] + tc * softY[i], ux = tc * softVx[i] - ts * softVy[i], uy = ts * softVx[i] + tc * softVy[i];
-                        float w = 2 * MathF.PI * sp.Freq, pull = w * w * Step, drag = 1 / (1 + 2 * sp.Damping * w * Step), g = sp.Swing * Math.Max(0, 1 + Channels[i * Rig.PerBone + Rig.HelperSwing]);
+                        float w = 2 * MathF.PI * sp.Freq, pull = w * w * Step, drag = 1 / (1 + 2 * sp.Damping * w * Step), g = feels * sp.Swing * Math.Max(0, 1 + Channels[i * Rig.PerBone + Rig.HelperSwing]);
                         ux = (ux - g * (c * ax + s * ay) - pull * (x - restX)) * drag; uy = (uy - g * (c * ay - s * ax) - pull * (y - restY)) * drag;
                         softVx[i] = ux; softVy[i] = uy; softX[i] = x + ux * Step; softY[i] = y + uy * Step;
                         // what is drawn stops at max; a hard blow must not keep it waiting there for long

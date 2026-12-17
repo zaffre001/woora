@@ -32,6 +32,7 @@ namespace Skel2D.Cli
         {
             foreach (var h in rig.Helpers)
             {
+                if (!s.Active(rig.Bones[h.Bone])) continue; // belongs to other clothes
                 var b = rig.Bones[h.Bone]; float[] P(Bone q) => new[] { X(s.World[q.Index].X(q.X, q.Y)), Y(s.World[q.Index].Y(q.X, q.Y)) }; var at = P(b); const uint ink = 0x7A3CFF;
                 foreach (int k in h.Needs) { var to = P(rig.Bones[k]); float d = Dist(at, to); for (float u = 10; u < d; u += 7) pen.Circle(at[0] + (to[0] - at[0]) * u / d, at[1] + (to[1] - at[1]) * u / d, 1.4f, ink, 0.7f); }
                 pen.Circle(at[0], at[1], 9, 0xFFFFFF); pen.Circle(at[0], at[1], 7.5f, ink); pen.Circle(at[0], at[1], 4, 0xFFFFFF); pen.Text(at[0] + 11, at[1] - 7, b.Name, ink, 2, 0xFFFFFF);

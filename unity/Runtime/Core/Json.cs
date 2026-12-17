@@ -174,17 +174,22 @@ namespace Skel2D
             if (V is bool b) return b;
             Error($"expected true or false, got {Kind(V)}"); return def;
         }
+        const double Most = 1e9; // past this, distances between points overflow
         /// <summary>A list of exactly n numbers, or null when missing or wrong.</summary>
         public float[] Nums(int n, string what)
         {
             if (V == null) return null;
-            if (V is List<object> a && a.Count == n && a.TrueForAll(x => x is double)) return a.ConvertAll(x => (float)(double)x).ToArray();
+            if (V is List<object> a && a.Count == n && a.TrueForAll(x => x is double))
+            {
+                foreach (double x in a) if (!(Math.Abs(x) <= Most)) { Error($"{x.ToString(CultureInfo.InvariantCulture)} is out of range", $"use -{Most:0}..{Most:0}"); return null; }
+                return a.ConvertAll(x => (float)(double)x).ToArray();
+            }
             Error($"expected {what}, got {Kind(V)}"); return null;
         }
         public List<float[]> Points(int min)
         {
             var r = new List<float[]>();
-            foreach (var it in Items()) { var p = it.Nums(2, "a point [x, y]"); if (p != null) r.Add(p); }
+            foreach (var it in Items()) { var p = it.Nums(2, "a point [x, y]"); if (p != null) r.Add(p); else if (!it.Exists) it.Error("expected a point [x, y], got nothing"); }
             if (V != null && r.Count < min) Error($"needs at least {min} points, got {r.Count}");
             return r;
         }

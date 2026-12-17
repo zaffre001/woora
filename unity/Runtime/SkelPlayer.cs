@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Runtime.InteropServices;
 using UnityEngine;
+using UnityEngine.Events;
 using UnityEngine.Rendering;
 
 namespace Skel2D
@@ -24,10 +25,20 @@ namespace Skel2D
         public float pixelsPerUnit = 100, speed = 1;
         [Tooltip("How much moving this object swings hair and cloth.")] public float inertia = 1;
         [Tooltip("Turning this object swings hair and cloth too, and they hang toward the world's down.")] public bool feelTurning = true;
+        [Tooltip("Called with the name of every event of the clips that play.")] public UnityEvent<string> onEvent = new UnityEvent<string>();
 
         /// <summary>The running figure: Skel.Set("blink", 1), Skel.Play("idle", 0.3f) ...</summary>
         public Skel Skel { get { if (skel == null) Build(); return skel; } }
-        public void Play(string name, float fade = 0.2f) => Skel.Play(name, fade);
+        /// <summary>Start a clip. Lanes above 0 play on top of it: they cover the channels their clip has tracks for, or with add only add to them.</summary>
+        public void Play(string name, float fade = 0.2f, int lane = 0, bool add = false) => Skel.Play(name, fade, lane, add);
+        public void Stop(int lane = 0, float fade = 0.2f) => Skel.Stop(lane, fade);
+        /// <summary>How much a whole lane counts, 0..1.</summary>
+        public void Strength(int lane, float value) => Skel.Strength(lane, value);
+        /// <summary>Skel.Event and Skel.Ended, but these listeners stay when the figure is built again, which makes a new Skel.</summary>
+        public event Action<SkelEvent> Event;
+        public event Action<string, int> Ended;
+        void Heard(SkelEvent e) { Event?.Invoke(e); onEvent?.Invoke(e.Name); }
+        void Done(string clip, int lane) { Ended?.Invoke(clip, lane); }
         public void Set(string name, float value) => Skel.Set(name, value);
         /// <summary>Change one group of clothes. null or "none" takes it off.</summary>
         public void Wear(string group, string option) => Skel.Wear(group, option);
@@ -38,9 +49,16 @@ namespace Skel2D
         /// <summary>Put a bone's pivot at a place in the world, such as a foot on the ground.</summary>
         public void MoveTo(string bone, Vector3 world)
         {
-            var p = transform.InverseTransformPoint(world) * pixelsPerUnit; float x = p.x + Skel.Rig.Width * 0.5f, y = Skel.Rig.Height - p.y;
-            Skel.MoveTo(bone, x, y);
+            ToCanvas(world, out float x, out float y); Skel.MoveTo(bone, x, y);
         }
+        /// <summary>The area of the rig at a place in the world, the one on top, or null.</summary>
+        public string Hit(Vector3 world) { ToCanvas(world, out float x, out float y); return Skel.Hit(x, y); }
+
+        void ToCanvas(Vector3 world, out float x, out float y) { var p = transform.InverseTransformPoint(world) * pixelsPerUnit; x = p.x + Skel.Rig.Width * 0.5f; y = Skel.Rig.Height - p.y; }
+        /// <summary>A canvas point in this object's own space.</summary>
+        internal Vector3 FromCanvas(float x, float y) => new Vector3((x - skel.Rig.Width * 0.5f) / pixelsPerUnit, (skel.Rig.Height - y) / pixelsPerUnit);
+        /// <summary>The figure if it is there now. Does not build it, so a broken one is not tried again every frame.</summary>
+        internal Skel Running => skel;
 
         // Clip.xy: this point in the picture that clips, x = -1 for none. Clip.zw: 0..1 over the clipped picture's own mesh.
         [StructLayout(LayoutKind.Sequential)] struct Vertex { public Vector3 Pos; public Color32 Color; public Vector2 Uv; public Vector4 Clip; }
@@ -51,7 +69,7 @@ namespace Skel2D
 
         Skel skel; Atlas sheet; Mesh mesh; bool stale, arranged; Vector3 last; float angle; int side; // where the object was, and how it was turned, when skel was last told
         bool[] drawable, easy, shown;                          // per layer; easy: clipped in the shader, without the stencil
-        Vertex[] verts; int[] tris; Piece[] pieces; Run[] runs; Material[][] lists; int vertCount, triCount, pieceCount, runCount;
+        Vertex[] verts; int[] tris; Piece[] pieces; Run[] runs; Material[][] lists; int vertCount, triCount, pieceCount, runCount, orderSeen;
         Material[] mats; readonly List<(Shader, Texture2D, Use)> held = new List<(Shader, Texture2D, Use)>();
         static readonly VertexAttributeDescriptor[] Format =
         {
@@ -59,14 +77,16 @@ namespace Skel2D
             new VertexAttributeDescriptor(VertexAttribute.TexCoord0, VertexAttributeFormat.Float32, 2), new VertexAttributeDescriptor(VertexAttribute.TexCoord1, VertexAttributeFormat.Float32, 4)
         };
 
-        void OnEnable() { if (skel == null) { if (rig != null) Build(); } else ResetPhysics(); }
+        void OnEnable() { if (skel == null) { if (rig != null) Build(); } else { GetComponent<MeshFilter>().sharedMesh = mesh; ResetPhysics(); Draw(); } } // Draw: it may have been told things since it was built
         void OnDisable() { Clear(); }
+        void OnDestroy() { Clear(); } // whoever spoke to it while it was off has built it again
         void OnValidate() { stale = true; } // edited in the inspector
 
         void Clear()
         {
             if (mesh != null) { GetComponent<MeshFilter>().sharedMesh = null; Kill(mesh); }
             foreach (var k in held) if (--pool[k].Uses == 0) { Kill(pool[k].Mat); pool.Remove(k); }
+            if (skel != null) { skel.Event -= Heard; skel.Ended -= Done; } // it may be in the middle of telling
             held.Clear(); mesh = null; skel = null;
         }
         static void Kill(UnityEngine.Object o) { if (Application.isPlaying) Destroy(o); else DestroyImmediate(o); }
@@ -83,7 +103,7 @@ namespace Skel2D
                 Debug.LogError($"{name}: page {i} should be {p.Image}, {p.W}x{p.H}" + (t == null ? "" : $", but {t.name} is {t.width}x{t.height}. Pack the atlas again"), this); return;
             }
             if (!r.Ok) return;
-            var s = new Skel(r); if (!string.IsNullOrEmpty(clip)) s.Play(clip);
+            var s = new Skel(r); if (!string.IsNullOrEmpty(clip)) try { s.Play(clip); } catch (ArgumentException e) { Debug.LogError($"{name}: {e.Message}", this); }
             foreach (var o in outfits) try { s.Wear(o.group, string.IsNullOrEmpty(o.option) ? null : o.option); } catch (ArgumentException e) { Debug.LogError($"{name}: {e.Message}", this); }
             last = transform.position; angle = 0; side = 0; Turn(s); s.Settle();
 
@@ -95,15 +115,16 @@ namespace Skel2D
             }
             verts = new Vertex[nv]; tris = new int[nt]; pieces = new Piece[2 * n]; runs = new Run[3 * n]; lists = new Material[3 * n + 1][]; mats = new Material[4 * sheet.Pages.Count]; arranged = false;
             mesh = new Mesh { name = rig.name, hideFlags = HideFlags.HideAndDontSave, indexFormat = nv > 65535 ? IndexFormat.UInt32 : IndexFormat.UInt16 };
-            mesh.MarkDynamic(); mesh.SetVertexBufferParams(nv, Format); GetComponent<MeshFilter>().sharedMesh = mesh;
+            mesh.MarkDynamic(); mesh.SetVertexBufferParams(nv, Format); mesh.SetVertexBufferData(verts, 0, 0, nv); // Unity reads the buffer before the first Draw fills it
+            if (isActiveAndEnabled) GetComponent<MeshFilter>().sharedMesh = mesh; // built while it is off, it is shown once it is on
             var show = GetComponent<MeshRenderer>(); show.shadowCastingMode = ShadowCastingMode.Off; show.receiveShadows = false; show.lightProbeUsage = LightProbeUsage.Off; show.reflectionProbeUsage = ReflectionProbeUsage.Off;
-            skel = s; Draw();
+            skel = s; s.Event += Heard; s.Ended += Done; Draw();
         }
         int PageOf(Layer l) => sheet.Images[l.Image].Page;
         /// <summary>Moves with one bone and never bends, so one matrix says where any point falls in the picture.</summary>
         static bool Rigid(Rig r, Layer l)
         {
-            if (l.Warps.Count > 0 || r.Bones[l.BoneIx[0]].Volume != null) return false;
+            if (l.Warps.Count > 0 || l.Shapes.Count > 0 || r.Bones[l.BoneIx[0]].Volume != null) return false;
             for (int i = 0; i < l.Count; i++) if (l.BoneIx[4 * i] != l.BoneIx[0] || l.Weight[4 * i] < 0.9999f) return false; return true;
         }
 
@@ -126,13 +147,14 @@ namespace Skel2D
 
         // ---- the mesh ----
 
-        /// <summary>Lays out the layers that are drawn, back to front. Needed only when that set changes.</summary>
+        /// <summary>Lays out the layers that are drawn, back to front. Needed only when that set or their order changes.
+        /// The buffers hold any order: at worst every clipped layer brings its own mask, which Build counts, and needs three runs.</summary>
         void Arrange()
         {
-            vertCount = triCount = pieceCount = runCount = 0; int mask = -1; Run off = default; arranged = true;
-            foreach (var l in skel.Rig.Layers)
+            vertCount = triCount = pieceCount = runCount = 0; int mask = -1; Run off = default; arranged = true; var order = skel.DrawOrder; orderSeen = skel.OrderVersion;
+            for (int i = 0; i < order.Count; i++)
             {
-                if (!shown[l.Index]) continue; var m = l.Clip < 0 ? null : skel.Rig.Layers[l.Clip];
+                var l = skel.Rig.Layers[order[i]]; if (!shown[l.Index]) continue; var m = l.Clip < 0 ? null : skel.Rig.Layers[l.Clip];
                 // A clipped layer is drawn on the mesh of the layer that clips it, and the shader multiplies the two alphas.
                 // That needs a rigid layer on the same page. Any other gets a stencil mask, with a harder edge and three more draw calls.
                 int want = m == null || easy[l.Index] ? -1 : m.Index;
@@ -171,7 +193,7 @@ namespace Skel2D
         {
             Turn(Skel); // first: Moved is along the axes the figure has after it
             var d = transform.InverseTransformVector(transform.position - last) * (pixelsPerUnit * inertia); last = transform.position;
-            Skel.Moved(d.x, -d.y); Skel.Update(seconds * speed); Draw();
+            Skel.Moved(d.x, -d.y); Skel.Update(seconds * speed); if (skel != null) Draw(); // a listener may have switched this object off
         }
 
         /// <summary>Tell the springs how far the object has turned about the figure's origin since the last time. False if it has not.</summary>
@@ -195,7 +217,7 @@ namespace Skel2D
         public void Draw()
         {
             foreach (var l in skel.Rig.Layers) { bool on = drawable[l.Index] && skel.Alpha(l) > 0; if (on != shown[l.Index]) { shown[l.Index] = on; arranged = false; } } // alpha is 0 for what is not worn, too
-            if (!arranged) Arrange();
+            if (!arranged || orderSeen != skel.OrderVersion) Arrange();
             float k = 1 / pixelsPerUnit, cx = skel.Rig.Width * 0.5f, h = skel.Rig.Height, x0 = float.MaxValue, y0 = x0, x1 = float.MinValue, y1 = x1;
             for (int i = 0; i < pieceCount; i++)
             {
