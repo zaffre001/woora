@@ -54,7 +54,7 @@ namespace Woora
         void ReadOpening(string name, Node n)
         {
             if (!Name(name, n)) return; int errors = Issues.Count(i => i.Level == "error"); bool Failed() => Issues.Count(i => i.Level == "error") > errors;
-            var form = new Form { Name = name, Opening = true }; int wide = ReadAxes(n, form); var used = new HashSet<Layer>();
+            var form = new Form { Name = name, Opening = true }; int wide = ReadAxes(n, form, 2); var used = new HashSet<Layer>();
             Layer Part(string layer, Node at) { var l = ShapeLayer(layer, at); if (l != null && !used.Add(l)) { at.Error($"layer \"{layer}\" is there twice", "each layer has one part to play in an opening"); return null; } return l; }
 
             // what each layer is, and where its lines run in its own picture
@@ -84,7 +84,7 @@ namespace Woora
             }
             n.Done(); var zero = keys.Find(k => k.A == 0 && k.B == 0);
             if (zero == null && n["keys"].IsArr && !Failed()) n["keys"].Error($"a key at {(wide == 2 ? "[0, 0]" : "0")} is required", "the others are told from it, also when the picture is drawn at another value");
-            form.Stops = new[] { keys.Select(k => k.A).Append(0).Distinct().OrderBy(v => v).ToArray(), keys.Select(k => k.B).Append(0).Distinct().OrderBy(v => v).ToArray() }; int cols = form.Stops[0].Length, rows = form.Stops[1].Length;
+            form.Stops = new[] { keys.Select(k => k.A).Append(0).Distinct().OrderBy(v => v).ToArray(), keys.Select(k => k.B).Append(0).Distinct().OrderBy(v => v).ToArray(), new[] { 0f } }; int cols = form.Stops[0].Length, rows = form.Stops[1].Length;
             if (cols * rows > MaxFormNodes) n["keys"].Error($"{cols} x {rows} looks are too many", $"an opening has up to {MaxFormNodes}, counting those that are put together from a row and a column"); if (Failed()) return;
 
             // every node of the grid: as written, or its column plus its row. Adding up the lines and not the vertices keeps the thickness in these too

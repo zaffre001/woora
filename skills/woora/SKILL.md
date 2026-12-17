@@ -12,7 +12,7 @@ The full format is in `SPEC.md` at the root of the repository. Read section 2 be
 
 ## The loop
 
-1. `woora import art.psd -o hero` (or a folder of PNGs) writes `hero/layers/*.png` and a starter `hero/rig.json`. PNGs that were cropped lose their place on the canvas: set each layer's `at` yourself. From a PSD, masks, opacity, clipping and hidden layers come along; read `lost` and `blendModesLost` in the report and tell the person what is missing.
+1. `woora import art.psd -o hero` (or a folder of PNGs) writes `hero/layers/*.png` and a starter `hero/rig.json`. PNGs that were cropped lose their place on the canvas: set each layer's `at` yourself. From a PSD, masks, opacity, clipping and hidden layers come along; read `lost` and `blendModesLost` in the report and tell the person what is missing. For a Spine export run `woora convert hero.json -o folder` instead, and read `lost` and `compared` before you edit; do not redraw its motion by hand.
 2. Look at the layers, and read joint positions off the picture in pixels. y grows downward.
 3. Edit `rig.json`. Add one thing at a time: bones, then `bind`, then chains, warps, shapes, controls, forms and clips.
 4. `woora review hero/rig.json -o review.png` after an edit. One call checks the format, draws every control and clip in one picture, and measures clips and hair. Fix all errors, and read every warning.

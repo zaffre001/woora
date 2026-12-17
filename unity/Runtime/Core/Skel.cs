@@ -174,6 +174,7 @@ namespace Woora
                 World[i] = m;
             }
             if (lateForms) { PickForms(true, simulate, blend); BendLattices(true, simulate); }
+            if (!simulate && Rig.Forms.Count > 0) { SetForms(false); SetForms(true); }
         }
 
         /// <summary>Where a bone's pivot is now in the picture space of its parent.</summary>

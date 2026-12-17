@@ -60,7 +60,7 @@ namespace Woora.Tests
             Error("no key at 0", Body("{'at':1,'upper':" + Top + "}"), "openings.m.keys", "a key at 0 is required"); Error("lines that cross", Body("{'at':0,'upper':" + Shut + "},{'at':1,'upper':" + Low + ",'lower':" + Top + "}"), "openings.m.keys[1]", "above the upper");
             Error("right to left", Body(keys2.Replace("[[110,150],[150,150],[190,150]]", "[[190,150],[110,150]]")), "openings.m.keys[0].upper", "left to right"); Error("inside without a clip", Body(keys2, "'upper':{'up':" + Shut + "},'inside':{'low':'lower'}"), "openings.m.inside.low", "must be clipped");
             Error("a layer twice", Body(keys2, "'upper':{'up':" + Shut + "},'lower':{'up':" + Shut + "}"), "openings.m.lower.up", "there twice"); Error("no layers", Body(keys2, "'notes':1"), "openings.m", "needs layers"); Error("a wrong side", Body(keys2, "'fill':{'in':{'upper':" + Top + ",'lower':" + Low + "}},'inside':{'tongue':'middle'}"), "openings.m.inside.tongue", "expected \"upper\" or \"lower\"");
-            Error("unknown control", Body(keys2, null, "'opne'"), "openings.m.by", "open"); Error("a name that is taken", Body(keys2).Replace("\"m\":", "\"open\":"), "openings.open", "already used");
+            Error("three controls", Body(keys2, null, "['open','wide','a.x']"), "openings.m.by", "one or two"); Error("unknown control", Body(keys2, null, "'opne'"), "openings.m.by", "open"); Error("a name that is taken", Body(keys2).Replace("\"m\":", "\"open\":"), "openings.open", "already used");
             Ok("a line beside the picture", Load(Body(keys2, "'upper':{'up':[[110,50],[190,50]]}")).Issues.Any(i => i.Message.Contains("leaves the picture")));
         }
     }

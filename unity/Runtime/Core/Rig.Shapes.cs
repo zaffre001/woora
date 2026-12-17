@@ -46,7 +46,7 @@ namespace Woora
             if (l == null) at.Error(name == null ? "a layer name is required" : $"no layer named \"{name}\"", name == null ? null : Names.Hint(name, Layers.Select(x => x.Name))); return l;
         }
         static float Away(Layer l, int i, float x, float y) => MathF.Sqrt(Sq(l.Rest[2 * i] - x) + Sq(l.Rest[2 * i + 1] - y));
-        static float Cell(Layer l) => Math.Max((l.W + 2f) / l.GridX, (l.H + 2f) / l.GridY);
+        static float Cell(Layer l) => l.Written ? Spacing(l) : Math.Max((l.W + 2f) / l.GridX, (l.H + 2f) / l.GridY);
 
         /// <summary>True if anything moves.</summary>
         bool ReadVertices(Node n, Func<Layer, float[]> of)
@@ -55,6 +55,12 @@ namespace Woora
             foreach (var f in n.Fields())
             {
                 var l = ShapeLayer(f.Key, f.Value); var taken = new Dictionary<int, string>(); var items = f.Value.Items(); entries++;
+                if (l != null && l.Written && items.Count > 0 && items[0].IsNum) // every vertex in the order of the mesh
+                {
+                    var d = Flat(f.Value, "how far each vertex goes [dx, dy, dx, dy, ...]"); if (d == null) continue;
+                    if (d.Length != 2 * l.Count) { f.Value.Error($"layer \"{l.Name}\" has {l.Count} vertices, which takes {2 * l.Count} numbers, got {d.Length}"); continue; }
+                    var m = of(l); for (int i = 0; i < d.Length; i++) { m[i] += d[i]; any |= d[i] != 0; } continue;
+                }
                 if (items.Count == 0 && (f.Value.IsArr || !f.Value.Exists)) f.Value.Error("lists no vertex", "[[x, y, dx, dy], ...]");
                 foreach (var item in items)
                 {

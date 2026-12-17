@@ -96,7 +96,7 @@ git clone https://github.com/zaffre001/woora && cd woora
 
 In cmd and PowerShell, write `.\woora.cmd` instead of `./woora`. PowerShell splits values at commas, so quote them: `--show "bones,grid"`.
 
-Start from your own art with `./woora import picture.psd -o folder`. Run `./woora --help` for every command, and `./woora test` for the tests.
+Start from your own art with `./woora import picture.psd -o folder`, or turn Spine exports into rigs with `./woora convert hero.json -o folder`. Run `./woora --help` for every command, and `./woora test` for the tests.
 
 A rig looks like this:
 

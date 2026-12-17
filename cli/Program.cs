@@ -17,6 +17,8 @@ namespace Woora.Cli
         const string Help = @"woora <command> <rig.json> [options]
 
   import <file.psd | folder of PNGs> -o <folder>   write layer PNGs and a starter rig
+  convert <file | folder> ... -o <folder>          turn exports of Spine (.json, .skel) into rigs,
+                                                   all that are in the folder at once; --replace 1 writes over earlier ones
   review <rig>  [--clip a,b]                       check, range, sheet, trace and shake in one go: one report, one
                                                    picture -> review.png
   diff   <before> <after>  [--clip a,b]            what looks or moves differently, and what does not -> diff.png
@@ -49,7 +51,7 @@ Shared options
   --hit x,y            name the area at this place of the canvas (view)";
 
         static Dictionary<string, string> opt = new Dictionary<string, string>();
-        static readonly string[] Known = { "o", "set", "clip", "t", "only", "frames", "points", "gain", "fps", "loops", "crop", "size", "bg", "layers", "hide", "show", "wear", "face", "max", "pad", "pot", "over", "hit", "with" };
+        static readonly string[] Known = { "o", "set", "clip", "t", "only", "frames", "points", "gain", "fps", "loops", "crop", "size", "bg", "layers", "hide", "show", "wear", "face", "max", "pad", "pot", "over", "hit", "with", "replace" };
 
         internal static int Main(string[] argv)
         {
@@ -72,6 +74,7 @@ Shared options
                 switch (pos[0])
                 {
                     case "import": return Import(pos[1]);
+                    case "convert": return Convert(pos.Skip(1).ToList());
                     case "check": return Check(pos[1]);
                     case "info": return Info(pos[1]);
                     case "view": return ViewCmd(pos[1]);
@@ -85,7 +88,7 @@ Shared options
                     case "atlas": return AtlasCmd(pos[1]);
                     case "review": return Review(pos[1]);
                     case "diff": if (pos.Count < 3) throw new Fail("diff needs two rigs: the one before and the one after"); return Diff(pos[1], pos[2]);
-                    default: throw new Fail($"unknown command \"{pos[0]}\". {Names.Hint(pos[0], new[] { "import", "check", "info", "view", "range", "forms", "sheet", "trace", "shake", "video", "looks", "atlas", "review", "diff" })}");
+                    default: throw new Fail($"unknown command \"{pos[0]}\". {Names.Hint(pos[0], new[] { "import", "convert", "check", "info", "view", "range", "forms", "sheet", "trace", "shake", "video", "looks", "atlas", "review", "diff" })}");
                 }
             }
             catch (Exception e) when (e is Fail || e is ArgumentException || e is IOException || e is InvalidDataException || e is UnauthorizedAccessException) { Out(new { error = e.Message }); return 1; }
@@ -185,7 +188,7 @@ Shared options
             if (see) said.Add(("hiddenNote", "layers hidden in the PSD are \"hidden\": true in the rig: not drawn until their .alpha is 1. Delete that to see one"));
             said.Add(("layersBackToFront", list)); Out(new Fields { All = said }); return 0;
         }
-        static string Quote(string s) { var b = new StringBuilder(); Write(b, s, 0); return b.ToString(); }
+        internal static string Quote(string s) { var b = new StringBuilder(); Write(b, s, 0); return b.ToString(); }
 
         static int Info(string path)
         {
@@ -257,7 +260,7 @@ Shared options
                 CheckPlay((a, m, h) => Add(a, m, h)); CheckOrder((a, m, h) => Add(a, m, h)); CheckAreas((a, m, h) => Add(a, m, h)); CheckShapes((a, m, h) => Add(a, m, h)); CheckForms((a, m, h) => Add(a, m, h)); CheckFaces((a, m, h) => Add(a, m, h));
                 foreach (var l in rig.Layers)
                 {
-                    var p = Pic(l.Image); int L = 0, R = 0, T = 0, B = 0;
+                    if (l.Written) continue; var p = Pic(l.Image); int L = 0, R = 0, T = 0, B = 0;
                     for (int y = 0; y < p.H; y++) { if (l.X <= 0 && p.Px[4 * y * p.W + 3] > 128) L++; if (l.X + p.W >= rig.Width && p.Px[4 * (y * p.W + p.W - 1) + 3] > 128) R++; }
                     for (int x = 0; x < p.W; x++) { if (l.Y <= 0 && p.Px[4 * x + 3] > 128) T++; if (l.Y + p.H >= rig.Height && p.Px[4 * ((p.H - 1) * p.W + x) + 3] > 128) B++; }
                     // a long straight run of opaque pixels along the layer's own box means the picture was cut there
@@ -296,7 +299,8 @@ Shared options
         {
             foreach (var l in s.Rig.Layers)
             {
-                if (l.Warps.Count > 0 && !warped) continue; var v = s.Vertices(l); float size = 1; if (s.Motion(l, out var own)) { size = own.A * own.D - own.B * own.C; if (Math.Abs(size) < 0.01f) continue; } int bad = 0; // made larger or turned over as a whole is no fold
+                if ((l.Warps.Count > 0 || l.Written) && !warped) continue; // a written mesh may well fold on purpose, and only who wrote it knows
+                var v = s.Vertices(l); float size = 1; if (s.Motion(l, out var own)) { size = own.A * own.D - own.B * own.C; if (Math.Abs(size) < 0.01f) continue; } int bad = 0; // made larger or turned over as a whole is no fold
                 float wx = 0, wy = 0, least = l.Forms.Any(u => u.Fill) ? -0.5f : 0.15f; // shut, the inside of an opening is flat, and that its lines cross is an error already
                 for (int t = 0; t < l.Tris.Length; t += 3)
                 {

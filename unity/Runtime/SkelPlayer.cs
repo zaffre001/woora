@@ -135,10 +135,10 @@ namespace Woora
             var show = GetComponent<MeshRenderer>(); show.shadowCastingMode = ShadowCastingMode.Off; show.receiveShadows = false; show.lightProbeUsage = LightProbeUsage.Off; show.reflectionProbeUsage = ReflectionProbeUsage.Off;
         }
         int PageOf(Layer l) => sheet.Images[l.Image].Page;
-        /// <summary>Moves with one bone and never bends, so one matrix says where any point falls in the picture.</summary>
+        /// <summary>Moves with one bone and never bends, so one matrix says where any point falls in the picture. A written mesh may show its picture turned or stretched.</summary>
         static bool Rigid(Rig r, Layer l)
         {
-            if (l.Warps.Count > 0 || l.Shapes.Count > 0 || l.Forms.Count > 0 || l.Lattice != null || r.Bones[l.BoneIx[0]].Volume != null) return false;
+            if (l.Written || l.Warps.Count > 0 || l.Shapes.Count > 0 || l.Forms.Count > 0 || l.Lattice != null || r.Bones[l.BoneIx[0]].Volume != null) return false;
             for (int i = 0; i < l.Count; i++) if (l.BoneIx[4 * i] != l.BoneIx[0] || l.Weight[4 * i] < 0.9999f) return false; return true;
         }
 
