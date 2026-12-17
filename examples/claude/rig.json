@@ -123,6 +123,7 @@
     { "name": "nose", "image": "nose.png", "at": [839, 534], "bind": "head" },
     { "name": "mouth", "image": "mouth.png", "at": [826, 557], "bind": "head", "mesh": 3 },
     { "name": "mouth smile", "image": "mouth_smile.png", "at": [821, 551], "bind": "head", "mesh": 3, "hidden": true },
+    { "name": "mouth open", "image": "mouth_open.png", "at": [824, 549], "bind": "head", "mesh": 1.5, "hidden": true },
     { "name": "eyewhite R", "image": "eyewhite_R.png", "at": [776, 499], "bind": "head", "mesh": 4 },
     { "name": "iris R", "image": "iris_R.png", "at": [790, 500], "bind": "irisR", "mesh": 5, "clip": "eyewhite R" },
     { "name": "lash lower R", "image": "lash_lower_R.png", "at": [777, 512], "bind": "head", "mesh": 5 },
@@ -138,6 +139,13 @@
   ],
 
   "warps": {
+    // the mouth is drawn wide open. At 1 the lower lip is up at the upper one, and the mouth is a line
+    "lips": {
+      "from": [[828, 556.2], [829.1, 558.1], [830.7, 561.0], [833.4, 565.3], [837.5, 570.0], [841.5, 571.7], [845.5, 570.0], [849.6, 565.3], [852.3, 561.0], [853.9, 558.1], [855, 556.2]],
+      "to":   [[828, 555.1], [829.1, 555.3], [830.7, 555.6], [833.4, 556.1], [837.5, 556.6], [841.5, 556.8], [845.5, 556.6], [849.6, 556.1], [852.3, 555.6], [853.9, 555.3], [855, 555.1]],
+      "hold": [[828, 553.2], [829.1, 553.4], [830.7, 553.7], [833.4, 554.2], [837.5, 554.7], [841.5, 554.9], [845.5, 554.7], [849.6, 554.2], [852.3, 553.7], [853.9, 553.4], [855, 553.2]],
+      "squash": ["mouth open"]
+    },
     "lidR": {
       "from": [[765, 508], [772, 506], [778, 505], [784, 501], [790, 500], [802, 500], [808, 502], [814, 504], [826, 510]],
       "to":   [[765, 510], [772, 513], [778, 516], [784, 518], [790, 519], [802, 519], [808, 518], [814, 517], [826, 513]],
@@ -153,6 +161,8 @@
   },
 
   "shapes": {
+    // and down to where the calm mouth is, so that it opens both ways
+    "lipsDown": { "layers": ["mouth open"], "points": [[828, 554.2, 0, 5.6], [834.8, 555.4, 0, 6.2], [841.5, 555.9, 0, 6.5], [848.2, 555.4, 0, 6.2], [855, 554.2, 0, 5.6]], "radius": 60 },
     // the calm mouth widens a little, and the smiling one starts as narrow as that
     "smile":  { "layers": ["mouth"], "points": [[828, 559.9, -3, -2], [834.8, 562.3, -1.5, -0.5], [841.5, 563, 0, 0], [848.2, 562.3, 1.5, -0.5], [855, 559.9, 3, -2]], "radius": 24 },
     "purse":  { "layers": ["mouth smile"], "points": [[822.8, 553.1, 4.7, 6.0], [827.2, 556.9, 3.6, 3.4], [833.6, 559.1, 2.0, 2.2], [839.2, 559.5, 0.6, 2.2], [844.9, 556.9, -0.8, 4.5], [851.2, 558.4, -2.4, 2.6], [856.5, 556.9, -3.8, 3.4], [860.6, 553.9, -4.8, 5.2]], "radius": 24 },
@@ -166,6 +176,9 @@
     "happy":  { "range": [0, 1], "drive": { "smile": 1, "cheeks": 0.8, "lidR": 0.1, "lidL": 0.1, "browR.rot": 10, "browR.y": 2, "browL.rot": -13, "browL.y": 1 } },
     // the mouth of the smile is another drawing. Change over while the eyes are shut
     "smileMouth": { "range": [0, 1], "drive": { "mouth smile.alpha": 1, "mouth.alpha": -1 } },
+    // how far the mouth is open, for speech. Hold "shut" at 1 along with it: then the open mouth starts as a line and takes the place of the others at once
+    "talk":   { "range": [0, 1], "drive": { "mouth open.alpha": 10, "mouth.alpha": -10, "mouth smile.alpha": -10, "lips": -1, "lipsDown": -1 } },
+    "shut":   { "range": [0, 1], "drive": { "lips": 1, "lipsDown": 1 } },
     "lookX":  { "range": [-1, 1], "drive": { "irisR.x": 6, "irisL.x": 6 } },
     "lookY":  { "range": [-1, 1], "drive": { "irisR.y": 4, "irisL.y": 4 } },
     "turn":   { "range": [-14, 14], "drive": { "head.x": 0.35, "neck.rot": 0.06 } },
@@ -204,7 +217,7 @@
   "forms": {
     "face look": {
       "by": ["turn", "nod"], "mirror": 841, "radius": 130,
-      "layers": ["face", "nose", "mouth", "mouth smile", "eyewhite R", "iris R", "lash lower R", "lash upper R", "brow R", "eyewhite L", "iris L", "lash lower L", "lash upper L", "brow L"],
+      "layers": ["face", "nose", "mouth", "mouth smile", "mouth open", "eyewhite R", "iris R", "lash lower R", "lash upper R", "brow R", "eyewhite L", "iris L", "lash lower L", "lash upper L", "brow L"],
       "points": {
             "templeR": [762, 455], "templeL": [920, 455], "earR": [767, 507], "earL": [915, 507], "cheekR": [781, 540], "cheekL": [901, 540],
             "jawR": [797, 565], "jawL": [885, 565], "chinR": [819, 578], "chinL": [863, 578], "chin": [841, 588], "browR out": [772, 474],
