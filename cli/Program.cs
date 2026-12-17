@@ -30,7 +30,7 @@ namespace Woora.Cli
   shake  <rig>  [--frames 6] [--clip c --t s]      step, hop and tilt the whole figure: how far hair lags, stretches,
                                                    how often it swings back, how soon it rests -> shake.png
   video  <rig>  --clip c [--fps 30] [--loops 1]    .mp4, .gif, .webm (transparent) or folder/ of PNGs
-  looks  <rig>                                     every outfit side by side -> looks.png
+  looks  <rig>                                     every outfit and every face side by side -> looks.png
   atlas  <rig>  [-o folder] [--max 4096] [--pad 4] all layers on as few pages as possible; --pot 0 packs tighter,
                                                    but Unity then leaves the page uncompressed
 
@@ -41,12 +41,13 @@ Shared options
   --bg <rrggbb|none>   background, default ffffff
   --layers a,b         draw only these layers      --hide a,b   leave these out
   --wear outfit=casual,hat=none                    what to wear
+  --face smile         the expression, or one for each group: eyes=wink,mouth=smile
   --over wave,nod:add  clips on the lanes above --clip, lowest first; :add adds to what is below instead of covering it
   --show bones,names,grid,mesh,volume,ik,helpers,areas,vertices,forms   overlays (view, video)
   --hit x,y            name the area at this place of the canvas (view)";
 
         static Dictionary<string, string> opt = new Dictionary<string, string>();
-        static readonly string[] Known = { "o", "set", "clip", "t", "only", "frames", "points", "gain", "fps", "loops", "crop", "size", "bg", "layers", "hide", "show", "wear", "max", "pad", "pot", "over", "hit" };
+        static readonly string[] Known = { "o", "set", "clip", "t", "only", "frames", "points", "gain", "fps", "loops", "crop", "size", "bg", "layers", "hide", "show", "wear", "face", "max", "pad", "pot", "over", "hit" };
 
         internal static int Main(string[] argv)
         {
@@ -116,6 +117,7 @@ Shared options
             rig = Rig.Load(text, i => Pic(i).Alpha());
             if (strict && !rig.Ok) { Out(new { ok = false, issues = rig.Issues.Select(Show) }); Environment.Exit(1); }
             if (!rig.Ok) return;
+            foreach (var l in rig.Layers) if (l.Cell != null && !pics.ContainsKey(l.Image)) pics[l.Image] = Pic(l.File).Cut(l.Cell.X, l.Cell.Y, l.Cell.W, l.Cell.H);
             raster = new Raster(rig, Pic);
             foreach (var k in new[] { "layers", "hide" })
             {
@@ -179,7 +181,7 @@ Shared options
         static int Info(string path)
         {
             Load(path);
-            Out(new
+            Out(new Both { B = InfoFaces(), A = new
             {
                 canvas = new[] { rig.Width, rig.Height },
                 bones = rig.Bones.Where(b => b.Chain == null && b.Helper == null).Select(b => new { name = b.Name, parent = b.Parent < 0 ? null : rig.Bones[b.Parent].Name, channels = string.Join(" ", Rig.BoneChannels.Take(b.Volume == null ? 5 : 7)) }),
@@ -196,7 +198,7 @@ Shared options
                 points = InfoPoints(),
                 controls = rig.Controls.Where(c => !c.Name.Contains('.')).Select(c => new { name = c.Name, range = new[] { c.Min, c.Max } }),
                 clips = rig.Clips.Values.Select(c => new { name = c.Name, length = c.Length, loop = c.Loop, tracks = string.Join(" ", c.Tracks.Select(t => t.Name)), events = InfoEvents(c), order = InfoOrder(c) })
-            });
+            } });
             return 0;
         }
         static object InfoLayer(Layer l)
@@ -233,7 +235,7 @@ Shared options
                 var said = new HashSet<string>(); Action<string, string, string> By(Skin[] fit) => In(fit, said, (a, m, h) => Add(a, m, h));
                 foreach (var fit in Fittings()) CheckIk(By(fit), fit);
                 CheckSkins((a, m, h) => Add(a, m, h));
-                CheckPlay((a, m, h) => Add(a, m, h)); CheckOrder((a, m, h) => Add(a, m, h)); CheckAreas((a, m, h) => Add(a, m, h)); CheckShapes((a, m, h) => Add(a, m, h)); CheckForms((a, m, h) => Add(a, m, h));
+                CheckPlay((a, m, h) => Add(a, m, h)); CheckOrder((a, m, h) => Add(a, m, h)); CheckAreas((a, m, h) => Add(a, m, h)); CheckShapes((a, m, h) => Add(a, m, h)); CheckForms((a, m, h) => Add(a, m, h)); CheckFaces((a, m, h) => Add(a, m, h));
                 foreach (var l in rig.Layers)
                 {
                     var p = Pic(l.Image); int L = 0, R = 0, T = 0, B = 0;
@@ -450,8 +452,8 @@ Shared options
                     var items = e.Cast<object>().ToList(); bool flat = items.All(x => x == null || x is string || x is float || x is int); string pad = new string(' ', ind + 2);
                     b.Append('['); for (int i = 0; i < items.Count; i++) { if (i > 0) b.Append(flat ? ", " : ","); if (!flat) b.Append('\n').Append(pad); Write(b, items[i], ind + 2); } if (!flat) b.Append('\n').Append(' ', ind); b.Append(']'); return;
             }
-            var ps = o.GetType().GetProperties(); bool top = ind == 0; string q = new string(' ', ind + 2); b.Append('{');
-            for (int i = 0; i < ps.Length; i++) { if (i > 0) b.Append(top ? "," : ", "); if (top) b.Append('\n').Append(q); b.Append('"').Append(ps[i].Name).Append("\": "); Write(b, ps[i].GetValue(o), ind + 2); }
+            var ps = FieldsOf(o).ToList(); bool top = ind == 0; string q = new string(' ', ind + 2); b.Append('{');
+            for (int i = 0; i < ps.Count; i++) { if (i > 0) b.Append(top ? "," : ", "); if (top) b.Append('\n').Append(q); b.Append('"').Append(ps[i].name).Append("\": "); Write(b, ps[i].value, ind + 2); }
             if (top) b.Append('\n'); b.Append('}');
         }
     }

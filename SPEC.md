@@ -23,7 +23,7 @@ A runtime that moves a layered 2D picture with bones. Its purpose is to let **an
   "canvas": [1280, 1280],
   "images": "layers",            // folder, relative to this file
   "bones": {...}, "helpers": {...}, "chains": {...}, "layers": [...],
-  "ik": {...}, "skins": {...}, "areas": {...}, "points": {...},
+  "ik": {...}, "skins": {...}, "faces": {...}, "areas": {...}, "points": {...},
   "warps": {...}, "shapes": {...}, "controls": {...}, "forms": {...}, "clips": {...}
 }
 ```
@@ -106,6 +106,7 @@ The bones are named `lockR_1` to `lockR_5`. Bend one link with `lockR_2.rot`. Th
   - `base` + `zones`: `{"shoulderR": [x, y, rx, ry]}`. The centre of the ellipse follows that bone, the outside follows base. With `limb`, it is laid on top.
 - **depth**: a single number is the distance in front (+) of or behind (-) the surface of the face. `dome` is how much it follows the curve of the surface: 1 is the front, 0 flat, -1 the back.
 
+- **cell**: shows one part of a sheet instead of the whole picture: `"grid": [4, 2], "cell": 5` or `"cell": [x, y, width, height]` (2.14).
 - **hidden**: for a second drawing of the same part. One drawing of an arm turns well by some 30 degrees. Folded much further it looks like a hose, and it can never point at the viewer. So draw the raised arm too, give it its own bones, mark it `hidden`, and change over with a control while the arm moves fast:
 
 ```jsonc
@@ -479,11 +480,59 @@ Physics can move a form too, in two ways.
 
 A face that turns: the far cheek and the features go the same way, the near side gets wider, and the outline must go far enough to keep the far eye inside. Move the chin less than the nose. Let the whole head shift a little too (`"drive": { "head.x": 0.35 }`), so that the hair at the back follows.
 
+### 2.14 faces: expressions by name
+
+Expressions are chosen by name, as outfits are. The drawings can come from a facial sheet, one picture with a grid of faces, eyes or mouths, without cutting it up.
+
+```jsonc
+"layers": [
+  ...
+  { "name": "mouth",       "image": "mouths.png", "grid": [4, 2], "cell": 1, "at": [816, 545], "bind": "head" },   // the cell at the top left
+  { "name": "mouth smile", "image": "mouths.png", "grid": [4, 2], "cell": 2, "at": [816, 545], "bind": "head" },
+  { "name": "mouth angry", "image": "mouths.png", "cell": [100, 0, 50, 30], "at": [816, 545], "bind": "head" }     // or a rectangle of the sheet
+],
+"faces": {
+  "face": {                          // a group. One expression of each group shows at a time
+    "fade": 0.2,                     // optional: seconds a change takes. Default 0.2
+    "blink": "blink",                // optional: the control that shuts the eyes while drawings change
+    "options": {
+      "neutral": ["mouth"],          // a list alone is what to show
+      "smile": { "show": ["mouth smile"], "set": { "happy": 1 } },
+      "angry": { "show": ["mouth angry"], "hide": ["blush"], "set": { "browR.rot": 12, "puff": 0.4 } }
+    }
+  }
+},
+"clips": {
+  "greet": { "length": 3, "faces": [[0.4, "smile"], [2.4, "neutral"]], "tracks": {...} }
+}
+```
+
+**A cell of a sheet**
+- `grid` is `[columns, rows]`, and `cell` counts from 1 at the top left, to the right and then down. Without a grid, `cell` is `[x, y, width, height]` in pixels of the sheet. If the sheet cannot be divided evenly, some cells are a pixel larger.
+- Such a layer is in every way like one whose picture is a file with only that cell. `at` is where the top left corner of the cell goes, so drawings that sit alike in their cells get the same `at`. An atlas holds only the cells in use, each once.
+
+**Expressions**
+- `show` and `hide` mean the same as in `skins` (2.8): a layer listed in the `show` of any expression is visible only with that expression, and `hide` wins. Do not mark it `hidden`.
+- `set` holds controls, shapes, warps and channels at values, which are added to what the clip does, as with `Set`. The value of a control stays inside its `range`.
+- `neutral` is the expression at the start, in every group. Without an option of that name it is the picture as drawn. `default` names another one to start with.
+- Groups such as `eyes` and `mouth` are independent. A name that several groups have changes all of them.
+
+**Changing**
+- Values go over from one expression to the next during `fade`. **Drawings do not cross-fade: they change half way through it.** An alpha under `set` does fade, which is right for a blush but not for a mouth.
+- With `blink`, the control goes to its highest value over the last 0.1 s before the drawings change, stays there for 0.05 s and goes back over 0.2 s. It does nothing when no drawing changes or `fade` is 0.
+- In code: `skel.Face("smile")`, or `skel.Face("wink", "eyes", fade: 0.1f)` for one group. It shows from the next `Update` and stays until it is changed. `Face("neutral")` makes every group neutral, and `Face(null)` leaves the expression to the clips. `skel.FaceNow()` is the name of what is drawn now.
+
+**In a clip**
+- A key is `[time, expression]` or `[time, expression, fade]`, and holds until the next. `{ "eyes": "wink" }` in place of the name speaks to one group. `null` gives the expression back to the lane below, or to the default.
+- The change begins at the time of the key and is over before the next key of the group. Before the first key, a loop has the expression of its last key, and a clip that does not loop has no say.
+- The picture at a time is the same whether it was played up to or jumped to, and loops close.
+- The game's `Face` covers the clips. Among clips, values are shared out like those of tracks, and for drawings the highest lane with a say decides, as with `order` (2.6.3). An expression takes the place of the one below also in a lane played with `add`. When one clip replaces another, the drawings change half way without a blink.
+
 ## 3. Order of computation
 
 Each step (1/120 s) does the following.
 
-1. Evaluates the clips to get the values of controls and channels. On each lane the clips that are changing over are blended, and the lanes are stacked from the lowest up. Whatever is off in the current outfit loses its channel values.
+1. Evaluates the clips to get the values of controls and channels. On each lane the clips that are changing over are blended, and the lanes are stacked from the lowest up. What `Set` and the expressions hold is added. Whatever is off in the current outfit loses its channel values.
 2. Finds where each form is on its grid, taking one step of its `spring` if it has one, then computes bone matrices, parents first. A form first moves the pivots it lists. If the parent has a volume, the child's pivot is pushed along with it.
    A helper is computed after every bone it follows. The order is: position and scale of `react` → `bend` → `place` → `spring` → `rotate` → `aim` → angle of `react` and its own `rot`.
 3. For an IK limb, computes the target first, then the angles and the lengthening of both bones together when the first bone's turn comes. Children of a lengthened bone inherit its position but not its size.
@@ -515,6 +564,8 @@ skel.OutOfReach(ik)                               // pixels by which the target 
 skel.Lengthened(ik)                               // how much longer it is. 0 is the original length, 0.5 is 1.5 times
 skel.Wear("outfit", "casual")                     // null or "none" takes it off. Bones and physics that come with it follow at the next Update
 skel.Worn("outfit"); skel.Visible(layer); skel.Active(bone) // Active: whether a bone or IK moves in the current outfit
+skel.Face("smile")                                // an expression (2.14). Also one group and a time: Face("wink", "eyes", 0.1f). null leaves it to the clips
+skel.FaceNow()                                    // the expression that is drawn now. With several groups, name one: FaceNow("eyes")
 skel.Vertices(layer)                              // array of xy in canvas pixels
 skel.DrawOrder; skel.OrderVersion                 // layer numbers from back to front. OrderVersion grows with every change
 skel.Hit(x, y)                                    // name of the topmost area there, or null. For one area: Inside("head", x, y)
@@ -530,7 +581,7 @@ The `unity/` folder is the package as it is. The core source is inside it, and t
 2. Copy `rig.json` and the layer folder under `Assets`. The files made by `woora atlas` can go in instead of the layers.
 3. Select `rig.json` and choose **Assets > Woora > Make Prefab**. If the layers are there, the atlas is packed anew. Running it again keeps the values set on the prefab. Without a window, use `-executeMethod Woora.EditorTools.SkelImport.FromCommandLine -wooraRig Assets/Name/rig.json`.
 
-On the prefab's `SkelPlayer`, call `Play("idle")`, `Set("blink", 1)`, `Wear("outfit", "navy")` and `MoveTo("footR", world position)`. If you change `rig` while playing, call `Build()`. The origin is the bottom centre of the canvas. Set what is worn at first in `outfits` in the inspector.
+On the prefab's `SkelPlayer`, call `Play("idle")`, `Set("blink", 1)`, `Wear("outfit", "navy")` and `MoveTo("footR", world position)`. If you change `rig` while playing, call `Build()`. The origin is the bottom centre of the canvas. Set what is worn at first in `outfits` in the inspector, and the first expression in `faces`, which covers those of the clips; `Face("smile")` changes it.
 
 - **Lanes**: `Play("wave", 0.2f, lane: 1)`, `Stop(1)`, `Strength(1, 0.5f)`. Without a time, `Play` and `Stop` take 0.2 s.
 - **Events**: connect `onEvent` in the inspector (it gets only the name), or listen to `Event` and `Ended` in code. Use those of `SkelPlayer`, not of `Skel`: they stay connected when the rig is built again.
@@ -555,6 +606,7 @@ When the object is moved or turned, hair lags, then hangs toward the bottom of t
 
 - `pad` pixels around each picture are left free, and transparent areas take the colour of the nearest opaque one, so no dark fringe appears at the edges.
 - `cells` are the cells of the mesh grid that contain picture (one bit each, in hexadecimal). The first cell is the highest bit of the first digit. This lets Unity build the same mesh without reading the texture. When layers with different grids share a picture, it is packed once and the other grids go in `"layers": { "name": { "grid", "cells" } }`.
+- A cell of a sheet (2.14) is listed under a name of its own, such as `mouths.png/4x2/5` or `mouths.png/100,0,50,30`.
 - Visible layers are gathered in order into one mesh. With a one-page atlas, one figure is one draw call.
 - For `clip`, the mesh of the cutting layer carries the coordinates of the cut layer, and the shader multiplies the alpha. If the cut layer is fixed to a single bone without a volume and has no warp, shape or form, it is cut as smoothly as in the command-line renderer. Otherwise it is cut with a stencil: the edge is hard and there are about four more draw calls. Give each iris its own bone.
 - `blend`: `add` shares the draw call of the normal layers around it, so it costs nothing. `multiply` and `screen` need a blend state of their own: layers of the same mode that follow each other are one draw call, and the layers after them start another. One shadow in the middle of a figure makes three draw calls out of one, two shadows in a row still three.
@@ -576,16 +628,16 @@ When the object is moved or turned, hair lags, then hangs toward the bottom of t
 | `woora trace rig.json --clip idle` | gives the range, speed and loop seam of bone tips as numbers and a picture of their paths |
 | `woora shake rig.json` | moves the whole figure and gives the response of the hair as numbers and a picture |
 | `woora video rig.json --clip idle -o idle.mp4` | makes a video (`.mp4`, `.webm` with transparency, `.gif`) or, for `-o folder/`, a set of transparent PNGs. `--show` draws the same overlays as in `view` |
-| `woora looks rig.json` | draws every outfit of each group in one picture |
+| `woora looks rig.json` | draws every outfit and every expression of each group in one picture |
 | `woora atlas rig.json` | packs the layers into an atlas |
 
-Every command that draws accepts `--wear outfit=casual,hat=none`. `--show ik` marks limbs and targets, `--show helpers` the helper joints and the bones they follow, `--show areas` the areas and points, `--show vertices` the mesh vertices, and `--show forms` the points of the forms. What is off in the current outfit is not drawn.
+Every command that draws accepts `--wear outfit=casual,hat=none` and `--face smile`, or for each group `--face eyes=wink,mouth=smile`. `--show ik` marks limbs and targets, `--show helpers` the helper joints and the bones they follow, `--show areas` the areas and points, `--show vertices` the mesh vertices, and `--show forms` the points of the forms. What is off in the current outfit is not drawn.
 
-Commands that use a clip accept `--over wave,nod:add` for clips on lanes 1, 2 and so on. `view --hit 320,160` names the area at that place. `trace` and `info` give the times of events; `info` also gives the times of `order` keys and the `with` of each option.
+Commands that use a clip accept `--over wave,nod:add` for clips on lanes 1, 2 and so on. `view --hit 320,160` names the area at that place. `trace` and `info` give the times of events; `info` also gives the times of `order` keys and the `with` of each option, and for rigs that use them the cells of sheets and the faces.
 
-`review` is the quickest way to look at a whole rig. Its picture shows the rest pose, every control at both ends, each shape that no control moves, the corners of forms with two controls, the outermost looks of a swing, the peak of each shake and eight moments of every clip. The report has the issues of `check`, the points that move most in each clip, and for each chain the shake that moves it most. It looks at one outfit: choose it with `--wear`. `notWorn` names chains that move only in other clothes. Narrow it with `--clip idle,wave`. Use the single commands to look closer.
+`review` is the quickest way to look at a whole rig. Its picture shows the rest pose, every control at both ends, each shape that no control moves, the corners of forms with two controls, every expression, the outermost looks of a swing, the peak of each shake and eight moments of every clip. The report has the issues of `check`, the points that move most in each clip, and for each chain the shake that moves it most. It looks at one outfit: choose it with `--wear`. `notWorn` names chains that move only in other clothes. Narrow it with `--clip idle,wave`. Use the single commands to look closer.
 
-`diff` compares two rigs with the same canvas at rest, with every control at both ends, in every outfit, and at 24 moments of every clip. Controls, clips and shakes are also tried in the clothes that have a `with`. The same rig always moves the same way, so every difference comes from the edit.
+`diff` compares two rigs with the same canvas at rest, with every control at both ends, in every outfit, with every expression, and at 24 moments of every clip. Controls, clips and shakes are also tried in the clothes that have a `with`. The same rig always moves the same way, so every difference comes from the edit.
 
 - `changed`: poses and clips that differ, with the worst moment, the share of pixels, the box around them, and the layers that moved and how far (px). `unchanged` lists the rest
 - `swings`: chains that answer a shake differently, as [before, after]
@@ -593,6 +645,7 @@ Commands that use a clip accept `--over wave,nod:add` for clips on lanes 1, 2 an
 - `forms`: forms that now follow something else or have another `spring`, as [before, after]
 - `added`, `removed`, `newPictures`, `clipLengths`: what is in only one of the rigs, layers with another picture, and clips that have another length or loop differently
 - `notComparable`: layers whose mesh changed, so only their pixels are compared
+- `faceSettings`: groups of faces whose `default`, `fade` or `blink` changed. Left out when there are none
 - A layer counts as moved from 0.05 px, and a pixel as different from 3 steps of 255. Things that happen only between the 24 moments can be missed
 
 Pictures missing next to one rig are taken from the other, so the version before an edit can be a lone file: `git show HEAD:hero/rig.json > before.json`, then `woora diff before.json hero/rig.json`.
@@ -613,6 +666,7 @@ Rigging problems that `check` finds: loops that do not close, layers that fold o
 - `areas`: areas off the canvas and outlines that cross themselves
 - `shapes`: those that fold at 1, that move nothing, that push farther than their points, and points closer together than the mesh
 - `forms`: looks that fold (also those that are a sum), keys that their control never reaches, keys for a swing that no clip and no shake gets half way to, layers that the form never moves, and points closer together than the mesh
+- `faces`: expressions that fold, that change nothing or that show a layer which stays invisible, a `blink` that is never used, and keys of a clip that change nothing. Layers that can never be seen are looked for in clothes and faces together
 - `with`: outfits in which a layer shows while the bone that moves it is off. Clips and controls are also tried in the clothes that have a `with`
 
 The examples are `examples/claude` (one clip for each big feature, on one picture), `danmu` (physics, outfits, and helpers for brows, shoulders, collar and sleeves), `examples/walker` (walking with IK), `examples/bear` (helpers) and `examples/robot` (lanes, events, drawing order, areas and points, outfits with bones, arms that lengthen, and shapes).

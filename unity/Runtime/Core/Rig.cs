@@ -79,6 +79,8 @@ namespace Woora
     public sealed class Layer
     {
         public string Name, Image; public int Index, W, H; public float X, Y;
+        /// <summary>Where the picture comes from: File is the file. Image is the name of the picture in an atlas, which is the file too unless the layer shows one Cell of it.</summary>
+        public string File; public Cell Cell;
         public Depth Depth; public int Clip = -1; public int AlphaChannel;
         /// <summary>Another drawing of a part, like a raised arm: not seen until its alpha channel goes up to 1.</summary>
         public bool Hidden;
@@ -176,9 +178,10 @@ namespace Woora
 
         readonly Dictionary<string, Node> names = new Dictionary<string, Node>();
 
-        public static Rig Load(string json, Func<string, AlphaImage> images)
+        /// <summary>images gives the picture of a file. With cut it is asked for Layer.Image instead, so that a cell of a sheet comes by itself.</summary>
+        public static Rig Load(string json, Func<string, AlphaImage> images, bool cut = false)
         {
-            var r = new Rig();
+            var r = new Rig { cut = cut };
             object doc;
             try { doc = Json.Parse(json); }
             catch (FormatException e) { r.Issues.Add(new Issue { Level = "error", Path = "", Message = "not valid JSON: " + e.Message }); return r; }
@@ -222,6 +225,7 @@ namespace Woora
             foreach (var k in n["controls"].Fields()) ReadControl(k.Key, k.Value);
             foreach (var k in n["forms"].Fields()) ReadForm(k.Key, k.Value);
             n["forms"].Done();
+            ReadFaces(n["faces"]);
             foreach (var k in n["clips"].Fields()) ReadClip(k.Key, k.Value);
             n["notes"].Str(); // free text for whoever edits the file
             n.Done();
@@ -335,7 +339,7 @@ namespace Woora
             var at = n["at"].Nums(2, "a point [x, y]"); if (at != null) { l.X = at[0]; l.Y = at[1]; } else if (!n["at"].Exists) n["at"].Error("at [x, y] (top left corner) is required");
             float step = n["mesh"].Num(0, 0, 400); var bind = n["bind"]; l.Hidden = n["hidden"].Bool(false); l.Blend = ReadBlend(n["blend"]);
             AlphaImage img = null;
-            try { img = images(l.Image); } catch (Exception e) { n["image"].Error($"cannot read \"{l.Image}\": {e.Message}"); }
+            try { img = Picture(l, n, images); } catch (Exception e) { n["image"].Error($"cannot read \"{(cut ? l.Image : l.File)}\": {e.Message}"); }
             Layers.Add(l);
             var held = ReadBind(bind);
             n.Done();
@@ -565,7 +569,7 @@ namespace Woora
                     c.Tracks.Add(tr.For(names[i], targets[i], stagger < 0 ? (i + 1 - names.Length) * stagger : i * stagger));
                 }
             }
-            ReadEvents(c, n); ReadOrder(c, n); n.Done(); Clips[name] = c;
+            ReadEvents(c, n); ReadOrder(c, n); ReadFaceKeys(c, n["faces"]); n.Done(); Clips[name] = c;
         }
 
         static void ReadTrack(Track t, Node n, Clip c)

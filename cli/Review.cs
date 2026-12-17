@@ -42,7 +42,7 @@ namespace Woora.Cli
                 {
                     var s = new Skel(rig); Clothe(s); SetAll(s, e); s.Settle();
                     return (e.Length == 0 ? "at rest" : Label(e), raster.Draw(s, v, bg));
-                }).ToList(),
+                }).Concat(FaceCells(v, bg)).ToList(),
                 () => clipped = Together(clips, c =>
                 {
                     // as trace measures it, and a picture at every eighth

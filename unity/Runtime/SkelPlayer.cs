@@ -14,6 +14,7 @@ namespace Woora
     public sealed class SkelPlayer : MonoBehaviour
     {
         [Serializable] public struct Outfit { public string group; [Tooltip("Empty or none: wear nothing.")] public string option; }
+        [Serializable] public struct Expression { public string face, group; }
 
         public TextAsset rig;
         [Tooltip("atlas.json, written by Assets > Woora > Make Prefab or by woora atlas.")] public TextAsset atlas;
@@ -21,6 +22,7 @@ namespace Woora
         public Shader shader;
         public string clip = "";
         [Tooltip("What to wear at the start, where it differs from the rig's defaults.")] public Outfit[] outfits = new Outfit[0];
+        [Tooltip("The expression at the start. An empty group means every group that has it. It covers what the clips do with that group; leave the list empty to see the default face of the rig and those of the clips.")] public Expression[] faces = new Expression[0];
         public Color tint = Color.white;
         public float pixelsPerUnit = 100, speed = 1;
         [Tooltip("How much moving this object swings hair and cloth.")] public float inertia = 1;
@@ -42,6 +44,8 @@ namespace Woora
         public void Set(string name, float value) => Skel.Set(name, value);
         /// <summary>Change one group of clothes. null or "none" takes it off.</summary>
         public void Wear(string group, string option) => Skel.Wear(group, option);
+        /// <summary>Change the expression, in every group that has one of this name or in one group. "neutral" is the picture as drawn, and null leaves it to the clips. Without a time it takes as long as the rig says.</summary>
+        public void Face(string name, string group = null, float fade = -1) => Skel.Face(name, group, fade);
         /// <summary>Run, Hold (chains keep the shape they have now) or Off (chains are stiff).</summary>
         public SkelPhysics Physics { get => Skel.Physics; set => Skel.Physics = value; }
         /// <summary>Put hair and cloth to rest where the object is now. Call it after a teleport, which is then not felt.</summary>
@@ -106,6 +110,7 @@ namespace Woora
             if (!r.Ok) return;
             var s = new Skel(r); if (!string.IsNullOrEmpty(clip)) try { s.Play(clip); } catch (ArgumentException e) { Debug.LogError($"{name}: {e.Message}", this); }
             foreach (var o in outfits) try { s.Wear(o.group, string.IsNullOrEmpty(o.option) ? null : o.option); } catch (ArgumentException e) { Debug.LogError($"{name}: {e.Message}", this); }
+            foreach (var f in faces) if (!string.IsNullOrEmpty(f.face)) try { s.Face(f.face, string.IsNullOrEmpty(f.group) ? null : f.group, 0); } catch (ArgumentException e) { Debug.LogError($"{name}: {e.Message}", this); }
             last = transform.position; angle = 0; side = 0; Turn(s); s.Settle();
 
             int n = r.Layers.Count, nv = 0, nt = 0; drawable = new bool[n]; easy = new bool[n]; shown = new bool[n];

@@ -11,8 +11,8 @@ namespace Woora.Cli
 
         /// <summary>What a group wears in normal use. Nothing counts when it is the default, or when it is the only other choice;
         /// a group that starts dressed and has several options is taken to always wear one of them.</summary>
-        static List<Skin> Choices(SkinGroup g) { var c = new List<Skin>(g.Options); if (g.Default < 0 || c.Count == 1) c.Add(Bare); return c; }
-        static Skin Usual(SkinGroup g) => g.Default < 0 ? Bare : g.Options[g.Default];
+        static List<Skin> Choices(SkinGroup g) { if (g is FaceGroup f) return (f.Options.Any(o => o.Name == Plain.Name) ? f.Options : f.Options.Prepend(Plain)).ToList(); var c = new List<Skin>(g.Options); if (g.Default < 0 || c.Count == 1) c.Add(Bare); return c; }
+        static Skin Usual(SkinGroup g) => g.Default < 0 ? g is FaceGroup ? Plain : Bare : g.Options[g.Default];
         static bool Shows(Skin o, Layer l) => Array.IndexOf(o.Show, l.Index) >= 0;
         static bool Hides(Skin o, Layer l) => Array.IndexOf(o.Hide, l.Index) >= 0;
 
@@ -30,6 +30,7 @@ namespace Woora.Cli
         static void Clothe(Skel s)
         {
             foreach (var p in List("wear") ?? new string[0]) { var kv = p.Split('='); if (kv.Length != 2) throw new Fail($"--wear expects group=option, got \"{p}\""); s.Wear(kv[0].Trim(), kv[1].Trim()); }
+            FaceOption(s);
         }
 
         // ---- what an option brings: a number below the count of bones is a bone, helper or the first link of a chain, the rest are limbs ----
@@ -55,7 +56,11 @@ namespace Woora.Cli
             return m;
         }
 
-        static string Wearing(List<SkinGroup> groups, Skin[] outfit) => string.Join(",", groups.Select((g, i) => (g, o: outfit[i])).Where(p => p.o != Usual(p.g)).Select(p => $"{p.g.Name}={p.o.Name}"));
+        static string Wearing(List<SkinGroup> groups, Skin[] outfit)
+        {
+            string Of(bool face) => string.Join(",", groups.Select((g, i) => (g, o: outfit[i])).Where(p => p.g is FaceGroup == face && p.o != Usual(p.g)).Select(p => $"{p.g.Name}={p.o.Name}"));
+            string wear = Of(false), on = Of(true); return on == "" ? wear : (wear == "" ? "" : wear + " and ") + "the face " + on;
+        }
 
         /// <summary>Moving what is off shows nothing, and leaves the reader guessing why.</summary>
         static void MustMove(Skel s, string name, string option)
@@ -89,7 +94,7 @@ namespace Woora.Cli
         static void CheckSkins(Action<string, string, string> add) => CheckSkins(rig, add);
         internal static void CheckSkins(Rig rig, Action<string, string, string> add)
         {
-            var groups = rig.SkinGroups; var choices = groups.Select(Choices).ToList();
+            var groups = rig.FaceGroups.Count == 0 ? rig.SkinGroups : rig.SkinGroups.Concat(rig.FaceGroups).ToList(); var choices = groups.Select(Choices).ToList(); int clothes = rig.SkinGroups.Count; // faces show and hide layers as clothes do
             bool OnlyWorn(Layer l) => groups.Any(g => g.Options.Any(o => Shows(o, l)));
 
             foreach (var l in rig.Layers)
@@ -106,18 +111,19 @@ namespace Woora.Cli
                 add("layers." + l.Name, $"the layer is visible while \"{m.Name}\", which it clips to, is hidden: {(wear == "" ? "in the default outfit" : "with " + wear)}", "show and hide the two together");
             }
 
-            CheckBrought(rig, choices, OnlyWorn, add, out var matters);
+            CheckBrought(rig, choices.Take(clothes).ToList(), l => rig.SkinGroups.Any(g => g.Options.Any(o => Shows(o, l))), add, out var matters);
             for (int g = 0; g < groups.Count; g++)
                 for (int k = 0; k < groups[g].Options.Count; k++)
                 {
-                    var o = groups[g].Options[k]; string at = $"skins.{groups[g].Name}.options.{o.Name}"; var others = choices.Where((_, i) => i != g).ToList();
+                    var o = groups[g].Options[k]; bool face = g >= clothes; string at = $"{(face ? "faces" : "skins")}.{groups[g].Name}.options.{o.Name}"; var others = choices.Where((_, i) => i != g).ToList();
                     // showing matters if the other groups can leave the layer out, hiding if it can be there without this option
                     bool real = o.Show.Any(i => others.All(c => c.Any(x => !Shows(x, rig.Layers[i]) && !Hides(x, rig.Layers[i]))))
                              || o.Hide.Any(i => others.All(c => c.Any(x => !Hides(x, rig.Layers[i]))) && (!OnlyWorn(rig.Layers[i]) || others.Any(c => c.Any(x => Shows(x, rig.Layers[i])))))
-                             || matters(g, o);
+                             || (face ? o is Face f && f.Holds.Length > 0 : matters(g, o));
+                    if (!real && face) { add(at, "the expression changes nothing: it looks the same as the picture as drawn", "name the layers it shows or hides, or the controls it sets"); continue; }
                     if (!real) { add(at, "the option changes nothing: it looks the same as wearing none", Brought(rig, o).Any() ? "no layer that can be seen with it is bound to what it brings" : o.Show.Length + o.Hide.Length == 0 ? "name the layers it shows or hides" : "its layers look the same without it"); continue; }
-                    var twin = groups[g].Options.Take(k).FirstOrDefault(x => new HashSet<int>(x.Show).SetEquals(o.Show) && new HashSet<int>(x.Hide).SetEquals(o.Hide) && new HashSet<int>(Brought(rig, x)).SetEquals(Brought(rig, o)));
-                    if (twin != null) add(at, $"the option changes nothing: it looks the same as \"{twin.Name}\"", null);
+                    var twin = groups[g].Options.Take(k).FirstOrDefault(x => new HashSet<int>(x.Show).SetEquals(o.Show) && new HashSet<int>(x.Hide).SetEquals(o.Hide) && new HashSet<int>(Brought(rig, x)).SetEquals(Brought(rig, o)) && SameHolds(x, o));
+                    if (twin != null) add(at, $"the {(face ? "expression" : "option")} changes nothing: it looks the same as \"{twin.Name}\"", null);
                 }
         }
         static int Changes(List<SkinGroup> groups, Skin[] outfit) => outfit.Where((o, i) => o != Usual(groups[i])).Count();
@@ -196,21 +202,21 @@ namespace Woora.Cli
 
         static int Looks(string path)
         {
-            Load(path); if (rig.SkinGroups.Count == 0) throw new Fail("the rig has no skins, so there is nothing to compare; use view");
+            Load(path); if (rig.SkinGroups.Count + rig.FaceGroups.Count == 0) throw new Fail("the rig has no skins, so there is nothing to compare; use view");
             var s = Posed(false); float at = Num("t", 0, 0, 3600); s.Settle(at); // one pose for every cell: clothes do not move it, unless they bring something that moves
-            var all = rig.SkinGroups.Select(g => (group: g, options: Choices(g))).ToList(); int cols = Math.Min(6, all.Max(a => a.options.Count));
+            var all = rig.SkinGroups.Concat(rig.FaceGroups).Select(g => (group: g, options: Choices(g))).ToList(); int cols = Math.Min(6, all.Max(a => a.options.Count));
             var rows = new List<(SkinGroup group, List<Skin> options)>(); foreach (var (g, o) in all) for (int i = 0; i < o.Count; i += cols) rows.Add((g, o.Skip(i).Take(cols).ToList()));
             var v = Frame(300); int w = v.PxW, h = v.PxH; var sheet = new Picture(cols * (w + 6) - 6, rows.Count * (h + 24)); var pen = new Pen(sheet); pen.Fill(0x303030);
             for (int r = 0; r < rows.Count; r++)
             {
-                var (g, options) = rows[r]; string before = s.Worn(g.Name);
+                var (g, options) = rows[r]; bool face = g is FaceGroup; string before = face ? null : s.Worn(g.Name);
                 for (int i = 0; i < options.Count; i++)
                 {
-                    s.Wear(g.Name, options[i].Name); if (Brings(rig)) s.Settle(at); int x = i * (w + 6), y = r * (h + 24); pen.Paste(raster.Draw(s, v, Bg()), x, y + 20);
+                    if (face) s.Face(options[i].Name, g.Name, 0); else s.Wear(g.Name, options[i].Name); if (face || Brings(rig)) s.Settle(at); int x = i * (w + 6), y = r * (h + 24); pen.Paste(raster.Draw(s, v, Bg()), x, y + 20);
                     string label = $"{g.Name} = {options[i].Name}"; int size = Pen.Width(label, 2) <= w - 8 ? 2 : 1; label = label.Substring(0, Math.Min(label.Length, Math.Max(1, (w - 4) / 6)));
                     pen.Text(x + 4, y + (size == 2 ? 4 : 8), label, 0xFFFFFF, size);
                 }
-                s.Wear(g.Name, before);
+                if (face) { s.Face(null, g.Name, 0); FaceOption(s); s.Settle(at); } else s.Wear(g.Name, before);
             }
             Out(new { image = Save(sheet, "looks.png"), size = new[] { sheet.W, sheet.H }, rows = rows.Select(r => new { group = r.group.Name, options = r.options.Select(o => o.Name) }) }); return 0;
         }
