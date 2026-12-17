@@ -37,6 +37,7 @@ Results are JSON on stdout, and the exit code is not 0 on failure.
 - Draw a closed eye with a warp, not a second picture. For a puffed cheek or the corner of a mouth, use a shape.
 - A head turns with `volume` at once, but that only pushes by depth. For a face seen up close write `forms` (SPEC 2.12): how far chin, cheeks, eyes and nose go at full turn and nod, with `mirror` for the other side. Keep the far eye inside the outline, make the near side wider, and move the head bone a little so that the back hair follows.
 - To change the drawn shape of hair as it swings, give a form `"by": { "swing": "bangs" }`; to let a look lag and overshoot, give it a `spring` (SPEC 2.12). `woora forms` tells how many degrees the chain really swings.
+- Shadow, blush, glow and shine drawn as layers of their own: give the layer `"blend": "multiply"`, `"add"` or `"screen"` (SPEC 2.3). `import` keeps these from a PSD and lists the modes it lost; look at those layers.
 - A cape or an antenna that belongs to clothes goes under `with` in its option, so it moves only while worn.
 - `woora view ... --clip walk --over wave` shows one clip on top of another.
 - Do not say a rig works until `check` has no errors and you have looked at the picture from `review`.

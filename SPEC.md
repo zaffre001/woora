@@ -95,6 +95,7 @@ The bones are named `lockR_1` to `lockR_5`. Bend one link with `lockR_2.rot`. Th
   "depth": 25,                   // or { "offset": -40, "dome": -0.5 }
   "mesh": 24,                    // grid spacing (px). Automatic when left out
   "clip": "eyewhite R",          // shown only inside this layer's alpha
+  "blend": "multiply",           // how it mixes with what is below: normal (default), multiply, add or screen
   "hidden": false }             // true: another drawing of a part, not seen until its .alpha is 1. Default false
 ```
 
@@ -113,6 +114,17 @@ The bones are named `lockR_1` to `lockR_5`. Bend one link with `lockR_2.rot`. Th
 ```
 
   Turn both drawings towards each other at the change, so that the hand goes on along one path. A third drawing in between, with the forearm towards the viewer, makes it smoother. `examples/claude` does this in `wave` and `shy`.
+
+- **blend**: how the colours of the layer mix with everything drawn before it, the background too. With the colour below `D`, the layer's colour `C` (both 0 to 1) and its alpha `a`, which is that of the pixel times the clip and `.alpha`:
+
+| `blend` | Result | For |
+|---|---|---|
+| `normal` | `D(1-a) + Ca` | |
+| `multiply` | `D(1-a) + DCa` | shadows, blush. White changes nothing |
+| `add` | `D + Ca`, at most 1 | glow, sparks. Black changes nothing |
+| `screen` | `D + Ca - DCa` | soft light, haze. Black changes nothing |
+
+  Where nothing is below (`--bg none`, transparent `.webm` and PNG), there is nothing to mix with, so the layer is shown as in `normal`; over a half transparent place, in proportion (the W3C compositing formulas). To keep a shadow from reaching past the body, `clip` it to the body. `import` takes multiply, linear dodge (add) and screen over from a PSD. It draws other modes, and modes set on a folder, as normal and lists them under `blendModesLost`.
 
 **When one mass of hair is cut into several layers**, give those layers exactly the same `bind` and `depth`. Weights depend only on position, so the cut does not open.
 
@@ -523,6 +535,8 @@ When the object is moved or turned, hair lags, then hangs toward the bottom of t
 - `cells` are the cells of the mesh grid that contain picture (one bit each, in hexadecimal). The first cell is the highest bit of the first digit. This lets Unity build the same mesh without reading the texture. When layers with different grids share a picture, it is packed once and the other grids go in `"layers": { "name": { "grid", "cells" } }`.
 - Visible layers are gathered in order into one mesh. With a one-page atlas, one figure is one draw call.
 - For `clip`, the mesh of the cutting layer carries the coordinates of the cut layer, and the shader multiplies the alpha. If the cut layer is fixed to a single bone without a volume and has no warp, shape or form, it is cut as smoothly as in the command-line renderer. Otherwise it is cut with a stencil: the edge is hard and there are about four more draw calls. Give each iris its own bone.
+- `blend`: `add` shares the draw call of the normal layers around it, so it costs nothing. `multiply` and `screen` need a blend state of their own: layers of the same mode that follow each other are one draw call, and the layers after them start another. One shadow in the middle of a figure makes three draw calls out of one, two shadows in a row still three.
+- With an opaque background and gamma colour space, Unity gives the same picture as the command line, to 1 step of 255. In linear colour space, Unity applies the same formulas to linear light, so half transparent edges, `add` and `screen` look a little different; this is so for `normal` too. In a transparent render texture, `screen` is as on the command line, but `multiply` and `add` do not change the alpha: where nothing is below, `multiply` draws nothing, and `add` leaves only light, which shows once the texture is drawn over something as premultiplied colour.
 
 ## 5. Commands
 

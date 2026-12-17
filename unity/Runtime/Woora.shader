@@ -7,12 +7,16 @@ Shader "Woora/Layer"
         [HideInInspector] _StencilComp ("Mask test", Float) = 8
         [HideInInspector] _StencilOp ("Mask write", Float) = 0
         [HideInInspector] _ColorMask ("Colour mask", Float) = 15
+        [HideInInspector] _SrcBlend ("Colour of the layer", Float) = 5
+        [HideInInspector] _DstBlend ("Colour below", Float) = 10
+        [HideInInspector] _SrcAlpha ("Alpha of the layer", Float) = 1
+        [HideInInspector] _DstAlpha ("Alpha below", Float) = 10
     }
     SubShader
     {
         Tags { "Queue"="Transparent" "RenderType"="Transparent" "IgnoreProjector"="True" }
         Cull Off ZWrite Off ZTest LEqual ColorMask [_ColorMask]
-        Blend SrcAlpha OneMinusSrcAlpha, One OneMinusSrcAlpha
+        Blend [_SrcBlend] [_DstBlend], [_SrcAlpha] [_DstAlpha]
         Stencil { Ref 128 ReadMask 128 WriteMask 128 Comp [_StencilComp] Pass [_StencilOp] }
         Pass
         {
@@ -20,15 +24,23 @@ Shader "Woora/Layer"
             #pragma target 3.0
             #pragma vertex vert
             #pragma fragment frag
-            #pragma multi_compile_local_fragment _ SKEL_MASK
+            #pragma multi_compile_local _ SKEL_MASK SKEL_BLEND
             #include "UnityCG.cginc"
             sampler2D _MainTex;
             // clip.xy is this point in the picture that clips, or x = -1 for none. clip.zw runs from 0 to 1 over the clipped picture.
+            // With SKEL_BLEND, colours come out multiplied by alpha, and 8 more in clip.x marks a layer that adds its light: it comes out with alpha 0, so it covers nothing.
             struct appdata { float4 vertex : POSITION; fixed4 color : COLOR; float2 uv : TEXCOORD0; float4 clip : TEXCOORD1; };
-            struct v2f { float4 pos : SV_POSITION; half4 color : COLOR; float2 uv : TEXCOORD0; float4 clip : TEXCOORD1; };
+            struct v2f { float4 pos : SV_POSITION; half4 color : COLOR; float2 uv : TEXCOORD0; float4 clip : TEXCOORD1;
+                #ifdef SKEL_BLEND
+                half covers : TEXCOORD2;
+                #endif
+            };
             v2f vert (appdata v)
             {
                 v2f o; o.pos = UnityObjectToClipPos(v.vertex); o.uv = v.uv; o.clip = v.clip; o.color = v.color;
+                #ifdef SKEL_BLEND
+                o.covers = 1 - step(4, v.clip.x); o.clip.x -= 8 * step(4, v.clip.x);
+                #endif
                 #ifndef UNITY_COLORSPACE_GAMMA
                 o.color.rgb = GammaToLinearSpace(o.color.rgb); // Unity converts material colours by itself, but not vertex colours
                 #endif
@@ -46,7 +58,11 @@ Shader "Woora/Layer"
                     // the clipping layer's mesh reaches past the clipped picture, into its neighbours on the page
                     c.a *= all(abs(i.clip.zw - 0.5) <= 0.5) ? tex2Dgrad(_MainTex, i.clip.xy, dx, dy).a : 0;
                 }
+                #ifdef SKEL_BLEND
+                c *= i.color; return half4(c.rgb * c.a, c.a * i.covers);
+                #else
                 return c * i.color;
+                #endif
                 #endif
             }
             ENDCG
