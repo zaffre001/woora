@@ -11,7 +11,7 @@ A runtime that moves a layered 2D picture with bones. Its purpose is to let **an
 3. **You need not write vertices or weights.** The mesh comes from the alpha, the weights from where the bones are. Only when you really need it, shapes (2.11) move single vertices.
 4. **Every channel is the original picture at 0.** Scale 0.01 is 1% larger; alpha -1 is hidden.
 5. **Loops close by construction.** Waves only take whole cycles, keys are interpolated periodically, and physics runs ahead until it has settled.
-6. **There is one core.** The headless renderer and Unity use the same C# source. The core does not depend on `UnityEngine`.
+6. **There is one core.** The headless renderer, Unity and Godot use the same C# source. The core does not depend on `UnityEngine`.
 7. **Results are deterministic.** Physics runs at a fixed 120 Hz, and the same input gives the same output. Between operating systems, the last digits of sines and cosines can differ, which shifts a few pixels by an invisible amount.
 8. **Errors say how to fix them.** They give the place (a JSON path), the reason and similar names. An unknown key is an error, not ignored.
 
@@ -738,6 +738,34 @@ When the object is moved or turned, hair lags, then hangs toward the bottom of t
 - `inertia` is how strongly movement is felt. It does not affect turning. To not feel turning, switch off `feelTurning`.
 - Angles are measured in the world XY plane, assuming the camera looks along +z. Mirroring an upright figure (negative scale, 180 degrees about y) is not a turn. Mirroring it while tilted counts as a teleport.
 - After a teleport, call `ResetPhysics()`; that move and turn are not felt. Choose `Run`, `Hold` or `Off` with `Physics`.
+
+### Godot
+
+`godot/addons/woora` is a GDExtension: the same core, compiled ahead of time to a native library, and a node, `WooraPlayer`. It works in the standard edition of Godot, without .NET. Tested with Godot 4.7.2 on an Apple Silicon Mac, with the Forward+, Mobile and Compatibility renderers, and on Linux (x64) with Compatibility. It asks for 4.4 or newer; in 4.4.1 the calls were tried, but not the pictures. Exports to the web are not supported, and neither are phones.
+
+1. Run `godot/build.sh`. It needs the .NET 10 SDK and a C toolchain, builds for the computer it runs on, and the first time downloads Microsoft's ahead-of-time compiler from NuGet. GitHub Actions builds it for Windows and Intel Macs too, but nobody has looked at the pictures there.
+2. Copy `godot/addons/woora` into the `addons` folder of the project, and `rig.json` with the output of `woora atlas rig.json -o <that folder>` beside it. The layer pictures are not needed.
+3. Add a `WooraPlayer` node and choose `rig.json` as its `rig`. `atlas` is needed only when `atlas.json` is somewhere else. For sharp pictures when the figure is drawn small, switch on mipmaps in the import settings of the atlas page.
+
+```gdscript
+$Hero.play("idle")                                  # clip, fade = 0.2, lane = 0, add = false, ease = "". Also stop(lane, fade), strength(lane, value), playing(lane)
+$Hero.set_control("blink", 1)                       # a number, a Color, or null to release it
+$Hero.wear("outfit", "navy"); $Hero.face("smile")   # without an option or a name: take it off, leave it to the clips. Also worn(group), face_now(group)
+$Hero.clip_event.connect(func(name, value, clip, lane): print(name))     # and clip_ended(clip, lane)
+$Sword.global_transform = $Hero.point("hand")       # an attachment point in the world, every frame
+$Area2D/CollisionPolygon2D.polygon = $Hero.area("head")   # the outline of an area, in the figure's own space
+$Hero.hit(get_global_mouse_position())              # the area on top there, or ""
+$Hero.move_to("footR", place); $Hero.reset_physics()      # places are global; reset_physics after a teleport
+```
+
+- The origin is the bottom centre of the canvas, and a pixel of the canvas is one unit. `modulate` tints and fades the figure, layer by layer. Children of the node are drawn in front of it.
+- In the inspector: `clip`, `outfits` (`{"outfit": "navy"}`) and `faces` (`{"smile": ""}`, or with the group as the value) are what it starts with, and changing them in a running game changes the figure. `speed`, `inertia` and `feel_turning` work as in Unity. `physics` is 0 run, 1 hold or 2 off. The editor shows the start of the clip, standing still.
+- The figure moves before `_process` of its own script and of its children. A script on the node may have its own `_process`.
+- Nothing throws: a wrong name is an error in the output, and the call does nothing.
+- Every way to clip has smooth edges and costs no draw call: the triangles are cut along those of the clipping layer. `multiply` splits the draw calls as in Unity, and each `screen` layer takes two of its own. In a transparent viewport `screen` does not change the alpha, like `multiply` and `add`.
+- The picture is that of the command line, except for a few pixels in ten thousand at edges. Lights do not affect it. With `hdr_2d` the colours mix in linear light and look a little different.
+
+`godot/test.sh` draws the examples in Godot and compares them with `woora view`.
 
 ### Atlas
 

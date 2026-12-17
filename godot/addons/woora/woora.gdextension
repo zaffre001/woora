@@ -1,0 +1,14 @@
+[configuration]
+
+entry_symbol = "woora_init"
+compatibility_minimum = "4.4"
+reloadable = false
+
+[libraries]
+
+macos.arm64 = "bin/osx-arm64/woora.dylib"
+macos.x86_64 = "bin/osx-x64/woora.dylib"
+windows.x86_64 = "bin/win-x64/woora.dll"
+windows.arm64 = "bin/win-arm64/woora.dll"
+linux.x86_64 = "bin/linux-x64/woora.so"
+linux.arm64 = "bin/linux-arm64/woora.so"
