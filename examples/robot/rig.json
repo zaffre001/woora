@@ -1,0 +1,106 @@
+{
+  "skel2d": 1,
+  "canvas": [640, 640],
+  "images": "layers",
+  "notes": "Everything a game asks for at once. walk plays on lane 0 and pick on lane 1 above it: skel video rig.json --clip walk --loops 5 --over pick. Compare clothes: skel looks rig.json. R is on the right of the screen.",
+
+  "bones": {
+    "root":   { "at": [320, 600], "tip": [320, 560] },
+    "body":   { "parent": "root", "at": [320, 440], "tip": [320, 280] },
+    "head":   { "parent": "body", "at": [320, 258], "tip": [320, 130] },
+    "footR":  { "parent": "root", "at": [362, 585], "tip": [362, 450] },   // the leg is drawn with its foot and slides into the body
+    "footL":  { "parent": "root", "at": [278, 585], "tip": [278, 450] },
+    "upperR": { "parent": "body", "at": [412, 302], "tip": [442, 352] },
+    "lowerR": { "parent": "upperR", "at": [442, 352], "tip": [420, 410] },
+    "upperL": { "parent": "body", "at": [228, 302], "tip": [198, 352] },
+    "lowerL": { "parent": "upperL", "at": [198, 352], "tip": [220, 410] },
+    "handR":  { "parent": "root", "at": [420, 410], "tip": [420, 440] },   // the arms reach for these two
+    "handL":  { "parent": "root", "at": [220, 410], "tip": [220, 440] },
+    "apple":  { "parent": "root", "at": [560, 98], "tip": [560, 70] }
+  },
+
+  "chains": {
+    // these belong to clothes: they move, and cost time, only while they are worn
+    "cape":    { "parent": "body", "path": [[320, 290], [320, 530]], "bones": 5, "spring": { "freq": 1.3, "damping": 0.3, "hang": 0.8, "wind": 10 } },
+    "antenna": { "parent": "head", "path": [[320, 128], [320, 60]], "bones": 3, "spring": { "freq": 3, "damping": 0.12, "hang": 0, "swing": 1.5 } }
+  },
+
+  "ik": {
+    "armR": { "bones": ["upperR", "lowerR"], "target": "handR", "soft": 4, "stretch": 1.4 },   // up to 2.4 times as long
+    "armL": { "bones": ["upperL", "lowerL"], "target": "handL", "soft": 4, "stretch": 0.2 }
+  },
+
+  "layers": [
+    { "name": "cape", "image": "cape.png", "at": [190, 280], "bind": { "base": "body", "chains": ["cape"], "fade": 60 } },
+    { "name": "leg L", "image": "leg_L.png", "at": [238, 400], "bind": "footL" },
+    { "name": "leg R", "image": "leg_R.png", "at": [322, 400], "bind": "footR" },
+    { "name": "body", "image": "body.png", "at": [230, 262], "bind": "body" },
+    { "name": "antenna", "image": "antenna.png", "at": [304, 44], "mesh": 8, "bind": { "base": "head", "chains": ["antenna"], "fade": 10 } },
+    { "name": "head", "image": "head.png", "at": [238, 120], "bind": "head" },
+    { "name": "eyes", "image": "eyes.png", "at": [282, 164], "mesh": 5, "bind": "head" },
+    { "name": "mouth", "image": "mouth.png", "at": [290, 202], "mesh": 4, "bind": "head" },
+    { "name": "cap", "image": "cap.png", "at": [246, 92], "bind": "head" },
+    { "name": "upper L", "image": "upper_L.png", "at": [180, 286], "bind": "upperL" },
+    { "name": "lower L", "image": "lower_L.png", "at": [180, 336], "bind": "lowerL" },
+    { "name": "hand L", "image": "hand_L.png", "at": [194, 396], "bind": "handL" },
+    { "name": "upper R", "image": "upper_R.png", "at": [396, 286], "bind": "upperR" },
+    { "name": "lower R", "image": "lower_R.png", "at": [404, 336], "bind": "lowerR" },
+    { "name": "apple", "image": "apple.png", "at": [532, 62], "bind": "apple" },
+    { "name": "hand R", "image": "hand_R.png", "at": [396, 396], "bind": "handR" }
+  ],
+
+  "shapes": {
+    // the corners go up and the middle goes down
+    "smile":  { "layers": ["mouth"], "points": [[298, 210, 1, -7], [320, 210, 0, 6], [342, 210, -1, -7]], "radius": 40 },
+    // happy eyes: the lower edge is pushed up, the upper one stays
+    "squint": { "layers": ["eyes"], "points": [[298, 191, 0, -9], [298, 170, 0, 0], [342, 191, 0, -9], [342, 170, 0, 0]], "radius": 34 }
+  },
+  "controls": { "happy": { "range": [0, 1], "drive": { "smile": 1, "squint": 1 } } },
+
+  "skins": {
+    "back": { "default": "cape", "options": { "cape": { "show": ["cape"], "with": ["cape"] } } },
+    "top":  { "default": "antenna", "options": { "antenna": { "show": ["antenna"], "with": ["antenna"] }, "cap": ["cap"] } }
+  },
+
+  "areas": {
+    "body": { "bind": "body", "polygon": [[236, 290], [262, 268], [378, 268], [404, 290], [404, 424], [378, 444], [262, 444], [236, 424]] },
+    "head": { "bind": "head", "ellipse": [320, 187, 80, 66] }
+  },
+  "points": { "grip": { "bone": "handR", "at": [420, 440], "angle": 90 } },
+
+  "clips": {
+    "walk": {
+      "length": 1, "loop": true,
+      "tracks": {
+        "footR.y": { "keys": [[0, 0], [0.25, -26], [0.5, 0]] },
+        "footL.y": { "keys": [[0.5, 0], [0.75, -26], [1, 0]] },
+        "body.y": { "base": 3, "wave": [[4, 2, 0.25]] },
+        "body.rot": { "wave": [[2, 1, 0]] },
+        "head.rot": { "wave": [[2, 1, 0.45]] },
+        "handR.x": { "base": 6, "wave": [[8, 1, 0.1]] }, "handR.y": { "wave": [[10, 1, 0]] },
+        "handL.x": { "base": -6, "wave": [[8, 1, 0.1]] }, "handL.y": { "wave": [[-10, 1, 0]] }
+      },
+      "events": { "step": [0, 0.5] }
+    },
+    // Only the right arm, the face and the apple. Everything else goes on walking.
+    // From grab to drop the apple has the keys of the hand, shifted by the way to the branch
+    "pick": {
+      "length": 5, "loop": true,
+      "tracks": {
+        "handR.x":   { "keys": [[0, 0], [0.8, 140], [1.05, 140], [1.6, 74], [1.9, -50], [3.1, -50], [3.4, 74], [4, 140], [4.2, 140], [5, 0]] },
+        "handR.y":   { "keys": [[0, 0], [0.8, -278], [1.05, -278], [1.6, -20], [1.9, -28], [3.1, -28], [3.4, -20], [4, -278], [4.2, -278], [5, 0]] },
+        "handR.rot": { "keys": [[0, 0], [0.8, -180], [4.2, -180], [5, 0]] },   // claws up all the time it holds the apple
+        "apple.x":   { "keys": [[0, 0], [1.05, 0], [1.6, -66], [1.9, -190], [3.1, -190], [3.4, -66], [4, 0]] },
+        "apple.y":   { "keys": [[0, 0], [1.05, 0], [1.6, 258], [1.9, 250], [3.1, 250], [3.4, 258], [4, 0]] },
+        "happy":     { "keys": [[0.8, 0], [1.1, 1], [3.4, 1], [4.2, 0]] },
+        "head.rot":  { "keys": [[0, 0], [0.7, 9], [1.2, 6], [1.9, -5], [2.5, 5], [3.1, -5], [4, 9], [5, 0]] }
+      },
+      // behind its back
+      "order": [
+        [1.62, { "upper R": { "behind": "body" }, "lower R": { "behind": "body" }, "apple": { "behind": "body" }, "hand R": { "behind": "body" } }],
+        [3.38, {}]
+      ],
+      "events": { "grab": [0.95], "drop": [4.1] }
+    }
+  }
+}
