@@ -31,7 +31,7 @@ jobs:
           dotnet --version
       - run: ./woora test
       - name: Check the examples
-        run: for r in danmu examples/bear examples/walker examples/robot examples/claude; do ./woora check $r/rig.json; done
+        run: for r in danmu examples/bear examples/walker examples/robot examples/claude examples/snake; do ./woora check $r/rig.json; done
       - name: Draw the examples
         run: |
           ./woora sheet danmu/rig.json --clip idle --frames 8 -o renders/danmu.png
