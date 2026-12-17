@@ -11,7 +11,7 @@ namespace Skel2D
         /// <summary>What the springs do from the next step on. Going back to Run never jolts.</summary>
         public SkelPhysics Physics { get; set; }
 
-        const float Round = 2 * MathF.PI, Stop = 1.4f, Shortest = -0.3f, Longest = 0.5f, Fresh = 100;
+        const float Round = 2 * MathF.PI, Furthest = 1.4f, Shortest = -0.3f, Longest = 0.5f, Fresh = 100;
         float[] angle, speed, prevAngle;           // direction of each link, radians from the picture, inside the figure; its speed is the one seen from the world
         float[] stretch, stretchSpeed, prevStretch; // share of the link's length
         float[] rigid, offset;                     // the angle without physics, and how far the spring was from it at the last step
@@ -141,7 +141,7 @@ namespace Skel2D
             {
                 float gap = angle[i] - target;
                 if (slack[i] == Fresh) { float n = Round * MathF.Round(gap / Round); angle[i] -= n; prevAngle[i] -= n; gap -= n; } // the shorter way round
-                slack[i] = Math.Max(0, Math.Min(slack[i], Math.Abs(gap) - Stop));
+                slack[i] = Math.Max(0, Math.Min(slack[i], Math.Abs(gap) - Furthest));
             }
             Way(angle[i], dx, dy, out float tx, out float ty);
             // the whole chain's length, not the link's: short links would pass on more swing than they got, and whip
@@ -157,8 +157,8 @@ namespace Skel2D
             if (weight != 0) force += k * weight * ty;
             speed[i] = Math.Min(40, Math.Max(-40, speed[i] + force * Step));
             angle[i] += speed[i] * Step;
-            float lim = target + Stop + slack[i]; if (angle[i] > lim) { angle[i] = lim; speed[i] = 0; }
-            lim = target - Stop - slack[i]; if (angle[i] < lim) { angle[i] = lim; speed[i] = 0; }
+            float lim = target + Furthest + slack[i]; if (angle[i] > lim) { angle[i] = lim; speed[i] = 0; }
+            lim = target - Furthest - slack[i]; if (angle[i] < lim) { angle[i] = lim; speed[i] = 0; }
             offset[i] = angle[i] - rigid[i];
             if (sp.Stretch == 0) return;
 
@@ -185,7 +185,7 @@ namespace Skel2D
             for (int n = 0; n < 40 && all > 0; n++) // Newton, but never a step that could pass the nearest balance
             {
                 a += (target - a + wind * tx + weight * ty) / Math.Max(1 + wind * ty - weight * tx, 0.5f * (1 + all));
-                a = Math.Min(target + Stop, Math.Max(target - Stop, a)); Way(a, dx, dy, out tx, out ty);
+                a = Math.Min(target + Furthest, Math.Max(target - Furthest, a)); Way(a, dx, dy, out tx, out ty);
             }
             length = Math.Min(Longest, Math.Max(Shortest, share * weight * -tx)); return a;
         }
