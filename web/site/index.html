@@ -1,0 +1,58 @@
+<!DOCTYPE html>
+<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>woora: 2D skeletal animation for AI agents, Unity and Godot</title>
+<meta name="description" content="Open-source (MIT) 2D skeletal animation. An AI agent rigs a layered PSD or PNG character from one text file: hair physics, head turns, IK and outfits. Plays in Unity, Godot and the browser.">
+<link rel="canonical" href="https://zaffre001.github.io/woora/">
+<link rel="alternate" type="text/markdown" href="llms.txt" title="woora for language models">
+<meta property="og:type" content="website"><meta property="og:site_name" content="woora"><meta property="og:url" content="https://zaffre001.github.io/woora/">
+<meta property="og:title" content="woora: 2D skeletal animation for AI agents, Unity and Godot">
+<meta property="og:description" content="An AI agent rigs a layered PSD or PNG character from one text file, and checks it in images and numbers. Open source, MIT.">
+<meta property="og:image" content="https://zaffre001.github.io/woora/img/danmu-bones.png"><meta property="og:image:width" content="600"><meta property="og:image:height" content="600"><meta property="og:image:alt" content="A character with its bones and hair chains drawn on top">
+<meta name="twitter:card" content="summary">
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@type": "SoftwareSourceCode",
+  "name": "woora",
+  "description": "2D skeletal animation for AI agents. Rig and animate a layered PSD or PNG character from one text file, and play it in Unity, Godot and the browser.",
+  "url": "https://zaffre001.github.io/woora/",
+  "codeRepository": "https://github.com/zaffre001/woora",
+  "image": "https://zaffre001.github.io/woora/img/danmu-bones.png",
+  "programmingLanguage": "C#",
+  "license": "https://opensource.org/licenses/MIT",
+  "author": { "@type": "Person", "name": "Heejeong Park", "url": "https://github.com/zaffre001" },
+  "keywords": "2D skeletal animation, character rigging, AI agents, Claude Code, Unity, Godot, WebAssembly, PSD, hair physics, inverse kinematics"
+}
+</script>
+<style>
+  :root { color-scheme: light dark; --bg: #f4efe9; --fg: #33251f; --line: #cdbfb3; --on: #a8481f } @media (prefers-color-scheme: dark) { :root { --bg: #221c19; --fg: #f1e8e0; --line: #55473d; --on: #f0916a } }
+  * { box-sizing: border-box } body { margin: 0 auto; max-width: 720px; padding: 40px 20px 64px; background: var(--bg); color: var(--fg); font: 16px/1.6 system-ui, sans-serif }
+  h1 { font-size: 30px; line-height: 1.25; margin: 0 0 12px } h2 { font-size: 20px; margin: 36px 0 8px } p { margin: 0 0 12px } ul { margin: 0; padding-left: 20px } li { margin: 6px 0 } a { color: var(--on) }
+  pre { margin: 0 0 12px; padding: 12px; overflow: auto; border: 1px solid var(--line); border-radius: 6px; font-size: 14px } .row { display: flex; flex-wrap: wrap; gap: 16px; align-items: flex-end; margin: 24px 0 } img { max-width: 100%; height: auto }
+</style>
+<main>
+<h1>woora: 2D skeletal animation for AI agents, Unity and Godot</h1>
+<p>Rig and animate a layered 2D character (PSD or PNG) with Claude Code, Codex or any agent that has a shell. The agent writes one text file, runs commands and checks the result in images and numbers. Open source, MIT.</p>
+<p><a href="demo/">Try it in the browser</a>, let the figure <a href="demo/face.html">follow your face</a> with the webcam, or see <a href="https://github.com/zaffre001/woora">woora on GitHub</a>.</p>
+<div class="row"><img src="img/danmu-bones.png" width="300" height="300" alt="A character with its bones and hair chains drawn on top"><img src="img/walker.gif" width="200" height="260" alt="A figure walking on the spot, its legs driven by IK"></div>
+<h2>What it does</h2>
+<ul>
+  <li><b>One text file.</b> Bones, physics, outfits and clips live in <code>rig.json</code>. There are no vertices or weights to write.</li>
+  <li><b>Hair and cloth physics.</b> A line from root to tip becomes a spring chain that feels wind and gravity.</li>
+  <li><b>Head turns from one picture</b>, with key forms for faces seen up close.</li>
+  <li><b>IK, blinking, mouths, outfits</b>, clips on top of each other, events, hit areas and attachment points.</li>
+  <li><b>The same core everywhere.</b> One C# core draws on the command line and plays in Unity, in Godot and, as WebAssembly, in the browser.</li>
+</ul>
+<h2>Use it with an agent</h2>
+<p>In Claude Code, install the plugin:</p>
+<pre><code>/plugin install woora --marketplace zaffre001/woora</code></pre>
+<p>With any other agent, clone the repository and point the agent at <code>AGENTS.md</code>. woora needs the .NET SDK, 8 or newer, on Linux, macOS or Windows.</p>
+<h2>Is it for you?</h2>
+<p>It fits if an agent does your rigging and you want rigs you can read and diff. There is no editor for animating by hand, and woora does not open or export Spine or Live2D files.</p>
+<h2>Documentation</h2>
+<ul>
+  <li><a href="https://github.com/zaffre001/woora#readme">README</a>: overview, requirements and setup for Unity, Godot and the web</li>
+  <li><a href="https://github.com/zaffre001/woora/blob/main/SPEC.md">Specification</a> (<a href="https://github.com/zaffre001/woora/blob/main/SPEC.ko.md" hreflang="ko" lang="ko">한국어</a>): file format, commands and API</li>
+  <li><a href="https://github.com/zaffre001/woora/blob/main/skills/woora/SKILL.md">Rigging guide for agents</a></li>
+  <li>For language models: <a href="llms.txt">llms.txt</a>, and <a href="llms-full.txt">llms-full.txt</a> with the guide and the specification in one file</li>
+</ul>
+</main></html>

@@ -1,10 +1,10 @@
 {
   "name": "woora",
-  "description": "Rig and animate layered 2D characters from a text file, check them in images and numbers, and play them in Unity.",
+  "description": "Rig and animate layered 2D characters from a text file, check them in images and numbers, and play them in Unity, Godot and the browser.",
   "version": "0.1.1",
   "author": { "name": "Heejeong Park" },
   "homepage": "https://github.com/zaffre001/woora",
   "repository": "https://github.com/zaffre001/woora",
   "license": "MIT",
-  "keywords": ["2d-animation", "skeletal-animation", "rigging", "character-animation", "unity", "psd", "live2d-alternative", "spine-alternative"]
+  "keywords": ["2d-animation", "skeletal-animation", "rigging", "character-animation", "unity", "godot", "psd", "live2d-alternative", "spine-alternative"]
 }
