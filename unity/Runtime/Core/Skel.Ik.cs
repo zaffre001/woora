@@ -31,7 +31,9 @@ namespace Skel2D
             Refresh(); // so that the parent and this bone include every Set() made since the last pose
             double dx = (double)x - World[b.Index].X(b.X, b.Y), dy = (double)y - World[b.Index].Y(b.X, b.Y);
             if (!IntoParent(b, ref dx, ref dy)) return;
-            int c = b.Index * Rig.PerBone; manual[c + 1] += (float)dx; manual[c + 2] += (float)dy;
+            int c = b.Index * Rig.PerBone;
+            if (!live[b.Index]) manual[c + 1] = manual[c + 2] = 0; // it does not move yet, so calls must not add up
+            manual[c + 1] += (float)dx; manual[c + 2] += (float)dy;
         }
 
         /// <summary>A canvas offset as the bone's parent sees it. False when the parent is squashed flat. In World this gives the bone's x and y,

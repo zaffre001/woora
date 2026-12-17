@@ -1,11 +1,16 @@
-// Outfits: named sets of layers, of which each group wears one at a time.
+// Outfits: named sets of layers, and the bones and constraints they bring along, of which each group wears one at a time.
 using System;
 using System.Collections.Generic;
 using System.Linq;
 
 namespace Skel2D
 {
-    public sealed class Skin { public string Name; public int[] Show = new int[0], Hide = new int[0]; } // layer indices
+    public sealed class Skin
+    {
+        public string Name; public int[] Show = new int[0], Hide = new int[0]; // layer indices
+        /// <summary>What moves only while such an option is worn. With: bones, helpers, and chains by their first link. Limbs: places in Rig.Iks.</summary>
+        public int[] With = new int[0], Limbs = new int[0];
+    }
     public sealed class SkinGroup { public string Name; public int Default = -1; public List<Skin> Options = new List<Skin>(); } // Default -1: nothing
 
     public sealed partial class Rig
@@ -46,10 +51,29 @@ namespace Skel2D
         {
             var s = new Skin { Name = name };
             if (n.IsArr) { s.Show = LayerSet(n); return s; }
-            if (!n.IsObj) { n.Error("expected the layers to show: [layer, ...] or { show: [...], hide: [...] }"); return s; }
-            s.Show = LayerSet(n["show"]); s.Hide = LayerSet(n["hide"]); n.Done();
+            if (!n.IsObj) { n.Error("expected the layers to show: [layer, ...] or { show: [...], hide: [...], with: [...] }"); return s; }
+            s.Show = LayerSet(n["show"]); s.Hide = LayerSet(n["hide"]); Bring(s, n["with"]); n.Done();
             foreach (int i in s.Hide) if (s.Show.Contains(i)) n["hide"].Error($"layer \"{Layers[i].Name}\" is both shown and hidden by this option", "hide wins, so take it out of one of the two lists");
             return s;
+        }
+
+        /// <summary>Bones, helpers, chains and limbs share one set of names, so one list is enough for all of them.</summary>
+        void Bring(Skin o, Node list)
+        {
+            var bones = new List<int>(); var limbs = new List<int>(); void Add(List<int> to, int i) { if (!to.Contains(i)) to.Add(i); }
+            foreach (var item in list.Items())
+            {
+                string s = item.Str(); if (s == null) { if (!item.Exists) item.Error("a name is required: a bone, helper, chain or IK limb"); continue; }
+                int i = Bones.FindIndex(x => x.Name == s), k = Iks.FindIndex(x => x.Name == s); var ch = Chains.Find(x => x.Name == s);
+                if (ch != null) Add(bones, ch.First);
+                else if (k >= 0) Add(limbs, k);
+                else if (i >= 0 && Bones[i].Chain != null) item.Error($"\"{s}\" is one link of the chain \"{Bones[i].Chain.Name}\"", $"name the whole chain: \"{Bones[i].Chain.Name}\"");
+                else if (i >= 0) Add(bones, i);
+                else if (names.TryGetValue(s, out var at) && at.Exists) continue; // a chain that is broken and has said so itself
+                else item.Error($"no bone, helper, chain or IK limb named \"{s}\"", Layers.Exists(x => x.Name == s) ? "it is a layer: list it under show"
+                    : Names.Hint(s, Bones.Where(x => x.Chain == null).Select(x => x.Name).Concat(Chains.Select(x => x.Name)).Concat(Iks.Select(x => x.Name))));
+            }
+            o.With = bones.ToArray(); o.Limbs = limbs.ToArray();
         }
 
         int[] LayerSet(Node list)

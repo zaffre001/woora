@@ -7,6 +7,12 @@ namespace Skel2D.Cli
 {
     static partial class Program
     {
+        /// <summary>Bones that carry an area or a point.</summary>
+        static HashSet<int> Carriers(Rig r)
+        {
+            var s = new HashSet<int>(r.Points.Select(p => p.Bone));
+            foreach (var a in r.Areas) for (int i = 0; i < a.Weight.Length; i++) if (a.Weight[i] > 0.001f) s.Add(a.BoneIx[i]); return s;
+        }
         static object InfoAreas() => rig.Areas.Select(a => new { name = a.Name, shape = a.Round ? "ellipse" : "polygon", boundTo = string.Join(" ", Carriers(a)), box = Box(a.Rest), points = a.Count }).ToList();
         static object InfoPoints() => rig.Points.Select(p => new { name = p.Name, bone = rig.Bones[p.Bone].Name, at = new[] { p.X, p.Y }, angle = p.Angle }).ToList();
         static IEnumerable<string> Carriers(Area a) => Enumerable.Range(0, 4 * a.Count).Where(i => a.Weight[i] > 0.001f).Select(i => rig.Bones[a.BoneIx[i]]).Select(b => b.Chain?.Name ?? b.Name).Distinct();

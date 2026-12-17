@@ -16,12 +16,12 @@ namespace Skel2D.Cli
         }).ToList();
 
         /// <summary>add(path, message, hint)</summary>
-        static void CheckIk(Action<string, string, string> add)
+        static void CheckIk(Action<string, string, string> add, Skin[] fit)
         {
             if (rig.Iks.Count == 0) return;
             foreach (var c in rig.Clips.Values)
             {
-                var s = new Skel(rig); s.Play(c.Name); s.Settle(); int n = Math.Max(24, (int)MathF.Ceiling(c.Length * 30)); var far = new float[rig.Iks.Count]; var when = new float[far.Length];
+                var s = Dressed(fit); s.Play(c.Name); s.Settle(); int n = Math.Max(24, (int)MathF.Ceiling(c.Length * 30)); var far = new float[rig.Iks.Count]; var when = new float[far.Length];
                 for (int f = 0; f <= n; f++)
                 {
                     if (f > 0) s.Update(c.Length / n);
@@ -38,6 +38,7 @@ namespace Skel2D.Cli
         {
             foreach (var k in rig.Iks)
             {
+                if (!s.Active(k)) continue; // belongs to other clothes
                 Bone a = rig.Bones[k.First], t = rig.Bones[k.Target], last = k.Second < 0 ? a : rig.Bones[k.Second];
                 float mix = Math.Min(1, Math.Max(0, k.Mix + s.Channels[k.MixChannel])), ink = 0.35f + 0.65f * mix; uint limb = 0xFF2D87, goal = 0x00A651; // pale when it is turned off
                 float[] P(Bone b, float x, float y) => new[] { X(s.World[b.Index].X(x, y)), Y(s.World[b.Index].Y(x, y)) };

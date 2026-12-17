@@ -34,14 +34,15 @@ namespace Skel2D.Cli
         /// <summary>Closer to its place than this, in px, a tip counts as settled.</summary>
         internal static float Near(Rig r) => Math.Max(1, 0.002f * r.Height);
 
-        /// <summary>Everything on a spring: the chains, and the helpers that have one.</summary>
+        /// <summary>Everything on a spring in the current outfit: the chains, and the helpers that have one.</summary>
+        static List<(string name, int first, int count)> Swinging(Skel s) => Swinging(s.Rig).Where(c => s.Active(s.Rig.Bones[c.first])).ToList();
         static List<(string name, int first, int count)> Swinging(Rig r) => r.Chains.Select(c => (c.Name, c.First, c.Count)).Concat(r.Helpers.Where(h => h.Spring != null).Select(h => (r.Bones[h.Bone].Name, h.Bone, 1))).ToList();
 
         /// <summary>make gives a settled figure, the same each time.</summary>
         internal static List<Shaken> Shake(Func<Skel> make, Impulse p, Action<Skel, float> look = null)
         {
             Skel s = make(), still = make(), off = make(); off.Physics = SkelPhysics.Off; off.Update(0); var r = s.Rig; float near = Near(r);
-            int hit = (int)MathF.Round(p.Seconds / Skel.Step), all = hit + (int)(Watched / Skel.Step); var parts = Swinging(r); var o = parts.Select(c => new Shaken { Name = c.name, Away = new (float, float)[all + 1] }).ToList();
+            int hit = (int)MathF.Round(p.Seconds / Skel.Step), all = hit + (int)(Watched / Skel.Step); var parts = Swinging(s); var o = parts.Select(c => new Shaken { Name = c.name, Away = new (float, float)[all + 1] }).ToList();
             float[] End(Skel q, int i, bool tip) { var b = r.Bones[i]; q.BonePoint(i, tip ? b.TipX : b.X, tip ? b.TipY : b.Y, out var x, out var y); return new[] { x, y }; }
             for (int n = 0; n <= all; n++)
             {
@@ -76,7 +77,7 @@ namespace Skel2D.Cli
 
         static int ShakeCmd(string path)
         {
-            Load(path); if (Swinging(rig).Count == 0) throw new Fail("the rig has no chains and no helpers with a spring, so nothing swings"); int frames = (int)Num("frames", 6, 1, 60);
+            Load(path); if (Swinging(rig).Count == 0) throw new Fail("the rig has no chains and no helpers with a spring, so nothing swings"); if (Swinging(Posed(false)).Count == 0) MustMove(Posed(false), Swinging(rig)[0].name, "shake"); int frames = (int)Num("frames", 6, 1, 60);
             float start = Num("t", 0, 0, 3600); Skel Make() { var q = Posed(false); q.Settle(start); return q; }
             var v = Frame(300); int w = v.PxW, h = v.PxH; var sheet = new Picture(frames * (w + 6) - 6, Impulses.Length * (h + 24)); var pen = new Pen(sheet); pen.Fill(0x303030); var rows = new List<object>();
             for (int r = 0; r < Impulses.Length; r++)

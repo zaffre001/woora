@@ -52,7 +52,7 @@ namespace Skel2D
         /// <summary>Jump to a time with the springs already settled into the clip's rhythm. Lanes above 0 stay at their own time. No event is told.</summary>
         public void Settle(float at = 0, float seconds = 0)
         {
-            Land(); primed = false; carry = 0; Array.Clear(angle, 0, angle.Length); Array.Clear(speed, 0, speed.Length);
+            Land(); primed = false; Dress(); carry = 0; Array.Clear(angle, 0, angle.Length); Array.Clear(speed, 0, speed.Length);
             float enough = EndFades(at); if (seconds <= 0) seconds = enough;
             int n = (int)MathF.Round(seconds / Step);
             var was = Release(); for (int i = n; i > 0; i--) { Rewind((i - 1) * Step); Simulate(); } Physics = was;
@@ -61,6 +61,7 @@ namespace Skel2D
 
         public void Update(float dt)
         {
+            Dress();
             carry += Math.Min(dt, 0.25f);
             if (pushX * pushX + pushY * pushY > 250000 || Math.Abs(turn) > 1.571f) Jump();
             for (int left = (int)((carry + 1e-6f) / Step); left > 0; left--)
@@ -86,6 +87,7 @@ namespace Skel2D
                 var c = Rig.Controls[i]; float v = Math.Min(c.Max, Math.Max(c.Min, controls[i]));
                 if (v != 0) foreach (var (ch, g) in c.Drive) { Channels[ch] += v * g; if (ch == Rig.WindChannel) driven += v * g; }
             }
+            if (muted) Mute();
         }
         static float Ease(float u) { u = Math.Min(1, Math.Max(0, u)); return u * u * (3 - 2 * u); }
         void Put(int target, float v) { if (target < Rig.ChannelCount) Channels[target] += v; else controls[target - Rig.ChannelCount] += v; }
@@ -101,6 +103,7 @@ namespace Skel2D
         /// <summary>Pose for drawing: clip at the exact time, springs between their last two steps.</summary>
         void Refresh()
         {
+            Dress();
             Evaluate(carry); Pose(false, primed ? carry / Step : 1);
             posed++; // areas are worked out again when asked for
             for (int i = 0; i < dirty.Length; i++) dirty[i] = true; PickOrder();

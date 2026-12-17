@@ -190,8 +190,13 @@ Shared options
             if (rig.Ok)
             {
                 var bound = new HashSet<string>(rig.Layers.SelectMany(Bound));
-                foreach (var c in rig.Chains) if (!bound.Contains(c.Name)) Add("chains." + c.Name, "no layer is bound to this chain");
-                CheckHelpers(bound, (a, m, h) => Add(a, m, h)); CheckIk((a, m, h) => Add(a, m, h)); CheckSkins((a, m, h) => Add(a, m, h));
+                foreach (int b in Carriers(rig)) bound.Add(rig.Bones[b].Chain?.Name ?? rig.Bones[b].Name); // the game uses these
+                foreach (var c in rig.Chains) if (!bound.Contains(c.Name)) Add("chains." + c.Name, "no layer, area or point is bound to this chain");
+                CheckHelpers(bound, (a, m, h) => Add(a, m, h));
+                // clips and controls are tried in all clothes that bring something, which is only the default outfit when none do
+                var said = new HashSet<string>(); Action<string, string, string> By(Skin[] fit) => In(fit, said, (a, m, h) => Add(a, m, h));
+                foreach (var fit in Fittings()) CheckIk(By(fit), fit);
+                CheckSkins((a, m, h) => Add(a, m, h));
                 CheckPlay((a, m, h) => Add(a, m, h)); CheckOrder((a, m, h) => Add(a, m, h)); CheckAreas((a, m, h) => Add(a, m, h)); CheckShapes((a, m, h) => Add(a, m, h));
                 foreach (var l in rig.Layers)
                 {
@@ -203,17 +208,17 @@ Shared options
                     var e = new List<string>(); if (L > 8) e.Add($"left (x={l.X})"); if (R > 8) e.Add($"right (x={l.X + p.W})"); if (T > 8) e.Add($"top (y={l.Y})"); if (B > 8) e.Add($"bottom (y={l.Y + p.H})");
                     if (e.Count > 0) Add("layers." + l.Name, "the picture is cut off straight at its " + string.Join(", ", e), "keep these edges outside the frame, or they show when the layer moves");
                 }
-                foreach (var c in rig.Controls.Where(c => !c.Name.Contains('.')))
+                foreach (var fit in Fittings()) foreach (var c in rig.Controls.Where(c => !c.Name.Contains('.')))
                     foreach (var v in new[] { c.Min, c.Max })
                     {
-                        if (v == 0) continue; var s = new Skel(rig); s.Set(c.Name, v); s.Settle(); Folds(s, $"controls.{c.Name}", $"at {v}", Add);
+                        if (v == 0) continue; var s = Dressed(fit); s.Set(c.Name, v); s.Settle(); Folds(s, $"controls.{c.Name}", $"at {v}", By(fit));
                     }
-                foreach (var c in rig.Clips.Values)
+                foreach (var fit in Fittings()) foreach (var c in rig.Clips.Values)
                 {
-                    var s = new Skel(rig); s.Play(c.Name); s.Settle(); var first = Points(s, Tracked(null)); int n = 24; bool told = false;
-                    for (int f = 1; f <= n; f++) { for (float left = c.Length / n; left > 0; left -= 0.1f) s.Update(Math.Min(0.1f, left)); if (!told) told = Folds(s, $"clips.{c.Name}", $"at {c.Length * f / n:0.##}s", Add); }
-                    if (!c.Loop) continue; var last = Points(s, Tracked(null)); float worst = 0; for (int i = 0; i < first.Length; i++) worst = Math.Max(worst, Dist(first[i], last[i]));
-                    if (worst > 0.5f) Add($"clips.{c.Name}", $"the loop does not close: {worst:0.0}px apart", "springs may need more damping");
+                    var s = Dressed(fit); s.Play(c.Name); s.Settle(); var first = Points(s, Tracked(s, null)); int n = 24; bool told = false;
+                    for (int f = 1; f <= n; f++) { for (float left = c.Length / n; left > 0; left -= 0.1f) s.Update(Math.Min(0.1f, left)); if (!told) told = Folds(s, $"clips.{c.Name}", $"at {c.Length * f / n:0.##}s", By(fit)); }
+                    if (!c.Loop) continue; var last = Points(s, Tracked(s, null)); float worst = 0; for (int i = 0; i < first.Length; i++) worst = Math.Max(worst, Dist(first[i], last[i]));
+                    if (worst > 0.5f) By(fit)($"clips.{c.Name}", $"the loop does not close: {worst:0.0}px apart", "springs may need more damping");
                 }
             }
             Out(new { ok = rig.Ok, errors = issues.Count(i => i.Level == "error"), warnings = issues.Count(i => i.Level != "error"), issues = issues.Select(Show) });
@@ -273,6 +278,7 @@ Shared options
                 int hue = 0; string last = null;
                 foreach (var b in rig.Bones)
                 {
+                    if (!s.Active(b)) continue; // belongs to other clothes
                     string g = b.Chain?.Name ?? b.Name; if (g != last) { hue++; last = g; } uint c = Hue[hue % Hue.Length];
                     s.BonePoint(b.Index, b.X, b.Y, out var x0, out var y0); s.BonePoint(b.Index, b.TipX, b.TipY, out var x1, out var y1);
                     pen.Line(X(x0), Y(y0), X(x1), Y(y1), 0xFFFFFF, 5, 0.8f); pen.Line(X(x0), Y(y0), X(x1), Y(y1), c, 2.5f); pen.Circle(X(x0), Y(y0), 4.5f, c);
@@ -287,7 +293,7 @@ Shared options
             var rows = new List<(string n, float[] v)>();
             foreach (var n in names)
             {
-                if (!rig.Targets.ContainsKey(n)) throw new Fail($"nothing named \"{n}\". {Names.Hint(n, rig.Targets.Keys)}");
+                if (!rig.Targets.ContainsKey(n)) throw new Fail($"nothing named \"{n}\". {Names.Hint(n, rig.Targets.Keys)}"); MustMove(Posed(false), n, "--only");
                 var (lo, hi) = Span(rig, n);
                 rows.Add((n, lo < 0 && hi > 0 ? new[] { lo, lo / 2, 0, hi / 2, hi } : new[] { lo, lo + (hi - lo) * .25f, (lo + hi) / 2, lo + (hi - lo) * .75f, hi }));
             }
@@ -321,13 +327,13 @@ Shared options
         static void Run(Skel s, float seconds) { int k = Math.Max(1, (int)MathF.Ceiling(seconds / 0.05f)); for (int i = 0; i < k; i++) s.Update(seconds / k); }
 
         // ---- trace ----
-        static List<(string name, int bone, float x, float y)> Tracked(string[] only)
+        static List<(string name, int bone, float x, float y)> Tracked(Skel s, string[] only)
         {
             var r = new List<(string, int, float, float)>();
             foreach (var b in rig.Bones)
             {
                 if (b.Chain != null && b.Link != b.Chain.Count - 1) continue; string n = b.Chain?.Name ?? b.Name;
-                if (only != null && !only.Contains(n)) continue; r.Add((n, b.Index, b.TipX, b.TipY));
+                if (only != null && !only.Contains(n)) continue; if (!s.Active(b)) { if (only == null) continue; MustMove(s, n, "--points"); } r.Add((n, b.Index, b.TipX, b.TipY));
             }
             if (only != null) foreach (var o in only) if (!r.Any(q => q.Item1 == o)) throw new Fail($"--points: no bone or chain named \"{o}\""); return r;
         }
@@ -336,7 +342,7 @@ Shared options
 
         static int Trace(string path)
         {
-            Load(path); var s = Posed(true); var c = rig.Clips[s.Playing]; var pts = Tracked(List("points")); int n = Math.Max(2, (int)MathF.Round(c.Length * 60)); float gain = Num("gain", 4, 0.1f, 100), dt = c.Length / n;
+            Load(path); var s = Posed(true); var c = rig.Clips[s.Playing]; var pts = Tracked(s, List("points")); int n = Math.Max(2, (int)MathF.Round(c.Length * 60)); float gain = Num("gain", 4, 0.1f, 100), dt = c.Length / n;
             s.Settle(); var events = Hear(s, c); var v = Frame(720); var still = raster.Draw(s, v, Bg()); var P = new List<float[][]> { Points(s, pts) }; for (int f = 0; f < n; f++) { s.Update(dt); P.Add(Points(s, pts)); }
             int w = still.W, gh = 46; var o = new Picture(w, still.H + pts.Count * gh); var pen = new Pen(o); pen.Fill(0xFFFFFF); pen.Paste(still, 0, 0); for (int y = 0; y < still.H; y++) for (int x = 0; x < w; x++) { int q = 4 * (y * w + x); for (int k = 0; k < 3; k++) o.Px[q + k] = (byte)(255 - (255 - o.Px[q + k]) / 3); }
             var rows = new List<object>(); var ch = new Dictionary<string, float[]>();
