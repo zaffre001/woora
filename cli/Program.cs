@@ -160,21 +160,28 @@ Shared options
             }
             else if (File.Exists(src)) layers = Psd.Read(src, out W, out H, folders); else throw new Fail($"no file or folder at {src}");
             string rigPath = Path.Combine(dir, "rig.json"); bool keep = File.Exists(rigPath);
-            Directory.CreateDirectory(Path.Combine(dir, "layers")); var used = new HashSet<string>(); var rows = new List<string>(); var list = new List<object>(); var empty = new List<string>(); var lost = new List<string>();
+            Directory.CreateDirectory(Path.Combine(dir, "layers")); var used = new HashSet<string>(); var rows = new List<string>(); var list = new List<object>(); var empty = new List<string>(); var modes = new List<string>(); var lost = new List<string>(); var names = new Dictionary<PsdLayer, string>(); bool see = false;
             foreach (var l in layers)
             {
                 string name = l.Name.Replace('.', '_').Trim(); if (name.Length == 0) name = "layer"; string u = name; for (int k = 2; !used.Add(u); k++) u = $"{name} {k}";
-                var b = l.Image.Bounds(); if (b == null) { empty.Add(u); continue; }
+                foreach (var x in l.Lost) lost.Add($"layer \"{u}\": {x}");
+                var b = l.Image?.Bounds(); if (b == null) { empty.Add(u); continue; }
                 string png = string.Concat(u.Select(c => c < 32 || " <>:\"/\\|?*".IndexOf(c) >= 0 ? '_' : c)) + ".png";
-                Png.Write(Path.Combine(dir, "layers", png), l.Image.Cut(b[0], b[1], b[2], b[3])); int x = l.X + b[0], y = l.Y + b[1];
-                string blend = Psd.Blend(l.Mode, out string mode); if (blend == null) { blend = "normal"; lost.Add($"layer \"{u}\": {mode}"); }
-                rows.Add($"    {{ \"name\": {Quote(u)}, \"image\": {Quote(png)}, \"at\": [{x}, {y}], \"bind\": \"root\"{(blend == "normal" ? "" : $", \"blend\": \"{blend}\"")} }}");
-                if (blend == "normal") list.Add(new { name = u, image = png, at = new[] { x, y }, size = new[] { b[2], b[3] }, hidden = l.Hidden }); else list.Add(new { name = u, image = png, at = new[] { x, y }, size = new[] { b[2], b[3] }, hidden = l.Hidden, blend });
+                Png.Write(Path.Combine(dir, "layers", png), l.Image.Cut(b[0], b[1], b[2], b[3])); int px = l.X + b[0], py = l.Y + b[1]; names[l] = u;
+                string blend = Psd.Blend(l.Mode, out string mode); if (blend == null) { blend = "normal"; modes.Add($"layer \"{u}\": {mode}"); }
+                // what an empty layer cuts is not seen at all
+                string clip = null; bool hidden = l.Hidden; if (l.Clip != null && !names.TryGetValue(l.Clip, out clip)) { hidden = true; lost.Add($"layer \"{u}\": clipping to \"{l.Clip.Name}\", which is empty, so it is hidden"); }
+                rows.Add($"    {{ \"name\": {Quote(u)}, \"image\": {Quote(png)}, \"at\": [{px}, {py}], \"bind\": \"root\"{(blend == "normal" ? "" : $", \"blend\": \"{blend}\"")}{(clip == null ? "" : $", \"clip\": {Quote(clip)}")}{(hidden ? ", \"hidden\": true" : "")} }}");
+                var o = new List<(string, object)> { ("name", u), ("image", png), ("at", new[] { px, py }), ("size", new[] { b[2], b[3] }), ("hidden", hidden) }; see |= hidden;
+                if (blend != "normal") o.Add(("blend", blend)); if (clip != null) o.Add(("clip", clip)); if (l.Opacity < 1) o.Add(("opacityInPicture", l.Opacity)); if (l.Masked) o.Add(("maskInPicture", true)); list.Add(new Fields { All = o });
             }
             if (!keep) File.WriteAllText(rigPath, $"{{\n  \"woora\": 1,\n  \"canvas\": [{W}, {H}],\n  \"images\": \"layers\",\n  \"bones\": {{\n    \"root\": {{ \"at\": [{W / 2}, {H}] }}\n  }},\n  \"layers\": [\n{string.Join(",\n", rows)}\n  ]\n}}\n");
-            foreach (var f in folders) if (Psd.Blend(f.Mode, out string mode) != "normal") lost.Add($"folder \"{f.Name}\": {mode}");
-            if (lost.Count == 0) Out(new { rig = rigPath, rigWritten = !keep, canvas = new[] { W, H }, emptyLayersSkipped = empty, layersBackToFront = list });
-            else Out(new { rig = rigPath, rigWritten = !keep, canvas = new[] { W, H }, emptyLayersSkipped = empty, blendModesLost = lost, note = "a rig has no such blend modes, and folders have none, so these are drawn as normal. Choose multiply, add or screen for a layer, or paint the effect into the picture", layersBackToFront = list }); return 0;
+            foreach (var f in folders) { if (f.Mode != "pass" && Psd.Blend(f.Mode, out string mode) != "normal") modes.Add($"folder \"{f.Name}\": {mode}"); foreach (var x in f.Lost) lost.Add($"folder \"{f.Name}\": {x}"); }
+            var said = new List<(string, object)> { ("rig", rigPath), ("rigWritten", !keep), ("canvas", new[] { W, H }), ("emptyLayersSkipped", empty) };
+            if (modes.Count > 0) { said.Add(("blendModesLost", modes)); said.Add(("note", "a rig has no such blend modes, and folders have none, so these are drawn as normal. Choose multiply, add or screen for a layer, or paint the effect into the picture")); }
+            if (lost.Count > 0) { said.Add(("lost", lost)); said.Add(("lostNote", "these are in the PSD and not in the rig. Merge them into the pixels of their layer in the painting program and import again, or do without")); }
+            if (see) said.Add(("hiddenNote", "layers hidden in the PSD are \"hidden\": true in the rig: not drawn until their .alpha is 1. Delete that to see one"));
+            said.Add(("layersBackToFront", list)); Out(new Fields { All = said }); return 0;
         }
         static string Quote(string s) { var b = new StringBuilder(); Write(b, s, 0); return b.ToString(); }
 
