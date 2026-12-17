@@ -169,7 +169,28 @@ Game code and clips only need to know this name. The value is limited to `range`
 }
 ```
 
-`base`, `wave`, `noise`, `keys` and `pulse` in one track are added together. `delay` (seconds) shifts the whole track later. Keys interpolate as `smooth` (default, no overshoot), `linear` or `step`. A track targets a control, a channel (`head.rot`), a warp (`lidR`), a shape (`puff`), a layer's alpha (`mouth.alpha`), a chain channel (`lockR.mix`), `wind` or `gravity`.
+`base`, `wave`, `noise`, `keys` and `pulse` in one track are added together. `delay` (seconds) shifts the whole track later. A track targets a control, a channel (`head.rot`), a warp (`lidR`), a shape (`puff`), a layer's alpha (`mouth.alpha`), a chain channel (`lockR.mix`), `wind` or `gravity`.
+
+**Easing.** The third value of a key says how the value goes **from this key to the next**. On the last key it is the way back to the first in a loop, and is not used otherwise.
+
+```jsonc
+"arm.rot": {
+  "keys": [[0, 0], [0.4, 30, "outBack"], [1, 10, { "bezier": [0.2, 0, 0, 1] }], [1.5, 0]],
+  "ease": "inOutSine",                         // for keys that name none
+  "repeat": 2, "yoyo": true, "pause": 0.2      // there, pause, and back
+},
+"earL.rot, earR.rot, tail.rot": {              // several targets, each 0.1 s after the one before
+  "stagger": 0.1,
+  "keys": [[0, 0], [0.3, 12, { "outElastic": { "amplitude": 1.2, "period": 0.4 } }], [1.1, 0]]
+}
+```
+
+- `smooth` (default, runs through the keys without a stop or overshoot), `linear`, `step` (holds the value until the next key), or `in`, `out`, `inOut` followed by `Sine`, `Quad`, `Cubic`, `Quart`, `Quint`, `Expo`, `Circ`, `Back`, `Elastic`, `Bounce`. These are the curves known from tween libraries.
+- With parameters, write `{ name: parameters }`. `Back` takes `overshoot` (1.70158, which goes 10% past). `Elastic` takes `amplitude` (1, at least 1) and `period` (0.3, the share of the way that one swing takes; `inOut` has 0.45 of each half). `bezier` takes `[x1, y1, x2, y2]` as in CSS. All of them start and end exactly on the keys.
+- `ease` of a track is for the keys that name none.
+- `repeat` is how many times the keys are played, 1 to 1000. A play goes from the first key to the last. All plays must fit into `length`. With `yoyo` every second play runs backwards, easings too, only `step` still holds the value it has come to. The way back counts as a play; `yoyo` alone means 2. `pause` is the time (s) between two plays, in which the value holds.
+- Without `yoyo` the last key must have the value of the first, or the value would jump. To jump on purpose, end with a `step` key and then the first value. A loop goes from the end of the last play to the first key by itself, as with single keys.
+- A track may name **several targets**, separated by commas. They all get the same motion. With `stagger` (seconds) each starts that much after the one before; a negative one starts with the last target. It adds to `delay`. In a loop the late ones wrap around; in a clip that does not loop they finish after its end, so leave time. A target can have only one track in a clip.
 
 #### 2.6.1 events: moments the game hears about
 
@@ -213,11 +234,12 @@ skel.Play("breathe", 0.2f, lane: 2, add: true);  // adds to the values below ins
 skel.Strength(1, 0.5f);                          // strength of the lane, 0 to 1. Stays until changed
 skel.Stop(1, 0.3f);                              // fades out. At once when no time is given
 skel.PlayingOn(1);                               // name of the clip on that lane. null if there is none or it is fading out
+skel.Play("jump", 0.2f, ease: "outCubic");       // how the fade runs, by the names of 2.6. Stop takes it too
 ```
 
 - From the lowest lane up, each target becomes `value below × (1 − covering share) + Σ share × value`. A share is the strength of the lane × how far that clip is blended in. A clip played with `add` covers nothing. Controls and wind follow the same rule; wind is blended by its value when it reaches each place. `Set()` is added on top of all lanes.
 - Only targets with the same name cover each other. If the lower clip moves an eyelid with the control `blink` and the upper one moves the same eyelid with the warp `lidR`, they add up.
-- A clip starting on an empty lane fades in from nothing. Only on lane 0 does it appear at once. Calling `Play` or `Stop` again during a change causes no jump.
+- A clip starting on an empty lane fades in from nothing. Only on lane 0 does it appear at once. Calling `Play` or `Stop` again during a change causes no jump. A share stays within 0 to 1, so an `ease` that overshoots is cut off there.
 - `Stop` with a shorter time on a lane that is already fading out speeds it up. A longer time is ignored.
 - Every lane has its own clock. A clip that does not loop stays in its last pose until it is stopped or replaced. `Playing` and `Time` are those of lane 0.
 - `Settle(at)` finishes every blend and moves only lane 0 to `at`. The other lanes stay at their own times, and physics is settled with all lanes together.

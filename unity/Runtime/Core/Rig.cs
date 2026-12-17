@@ -103,8 +103,12 @@ namespace Woora
         public string Name; public int Target;
         public float Base, Delay;
         public List<float[]> Waves = new List<float[]>();      // amplitude, cycles per length, phase 0..1
-        public float[] KeyT, KeyV, KeyM; public byte[] KeyEase; // ease leaving each key: 0 smooth, 1 linear, 2 step
+        public float[] KeyT, KeyV, KeyM; public byte[] KeyEase; // ease leaving each key: 0 smooth, 1 linear, 2 step, 3 the one in KeyCurve
+        public Easing[] KeyCurve;
         public float[] PulseAt, PulseT, PulseV;
+
+        /// <summary>The same motion for another target, so much later.</summary>
+        internal Track For(string name, int target, float later) { var t = (Track)MemberwiseClone(); t.Name = name; t.Target = target; t.Delay += later; return t; }
 
         public float Eval(float t, float length, bool loop)
         {
@@ -119,14 +123,15 @@ namespace Woora
         float Keys(float t, float length, bool loop)
         {
             int n = KeyT.Length; if (n == 1) return KeyV[0];
-            int i = -1; while (i + 1 < n && KeyT[i + 1] <= t) i++;
-            int j = i + 1; float t0, t1;
+            int i = -1, j = n; while (j - i > 1) { int k = (i + j) / 2; if (KeyT[k] <= t) i = k; else j = k; } // the last key that has come, and the next
+            float t0, t1;
             if (i < 0) { if (!loop) return KeyV[0]; i = n - 1; t0 = KeyT[i] - length; t1 = KeyT[0]; }
             else if (j == n) { if (!loop) return KeyV[i]; j = 0; t0 = KeyT[i]; t1 = KeyT[0] + length; }
             else { t0 = KeyT[i]; t1 = KeyT[j]; }
             float h = t1 - t0, u = h <= 0 ? 0 : (t - t0) / h, a = KeyV[i], b = KeyV[j];
             if (KeyEase[i] == 2) return t < t1 - Clip.Early ? a : b;
             if (KeyEase[i] == 1) return a + (b - a) * u;
+            if (KeyEase[i] == 3) return a + (b - a) * KeyCurve[i].At(u);
             float u2 = u * u, u3 = u2 * u;
             return a * (2 * u3 - 3 * u2 + 1) + b * (3 * u2 - 2 * u3) + h * (KeyM[i] * (u3 - 2 * u2 + u) + KeyM[j] * (u3 - u2));
         }
@@ -551,8 +556,14 @@ namespace Woora
             c.WindTravel = n["wind"]["travel"].Num(0.6f, -20, 20); n["wind"].Done();
             foreach (var f in n["tracks"].Fields())
             {
-                int t = Target(f.Key, f.Value); var tr = new Track { Name = f.Key, Target = t };
-                ReadTrack(tr, f.Value, c); if (t >= 0) c.Tracks.Add(tr);
+                var names = Targets.ContainsKey(f.Key) ? new[] { f.Key } : f.Key.Split(',').Select(x => x.Trim()).ToArray(); var targets = names.Select(x => Target(x, f.Value)).ToArray();
+                float stagger = f.Value["stagger"].Num(0); if (names.Length == 1 && f.Value["stagger"].Exists) f.Value["stagger"].Error("stagger needs several targets", "name them with commas: \"a.rot, b.rot\"");
+                var tr = new Track(); ReadTrack(tr, f.Value, c);
+                for (int i = 0; i < names.Length; i++)
+                {
+                    if (targets[i] < 0) continue; if (c.Tracks.Exists(x => x.Target == targets[i])) { f.Value.Error($"\"{names[i]}\" already has a track in this clip", "base, wave, noise, keys and pulse of one track add up"); continue; }
+                    c.Tracks.Add(tr.For(names[i], targets[i], stagger < 0 ? (i + 1 - names.Length) * stagger : i * stagger));
+                }
             }
             ReadEvents(c, n); ReadOrder(c, n); n.Done(); Clips[name] = c;
         }
@@ -581,7 +592,8 @@ namespace Woora
                     foreach (var p in parts) { p[0] *= amp / peak; t.Waves.Add(p); } // amp is the real peak
                 }
             }
-            if (n["keys"].Exists) ReadKeys(t, n["keys"], c);
+            if (n["keys"].Exists) ReadKeys(t, n, c);
+            else foreach (var k in new[] { "ease", "repeat", "yoyo", "pause" }) if (n[k].Exists) n[k].Error($"{k} is for keys, and this track has none");
             var pu = n["pulse"];
             if (pu.Exists)
             {
@@ -598,25 +610,25 @@ namespace Woora
             n.Done();
         }
 
-        static void ReadKeys(Track t, Node n, Clip c)
+        static void ReadKeys(Track t, Node track, Clip c)
         {
-            var T = new List<float>(); var V = new List<float>(); var E = new List<byte>();
+            var n = track["keys"]; var T = new List<float>(); var V = new List<float>(); var E = new List<Easing>(); var usual = Easing.Read(track["ease"], Easing.Smooth);
             foreach (var k in n.Items())
             {
                 var p = k.Items();
                 if (p.Count < 2 || p.Count > 3) { k.Error("expected a key [time, value] or [time, value, ease]"); continue; }
-                float time = p[0].Num(0, 0, c.Length); string e = p.Count == 3 ? p[2].Str("smooth") : "smooth"; int ei = Array.IndexOf(new[] { "smooth", "linear", "step" }, e);
-                if (ei < 0) { p[2].Error($"unknown ease \"{e}\"", "use smooth, linear or step"); ei = 0; }
+                float time = p[0].Num(0, 0, c.Length); var ease = p.Count == 3 ? Easing.Read(p[2], usual) : usual;
                 if (T.Count > 0 && time <= T[T.Count - 1]) { k.Error("key times must increase"); continue; }
-                T.Add(time); V.Add(p[1].Num(0)); E.Add((byte)ei);
+                T.Add(time); V.Add(p[1].Num(0)); E.Add(ease);
             }
             if (T.Count == 0) { n.Error("keys is empty"); return; }
+            int written = T.Count; Repeat(T, V, E, track, c);
             if (c.Loop && T.Count > 1 && T[0] == 0 && T[T.Count - 1] == c.Length)
             {
-                if (V[0] != V[V.Count - 1]) n.Error($"the loop jumps: first value {V[0]}, last value {V[V.Count - 1]}", "leave out the last key; the clip returns to the first key by itself");
+                if (V[0] != V[V.Count - 1]) n.Error($"the loop jumps: first value {V[0]}, last value {V[V.Count - 1]}", written == T.Count ? "leave out the last key; the clip returns to the first key by itself" : "play them an even number of times, or leave time after the last play to return in");
                 T.RemoveAt(T.Count - 1); V.RemoveAt(V.Count - 1); E.RemoveAt(E.Count - 1);
             }
-            int m = T.Count; t.KeyT = T.ToArray(); t.KeyV = V.ToArray(); t.KeyEase = E.ToArray(); t.KeyM = new float[m];
+            int m = T.Count; t.KeyT = T.ToArray(); t.KeyV = V.ToArray(); t.KeyEase = E.Select(e => e.Kind).ToArray(); t.KeyCurve = E.ToArray(); t.KeyM = new float[m];
             if (m < 2) return;
             // tangents that never overshoot (Fritsch-Carlson), wrapping around when the clip loops
             for (int i = 0; i < m; i++)

@@ -39,6 +39,7 @@ Results are JSON on stdout, and the exit code is not 0 on failure.
 - To change the drawn shape of hair as it swings, give a form `"by": { "swing": "bangs" }`; to let a look lag and overshoot, give it a `spring` (SPEC 2.12). `woora forms` tells how many degrees the chain really swings.
 - Shadow, blush, glow and shine drawn as layers of their own: give the layer `"blend": "multiply"`, `"add"` or `"screen"` (SPEC 2.3). `import` keeps these from a PSD and lists the modes it lost; look at those layers.
 - A cape or an antenna that belongs to clothes goes under `with` in its option, so it moves only while worn.
+- Keys take easings by the names tween libraries use (`[0.4, 30, "outBack"]`), and a track can `repeat`, `yoyo` and `stagger` over several targets (SPEC 2.6). Do not write such motion out key by key.
 - `woora view ... --clip walk --over wave` shows one clip on top of another.
 - Do not say a rig works until `check` has no errors and you have looked at the picture from `review`.
 

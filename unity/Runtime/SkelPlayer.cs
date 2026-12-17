@@ -30,8 +30,8 @@ namespace Woora
         /// <summary>The running figure: Skel.Set("blink", 1), Skel.Play("idle", 0.3f) ...</summary>
         public Skel Skel { get { if (skel == null) Build(); return skel; } }
         /// <summary>Start a clip. Lanes above 0 play on top of it: they cover the channels their clip has tracks for, or with add only add to them.</summary>
-        public void Play(string name, float fade = 0.2f, int lane = 0, bool add = false) => Skel.Play(name, fade, lane, add);
-        public void Stop(int lane = 0, float fade = 0.2f) => Skel.Stop(lane, fade);
+        public void Play(string name, float fade = 0.2f, int lane = 0, bool add = false, string ease = null) => Skel.Play(name, fade, lane, add, ease);
+        public void Stop(int lane = 0, float fade = 0.2f, string ease = null) => Skel.Stop(lane, fade, ease);
         /// <summary>How much a whole lane counts, 0..1.</summary>
         public void Strength(int lane, float value) => Skel.Strength(lane, value);
         /// <summary>Skel.Event and Skel.Ended, but these listeners stay when the figure is built again, which makes a new Skel.</summary>
