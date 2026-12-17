@@ -78,6 +78,8 @@ namespace Woora
     {
         public string Name, Image; public int Index, W, H; public float X, Y;
         public Depth Depth; public int Clip = -1; public int AlphaChannel;
+        /// <summary>Another drawing of a part, like a raised arm: not seen until its alpha channel goes up to 1.</summary>
+        public bool Hidden;
         public int Count; public float[] Rest, Uv; public int[] Tris;
         public int[] BoneIx; public float[] Weight, Z;         // four per vertex
         public List<WarpUse> Warps = new List<WarpUse>();
@@ -320,7 +322,7 @@ namespace Woora
             if (Layers.Any(x => x.Name == name)) { n.Error($"there is already a layer named \"{name}\""); return; }
             var l = new Layer { Name = name, Image = n["image"].Str(name + ".png"), Index = Layers.Count, ClipName = n["clip"].Str(), Node = n, Depth = ReadDepth(n["depth"], 1) };
             var at = n["at"].Nums(2, "a point [x, y]"); if (at != null) { l.X = at[0]; l.Y = at[1]; } else if (!n["at"].Exists) n["at"].Error("at [x, y] (top left corner) is required");
-            float step = n["mesh"].Num(0, 0, 400); var bind = n["bind"];
+            float step = n["mesh"].Num(0, 0, 400); var bind = n["bind"]; l.Hidden = n["hidden"].Bool(false);
             AlphaImage img = null;
             try { img = images(l.Image); } catch (Exception e) { n["image"].Error($"cannot read \"{l.Image}\": {e.Message}"); }
             Layers.Add(l);

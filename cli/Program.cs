@@ -335,7 +335,7 @@ Shared options
         internal static (float lo, float hi) Span(Rig rig, string n)
         {
             int t = rig.Targets[n]; if (t >= rig.ChannelCount && !n.Contains('.')) { var c = rig.Controls[t - rig.ChannelCount]; return (c.Min, c.Max); }
-            if (rig.Warps.Contains(n) || rig.Shapes.Contains(n)) return (0, 1); if (n == "wind" || n == "gravity") return (-1, 1); if (n.EndsWith(".sx") || n.EndsWith(".sy")) return (-0.1f, 0.1f); if (n.EndsWith(".alpha")) return (-1, 0);
+            if (rig.Warps.Contains(n) || rig.Shapes.Contains(n)) return (0, 1); if (n == "wind" || n == "gravity") return (-1, 1); if (n.EndsWith(".sx") || n.EndsWith(".sy")) return (-0.1f, 0.1f); if (n.EndsWith(".alpha")) return rig.Layers.Any(l => l.Hidden && n == l.Name + ".alpha") ? (0, 1) : (-1, 0);
             if (rig.Iks.Find(k => n == k.Name + ".mix") is Ik ik) return (-ik.Mix, 1 - ik.Mix);
             if (rig.Helpers.Any(h => n == rig.Bones[h.Bone].Name + ".mix")) return (-1, 0); if (n.EndsWith(".swing")) return (-1, 1);
             if (rig.Chains.Any(c => n.StartsWith(c.Name + ".")))

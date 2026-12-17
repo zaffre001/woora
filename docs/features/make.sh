@@ -9,7 +9,7 @@ gif wind     --clip breeze --crop $full --fps 15
 gif gravity  --clip float  --crop 200,60,1280,2020 --fps 12
 gif turn     --clip look   --crop $bust --fps 12
 gif face     --clip smile  --crop $bust --fps 15
-gif elbow    --clip wave   --crop $half --fps 15
+gif arm      --clip idle   --crop $half --over wave --fps 12
 gif feet     --clip sway   --crop $full --fps 15
 # a person's arm does not lengthen, so the robot shows this one
 (rig=examples/robot/rig.json; gif stretch --clip pick --fps 12)

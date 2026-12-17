@@ -94,7 +94,8 @@ The bones are named `lockR_1` to `lockR_5`. Bend one link with `lockR_2.rot`. Th
   "bind": { "base": "head", "chains": ["lockR"], "fade": 80 },
   "depth": 25,                   // or { "offset": -40, "dome": -0.5 }
   "mesh": 24,                    // grid spacing (px). Automatic when left out
-  "clip": "eyewhite R" }         // shown only inside this layer's alpha
+  "clip": "eyewhite R",          // shown only inside this layer's alpha
+  "hidden": false }             // true: another drawing of a part, not seen until its .alpha is 1. Default false
 ```
 
 - **bind** has four forms.
@@ -103,6 +104,15 @@ The bones are named `lockR_1` to `lockR_5`. Bend one link with `lockR_2.rot`. Th
   - `base` + `limb`: divides an arm or leg drawn as one picture at its joints. `{"base": "upper", "limb": ["elbow", "lower"], "fade": 50}`. At each joint it passes to the next bone across `fade` pixels. About 0.8 times the thickness of the arm works well; wider than the arm, it bends like a rubber hose instead of a joint. The dividing line goes through the `tip` of the bone before, or through the `at` of the next bone if there is no `tip`. **For a joint that bends only one way, put `tip` in the middle of the arm, and the `at` of the next bone and of the helper on the inner edge of the fold.** With `at` in the middle, the inside passes through itself in a deep fold and a gap opens. A helper with `bend` (2.9) joins the folded inside with a curve. Write the helper right before the bone it passes to; it takes the middle of that joint. The last bone needs a `tip`. Cannot be used with `chains`.
   - `base` + `zones`: `{"shoulderR": [x, y, rx, ry]}`. The centre of the ellipse follows that bone, the outside follows base. With `limb`, it is laid on top.
 - **depth**: a single number is the distance in front (+) of or behind (-) the surface of the face. `dome` is how much it follows the curve of the surface: 1 is the front, 0 flat, -1 the back.
+
+- **hidden**: for a second drawing of the same part. One drawing of an arm turns well by some 30 degrees. Folded much further it looks like a hose, and it can never point at the viewer. So draw the raised arm too, give it its own bones, mark it `hidden`, and change over with a control while the arm moves fast:
+
+```jsonc
+"armUp": { "range": [0, 1], "drive": { "arm up.alpha": 1, "arm.alpha": -1 } }       // controls
+"armUp": { "keys": [[0, 0, "step"], [0.3, 1, "step"], [2.2, 0, "step"]] }           // in the clip
+```
+
+  Turn both drawings towards each other at the change, so that the hand goes on along one path. A third drawing in between, with the forearm towards the viewer, makes it smoother. `examples/claude` does this in `wave` and `shy`.
 
 **When one mass of hair is cut into several layers**, give those layers exactly the same `bind` and `depth`. Weights depend only on position, so the cut does not open.
 

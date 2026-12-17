@@ -182,7 +182,7 @@ namespace Woora
 
         // ---- output ----
 
-        public float Alpha(Layer l) => Visible(l) ? Math.Min(1, Math.Max(0, 1 + Channels[l.AlphaChannel])) : 0;
+        public float Alpha(Layer l) => Visible(l) ? Math.Min(1, Math.Max(0, (l.Hidden ? 0 : 1) + Channels[l.AlphaChannel])) : 0;
 
         /// <summary>Where a point that is drawn at (x, y) on this bone is now.</summary>
         public void BonePoint(int bone, float x, float y, out float ox, out float oy)

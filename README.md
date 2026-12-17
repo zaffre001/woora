@@ -25,7 +25,7 @@ There is no editor for people. The same C# core draws on the command line and pl
 
 ## One clip for each feature
 
-All but one of these come from one generated picture and one file, [examples/claude/rig.json](examples/claude/rig.json). Only the lengthening arm is the robot's. The last line of each cell is the clip to look up there.
+All but one of these come from one generated figure and one file, [examples/claude/rig.json](examples/claude/rig.json). Only the lengthening arm is the robot's. The last line of each cell is the clip to look up there.
 
 <table>
 <tr>
@@ -36,12 +36,12 @@ All but one of these come from one generated picture and one file, [examples/cla
 <tr>
 <td align="center" valign="top" width="33%"><img src="docs/features/turn.gif" width="240" alt="Head turn from one picture"><br><b>Head turn from one picture</b><br><code>volume</code> on the head bone<br><code>look</code></td>
 <td align="center" valign="top" width="33%"><img src="docs/features/face.gif" width="240" alt="Blinking and smiling"><br><b>Blinking and smiling</b><br><code>warps</code> for the lids, <code>shapes</code> for the mouth and cheeks<br><code>smile</code></td>
-<td align="center" valign="top" width="33%"><img src="docs/features/elbow.gif" width="240" alt="Arm that follows the hand"><br><b>Arm that follows the hand</b><br><code>ik</code>, and a <code>bend</code> helper for the elbow<br><code>wave</code></td>
+<td align="center" valign="top" width="33%"><img src="docs/features/arm.gif" width="240" alt="Raised arm"><br><b>Raised arm</b><br>another drawing of the arm, a <code>hidden</code> layer that takes over<br><code>wave</code></td>
 </tr>
 <tr>
 <td align="center" valign="top" width="33%"><img src="docs/features/feet.gif" width="240" alt="Feet that stay put"><br><b>Feet that stay put</b><br>an <code>aim</code> helper with <code>stretch</code>, from hip to ankle<br><code>sway</code></td>
 <td align="center" valign="top" width="33%"><img src="docs/features/stretch.gif" width="240" alt="Arm that lengthens"><br><b>Arm that lengthens</b><br><code>stretch</code> on the <code>ik</code><br><code>pick</code> in <a href="examples/robot/rig.json">examples/robot</a></td>
-<td align="center" valign="top" width="33%"><img src="docs/features/order.gif" width="240" alt="Hand behind the hair"><br><b>Hand behind the hair</b><br><code>order</code> in the clip<br><code>shy</code></td>
+<td align="center" valign="top" width="33%"><img src="docs/features/order.gif" width="240" alt="Hand behind the hair, then in front"><br><b>Hand behind the hair, then in front</b><br><code>order</code> in the clip<br><code>shy</code></td>
 </tr>
 <tr>
 <td align="center" valign="top" width="33%"><img src="docs/features/lanes.gif" width="240" alt="Waving while walking"><br><b>Waving while walking</b><br>nothing: <code>--over wave</code>, or <code>Play("wave", lane: 1)</code><br><code>walk</code> + <code>wave</code></td>

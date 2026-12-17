@@ -32,7 +32,7 @@ Results are JSON on stdout, and the exit code is not 0 on failure.
 - Never write vertices or weights. They come from the alpha and the bones.
 - Unknown keys are errors. Comments (`//`) are allowed.
 - Hair cut into several layers needs the same `bind` and `depth` on each, or the cut opens.
-- For an arm or leg drawn as one picture, use `bind` with `limb`, and a helper with `bend` at the joint.
+- For an arm or leg drawn as one picture, use `bind` with `limb`, and a helper with `bend` at the joint. Do not fold one drawing far: for a raised arm, or one that points at the viewer, ask for another drawing, mark it `hidden` and change over while the arm moves fast (SPEC 2.3).
 - Draw a closed eye with a warp, not a second picture. For a puffed cheek or the corner of a mouth, use a shape.
 - A cape or an antenna that belongs to clothes goes under `with` in its option, so it moves only while worn.
 - `woora view ... --clip walk --over wave` shows one clip on top of another.
