@@ -29,20 +29,22 @@ Shader "Woora/Layer"
             sampler2D _MainTex;
             // clip.xy is this point in the picture that clips, or x = -1 for none. clip.zw runs from 0 to 1 over the clipped picture.
             // With SKEL_BLEND, colours come out multiplied by alpha, and 8 more in clip.x marks a layer that adds its light: it comes out with alpha 0, so it covers nothing.
-            struct appdata { float4 vertex : POSITION; fixed4 color : COLOR; float2 uv : TEXCOORD0; float4 clip : TEXCOORD1; };
+            struct appdata { float4 vertex : POSITION; fixed4 color : COLOR; float2 uv : TEXCOORD0; float4 clip : TEXCOORD1; fixed4 glow : TEXCOORD2; };
             struct v2f { float4 pos : SV_POSITION; half4 color : COLOR; float2 uv : TEXCOORD0; float4 clip : TEXCOORD1;
                 #ifdef SKEL_BLEND
                 half covers : TEXCOORD2;
                 #endif
+                half3 glow : TEXCOORD3; // added to the colour
             };
             v2f vert (appdata v)
             {
-                v2f o; o.pos = UnityObjectToClipPos(v.vertex); o.uv = v.uv; o.clip = v.clip; o.color = v.color;
+                v2f o; o.pos = UnityObjectToClipPos(v.vertex); o.uv = v.uv; o.clip = v.clip; o.color = v.color; o.glow = v.glow.rgb;
                 #ifdef SKEL_BLEND
                 o.covers = 1 - step(4, v.clip.x); o.clip.x -= 8 * step(4, v.clip.x);
                 #endif
                 #ifndef UNITY_COLORSPACE_GAMMA
                 o.color.rgb = GammaToLinearSpace(o.color.rgb); // Unity converts material colours by itself, but not vertex colours
+                o.glow = GammaToLinearSpace(o.glow);
                 #endif
                 return o;
             }
@@ -59,9 +61,9 @@ Shader "Woora/Layer"
                     c.a *= all(abs(i.clip.zw - 0.5) <= 0.5) ? tex2Dgrad(_MainTex, i.clip.xy, dx, dy).a : 0;
                 }
                 #ifdef SKEL_BLEND
-                c *= i.color; return half4(c.rgb * c.a, c.a * i.covers);
+                c *= i.color; c.rgb = saturate(c.rgb + i.glow); return half4(c.rgb * c.a, c.a * i.covers);
                 #else
-                return c * i.color;
+                c *= i.color; c.rgb += i.glow; return c;
                 #endif
                 #endif
             }

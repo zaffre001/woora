@@ -45,9 +45,10 @@ namespace Woora.Cli
                 if (l.Clip >= 0 && !masks.TryGetValue(l.Clip, out mask))
                 {
                     var m = rig.Layers[l.Clip]; mask = new float[W * H]; masks[l.Clip] = mask;
-                    if (m.Count > 0) Mesh(m, skel.Vertices(m), v, s, W, H, null, mask, null, 1);
+                    if (m.Count > 0) Mesh(m, skel.Vertices(m), v, s, W, H, null, mask, null, 1, null);
                 }
-                Mesh(l, skel.Vertices(l), v, s, W, H, fb, null, mask, a);
+                skel.Colors(l, out float cr, out float cg, out float cb, out float gr, out float gg, out float gb);
+                Mesh(l, skel.Vertices(l), v, s, W, H, fb, null, mask, a, cr == 1 && cg == 1 && cb == 1 && gr == 0 && gg == 0 && gb == 0 ? null : new[] { cr, cg, cb, gr, gg, gb });
             }
             var o = new Picture(W / k, H / k); float q = 1f / (k * k);
             Parallel.For(0, o.H, y =>
@@ -64,7 +65,7 @@ namespace Woora.Cli
         }
         static byte B(float f) => (byte)Math.Min(255, Math.Max(0, f + 0.5f));
 
-        void Mesh(Layer l, float[] vs, View v, float s, int W, int H, float[] fb, float[] outMask, float[] inMask, float alpha)
+        void Mesh(Layer l, float[] vs, View v, float s, int W, int H, float[] fb, float[] outMask, float[] inMask, float alpha, float[] colors)
         {
             // corners snap to 1/256 pixel, so triangles that share an edge never overlap or leave a gap
             const int F = 256; int n = l.Count; var X = new long[n]; var Y = new long[n]; var t = tex[l.Index];
@@ -107,6 +108,7 @@ namespace Woora.Cli
                             for (int ch = 0; ch < 3; ch++)
                             {
                                 float S = ((i00 < 0 ? 0 : P[i00 + ch] * m00) + (i10 < 0 ? 0 : P[i10 + ch] * m10) + (i01 < 0 ? 0 : P[i01 + ch] * m01) + (i11 < 0 ? 0 : P[i11 + ch] * m11)) * k;
+                                if (colors != null) S = Math.Min(A, S * colors[ch] + A * colors[ch + 3]);
                                 fb[d + ch] = l.Blend == Blend.Normal ? fb[d + ch] * r + S : Mix(l.Blend, fb[d + ch], fb[d + 3], S, A);
                             }
                             fb[d + 3] = fb[d + 3] * r + A;

@@ -12,12 +12,12 @@ namespace Woora.Web
         /// <summary>One figure. Vertices are x, y (canvas pixels), u, v (atlas page), alpha. They and the triangles stay at one place in memory, so that JavaScript can read them without a copy.</summary>
         sealed class Figure
         {
-            public const int Floats = 5;
+            public const int Floats = 5, Run = 12;
             public Skel Skel; public Atlas Atlas; public float[] Verts; public int[] Tris, First; public float[] Runs; public string Told = "";
             public Figure(Skel s, Atlas a)
             {
                 Skel = s; Atlas = a; var ls = s.Rig.Layers; int nv = ls.Sum(l => l.Count), nt = ls.Sum(l => l.Tris.Length), v = 0, t = 0;
-                Verts = GC.AllocateArray<float>(Math.Max(1, nv * Floats), true); Tris = GC.AllocateArray<int>(Math.Max(1, nt), true); First = new int[ls.Count]; Runs = GC.AllocateArray<float>(Math.Max(1, 6 * ls.Count), true);
+                Verts = GC.AllocateArray<float>(Math.Max(1, nv * Floats), true); Tris = GC.AllocateArray<int>(Math.Max(1, nt), true); First = new int[ls.Count]; Runs = GC.AllocateArray<float>(Math.Max(1, Run * ls.Count), true);
                 foreach (var l in ls)
                 {
                     First[l.Index] = t; foreach (int i in l.Tris) Tris[t++] = v + i; if (l.Count == 0) continue; var e = a.Images[l.Image]; var p = a.Pages[e.Page];
@@ -25,7 +25,7 @@ namespace Woora.Web
                 }
                 s.Event += e => Told += "\n" + e.Name;
             }
-            /// <summary>Back to front, for each layer that is seen: its number, first index, index count, atlas page, the layer that clips it or -1, its blend mode. Returns how many there are.</summary>
+            /// <summary>Back to front, for each layer that is seen: its number, first index, index count, atlas page, the layer that clips it or -1, its blend mode, and what its colours are multiplied with and what is added to them. Returns how many there are.</summary>
             public int Fill()
             {
                 int v = 0, n = 0;
@@ -39,8 +39,9 @@ namespace Woora.Web
                 {
                     var l = Skel.Rig.Layers[order[i]]; if (l.Count == 0 || Skel.Alpha(l) <= 0) continue;
                     Runs[n++] = l.Index; Runs[n++] = First[l.Index]; Runs[n++] = l.Tris.Length; Runs[n++] = Atlas.Images[l.Image].Page; Runs[n++] = l.Clip; Runs[n++] = (int)l.Blend;
+                    Skel.Colors(l, out Runs[n], out Runs[n + 1], out Runs[n + 2], out Runs[n + 3], out Runs[n + 4], out Runs[n + 5]); n += 6;
                 }
-                return n / 6;
+                return n / Run;
             }
             bool IsMask(Layer l) { foreach (var o in Skel.Rig.Layers) if (o.Clip == l.Index) return true; return false; }
         }
@@ -71,6 +72,7 @@ namespace Woora.Web
         [JSExport] internal static void Play(int f, string clip, float fade, int lane, bool add) => figures[f].Skel.Play(clip, fade, lane, add);
         [JSExport] internal static void Stop(int f, int lane, float fade) => figures[f].Skel.Stop(lane, fade);
         [JSExport] internal static void Set(int f, string name, float value) => figures[f].Skel.Set(name, value);
+        [JSExport] internal static void SetColor(int f, string name, string color) => figures[f].Skel.Set(name, color);
         [JSExport] internal static void Wear(int f, string group, string option) => figures[f].Skel.Wear(group, option);
         [JSExport] internal static void Moved(int f, float dx, float dy) => figures[f].Skel.Moved(dx, dy);
         [JSExport] internal static void Settle(int f, float at) => figures[f].Skel.Settle(at);

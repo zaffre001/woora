@@ -81,7 +81,9 @@ namespace Woora
         public string Name, Image; public int Index, W, H; public float X, Y;
         /// <summary>Where the picture comes from: File is the file. Image is the name of the picture in an atlas, which is the file too unless the layer shows one Cell of it.</summary>
         public string File; public Cell Cell;
-        public Depth Depth; public int Clip = -1; public int AlphaChannel;
+        public Depth Depth; public int Clip = -1; public int AlphaChannel, MoveChannel, ColorChannel;
+        /// <summary>What the layer's own movement turns and scales around.</summary>
+        public float PivotX, PivotY;
         /// <summary>Another drawing of a part, like a raised arm: not seen until its alpha channel goes up to 1.</summary>
         public bool Hidden;
         public Blend Blend;
@@ -340,14 +342,14 @@ namespace Woora
             if (Layers.Any(x => x.Name == name)) { n.Error($"there is already a layer named \"{name}\""); return; }
             var l = new Layer { Name = name, Image = n["image"].Str(name + ".png"), Index = Layers.Count, ClipName = n["clip"].Str(), Node = n, Depth = ReadDepth(n["depth"], 1) };
             var at = n["at"].Nums(2, "a point [x, y]"); if (at != null) { l.X = at[0]; l.Y = at[1]; } else if (!n["at"].Exists) n["at"].Error("at [x, y] (top left corner) is required");
-            float step = n["mesh"].Num(0, 0, 400); var bind = n["bind"]; l.Hidden = n["hidden"].Bool(false); l.Blend = ReadBlend(n["blend"]);
+            float step = n["mesh"].Num(0, 0, 400); var bind = n["bind"]; l.Hidden = n["hidden"].Bool(false); l.Blend = ReadBlend(n["blend"]); var pivot = n["pivot"].Nums(2, "a point [x, y]");
             AlphaImage img = null;
             try { img = Picture(l, n, images); } catch (Exception e) { n["image"].Error($"cannot read \"{(cut ? l.Image : l.File)}\": {e.Message}"); }
             Layers.Add(l);
             var held = ReadBind(bind);
             n.Done();
             if (img == null) return;
-            l.W = img.W; l.H = img.H;
+            l.W = img.W; l.H = img.H; l.PivotX = pivot?[0] ?? l.X + l.W * 0.5f; l.PivotY = pivot?[1] ?? l.Y + l.H * 0.5f;
             try { BuildMesh(l, img, step > 0 ? step : Math.Min(36, Math.Max(6, MathF.Sqrt(l.W * (float)l.H) / 16))); }
             catch (InvalidOperationException e) { n.Error(e.Message, "pack the atlas again"); return; }
             if (l.Count == 0) { n.Warn("layer picture is fully transparent"); return; }
@@ -465,7 +467,7 @@ namespace Woora
             foreach (var w in Shapes) Targets[w] = at++;
             foreach (var l in Layers) { l.AlphaChannel = at; Targets[l.Name + ".alpha"] = at++; }
             foreach (var k in Iks) { k.MixChannel = at; Targets[k.Name + ".mix"] = at++; }
-            WindChannel = at; Targets["wind"] = at++; GravityChannel = at; Targets["gravity"] = at++;
+            WindChannel = at; Targets["wind"] = at++; GravityChannel = at; Targets["gravity"] = at++; at = LayerTargets(at);
             ChannelCount = at;
             foreach (var ch in Chains)
             {
@@ -488,6 +490,7 @@ namespace Woora
                 else if (b != null && (ch == "turn" || ch == "nod")) why = $"bone \"{b.Name}\" has no volume";
                 else if (b != null) why = "bone channels: " + string.Join(", ", BoneChannels);
             }
+            if (ColorTarget(name) >= 0) { where.Error($"\"{name}\" is a colour, and a number is needed here", "one channel of it: " + string.Join(", ", ColorChannels)); return -1; }
             where.Error($"nothing named \"{name}\" can be animated", why ?? Names.Hint(name, Targets.Keys)); return -1;
         }
 
@@ -549,6 +552,7 @@ namespace Woora
             if (c.Min > 0 || c.Max < 0 || c.Min >= c.Max) n["range"].Error("range must include 0, which is the original picture");
             foreach (var d in n["drive"].Fields())
             {
+                int color = d.Value.IsStr ? ColorTarget(d.Key) : -1; if (color >= 0) { var v = ColorValues(d.Value.Str(), d.Key.EndsWith(".glow")); if (v == null) d.Value.Error("expected a colour", ColorHint); else for (int i = 0; i < 3; i++) if (v[i] != 0) c.Drive.Add((color + i, v[i])); continue; }
                 int t = Target(d.Key, d.Value, true); float g = d.Value.Num(1); if (t < 0) continue;
                 if (t < ChannelCount) c.Drive.Add((t, g)); else foreach (var (ch, k) in Controls[t - ChannelCount].Drive) c.Drive.Add((ch, g * k));
             }
@@ -563,16 +567,31 @@ namespace Woora
             c.WindTravel = n["wind"]["travel"].Num(0.6f, -20, 20); n["wind"].Done();
             foreach (var f in n["tracks"].Fields())
             {
-                var names = Targets.ContainsKey(f.Key) ? new[] { f.Key } : f.Key.Split(',').Select(x => x.Trim()).ToArray(); var targets = names.Select(x => Target(x, f.Value)).ToArray();
+                var names = Targets.ContainsKey(f.Key) ? new[] { f.Key } : f.Key.Split(',').Select(x => x.Trim()).ToArray(); int colors = names.Count(x => ColorTarget(x) >= 0); if (colors > 0) { ReadColors(c, f.Value, names, colors); continue; }
+                var targets = names.Select(x => Target(x, f.Value)).ToArray();
                 float stagger = f.Value["stagger"].Num(0); if (names.Length == 1 && f.Value["stagger"].Exists) f.Value["stagger"].Error("stagger needs several targets", "name them with commas: \"a.rot, b.rot\"");
-                var tr = new Track(); ReadTrack(tr, f.Value, c);
-                for (int i = 0; i < names.Length; i++)
-                {
-                    if (targets[i] < 0) continue; if (c.Tracks.Exists(x => x.Target == targets[i])) { f.Value.Error($"\"{names[i]}\" already has a track in this clip", "base, wave, noise, keys and pulse of one track add up"); continue; }
-                    c.Tracks.Add(tr.For(names[i], targets[i], stagger < 0 ? (i + 1 - names.Length) * stagger : i * stagger));
-                }
+                var tr = new Track(); ReadTrack(tr, f.Value, c); AddTracks(c, tr, f.Value, names, targets, stagger);
             }
             ReadEvents(c, n); ReadOrder(c, n); ReadFaceKeys(c, n["faces"]); n.Done(); Clips[name] = c;
+        }
+
+        static void AddTracks(Clip c, Track tr, Node at, string[] names, int[] targets, float stagger)
+        {
+            for (int i = 0; i < names.Length; i++)
+            {
+                if (targets[i] < 0) continue; if (c.Tracks.Exists(x => x.Target == targets[i])) { at.Error($"\"{names[i]}\" already has a track in this clip", "base, wave, noise, keys and pulse of one track add up"); continue; }
+                c.Tracks.Add(tr.For(names[i], targets[i], stagger < 0 ? (i + 1 - names.Length) * stagger : i * stagger));
+            }
+        }
+        /// <summary>A track of colours is three tracks of numbers.</summary>
+        void ReadColors(Clip c, Node n, string[] names, int colors)
+        {
+            bool glow = names.Any(x => x.EndsWith(".glow")); if (colors < names.Length || names.Any(x => x.EndsWith(".glow") != glow)) { n.Error("these targets cannot share a track", "give color, glow and numbers tracks of their own"); return; }
+            float stagger = n["stagger"].Num(0); if (names.Length == 1 && n["stagger"].Exists) n["stagger"].Error("stagger needs several targets", "name them with commas: \"a.color, b.color\"");
+            for (int part = 0; part < 3; part++)
+            {
+                var one = ColorTrack(n, glow, part); one["stagger"].Num(0); var tr = new Track(); ReadTrack(tr, one, c); int p = part; AddTracks(c, tr, one, names.Select(x => x.Substring(0, x.LastIndexOf('.') + 1) + ColorChannels[(glow ? 3 : 0) + p]).ToArray(), names.Select(x => ColorTarget(x) + p).ToArray(), stagger);
+            }
         }
 
         static void ReadTrack(Track t, Node n, Clip c)

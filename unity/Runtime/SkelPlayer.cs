@@ -42,6 +42,8 @@ namespace Woora
         void Heard(SkelEvent e) { Event?.Invoke(e); onEvent?.Invoke(e.Name); }
         void Done(string clip, int lane) { Ended?.Invoke(clip, lane); }
         public void Set(string name, float value) => Skel.Set(name, value);
+        /// <summary>Hold the colour of a layer: Set("body.glow", "#ffffff"), Set("cheeks.color", "#ff9090"). null releases it.</summary>
+        public void Set(string name, string color) => Skel.Set(name, color);
         /// <summary>Change one group of clothes. null or "none" takes it off.</summary>
         public void Wear(string group, string option) => Skel.Wear(group, option);
         /// <summary>Change the expression, in every group that has one of this name or in one group. "neutral" is the picture as drawn, and null leaves it to the clips. Without a time it takes as long as the rig says.</summary>
@@ -65,7 +67,7 @@ namespace Woora
         internal Skel Running => skel;
 
         // Clip.xy: this point in the picture that clips, x = -1 for none, and 8 more for a layer that adds. Clip.zw: 0..1 over the clipped picture's own mesh.
-        [StructLayout(LayoutKind.Sequential)] struct Vertex { public Vector3 Pos; public Color32 Color; public Vector2 Uv; public Vector4 Clip; }
+        [StructLayout(LayoutKind.Sequential)] struct Vertex { public Vector3 Pos; public Color32 Color; public Vector2 Uv; public Vector4 Clip; public Color32 Glow; }
         /// <summary>Part of the mesh: the triangles of Shape, showing the picture of Paint. They differ only for a clipped layer.</summary>
         struct Piece { public Layer Shape, Paint; public int Start; }
         struct Run { public Material Mat; public int First, Count; }
@@ -79,7 +81,8 @@ namespace Woora
         static readonly VertexAttributeDescriptor[] Format =
         {
             new VertexAttributeDescriptor(VertexAttribute.Position, VertexAttributeFormat.Float32, 3), new VertexAttributeDescriptor(VertexAttribute.Color, VertexAttributeFormat.UNorm8, 4),
-            new VertexAttributeDescriptor(VertexAttribute.TexCoord0, VertexAttributeFormat.Float32, 2), new VertexAttributeDescriptor(VertexAttribute.TexCoord1, VertexAttributeFormat.Float32, 4)
+            new VertexAttributeDescriptor(VertexAttribute.TexCoord0, VertexAttributeFormat.Float32, 2), new VertexAttributeDescriptor(VertexAttribute.TexCoord1, VertexAttributeFormat.Float32, 4),
+            new VertexAttributeDescriptor(VertexAttribute.TexCoord2, VertexAttributeFormat.UNorm8, 4)
         };
 
         void OnEnable() { if (skel == null) { if (rig != null) Build(); } else { GetComponent<MeshFilter>().sharedMesh = mesh; ResetPhysics(); Draw(); } } // Draw: it may have been told things since it was built
@@ -235,10 +238,11 @@ namespace Woora
             float k = 1 / pixelsPerUnit, cx = skel.Rig.Width * 0.5f, h = skel.Rig.Height, x0 = float.MaxValue, y0 = x0, x1 = float.MinValue, y1 = x1;
             for (int i = 0; i < pieceCount; i++)
             {
-                var p = pieces[i]; var from = skel.Vertices(p.Shape); int n = p.Shape.Count; var c = tint; c.a *= skel.Alpha(p.Paint); Color32 color = c;
+                var p = pieces[i]; var from = skel.Vertices(p.Shape); int n = p.Shape.Count; var c = tint; c.a *= skel.Alpha(p.Paint); skel.Colors(p.Paint, out float cr, out float cg, out float cb, out float gr, out float gg, out float gb);
+                Color32 glow = new Color(gr * c.r, gg * c.g, gb * c.b, 1); c.r *= cr; c.g *= cg; c.b *= cb; Color32 color = c;
                 for (int j = 0; j < n; j++)
                 {
-                    float x = (from[2 * j] - cx) * k, y = (h - from[2 * j + 1]) * k; ref var v = ref verts[p.Start + j]; v.Pos.x = x; v.Pos.y = y; v.Color = color;
+                    float x = (from[2 * j] - cx) * k, y = (h - from[2 * j + 1]) * k; ref var v = ref verts[p.Start + j]; v.Pos.x = x; v.Pos.y = y; v.Color = color; v.Glow = glow;
                     if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y;
                 }
                 if (p.Shape != p.Paint) Project(p, from, n);
@@ -250,7 +254,7 @@ namespace Woora
         /// <summary>For each corner of the clipping mesh, where it falls in the clipped picture: back through the matrix of that layer's bone.</summary>
         void Project(Piece p, float[] from, int n)
         {
-            var l = p.Paint; var m = skel.World[l.BoneIx[0]]; float det = m.A * m.D - m.B * m.C; var e = sheet.Images[l.Image]; var page = sheet.Pages[e.Page];
+            var l = p.Paint; var m = skel.World[l.BoneIx[0]]; if (skel.Motion(l, out var o)) m = new Mat { A = m.A * o.A + m.C * o.B, B = m.B * o.A + m.D * o.B, C = m.A * o.C + m.C * o.D, D = m.B * o.C + m.D * o.D, Tx = m.X(o.Tx, o.Ty), Ty = m.Y(o.Tx, o.Ty) }; float det = m.A * m.D - m.B * m.C; var e = sheet.Images[l.Image]; var page = sheet.Pages[e.Page];
             float q = Mathf.Abs(det) < 1e-9f ? 0 : 1 / det, pw = 1f / page.W, ph = 1f / page.H, sw = 1f / (l.W + 2), sh = 1f / (l.H + 2); // a layer's mesh reaches one pixel past its picture
             for (int j = 0; j < n; j++)
             {

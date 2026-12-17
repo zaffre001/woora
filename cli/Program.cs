@@ -141,7 +141,7 @@ Shared options
         static Skel Posed(bool needClip)
         {
             var s = new Skel(rig); var set = List("set");
-            if (set != null) foreach (var p in set) { var kv = p.Split('='); if (kv.Length != 2 || !float.TryParse(kv[1], out var v)) throw new Fail($"--set expects name=value, got \"{p}\""); s.Set(kv[0].Trim(), v); }
+            if (set != null) foreach (var p in set) { var kv = p.Split('='); if (kv.Length == 2 && rig.ColorTarget(kv[0].Trim()) >= 0) { try { s.Set(kv[0].Trim(), kv[1].Trim()); } catch (ArgumentException e) { throw new Fail("--set: " + e.Message); } continue; } if (kv.Length != 2 || !float.TryParse(kv[1], out var v)) throw new Fail($"--set expects name=value, got \"{p}\""); s.Set(kv[0].Trim(), v); }
             WearOption(s);
             if (needClip || Opt("clip") != null) s.Play(ClipName());
             PlayOver(s, needClip ? 0 : Num("t", 0, 0, 3600)); return s;
@@ -277,12 +277,13 @@ Shared options
         {
             foreach (var l in s.Rig.Layers)
             {
-                if (l.Warps.Count > 0 && !warped) continue; var v = s.Vertices(l); int bad = 0; float wx = 0, wy = 0, least = l.Forms.Any(u => u.Fill) ? -0.5f : 0.15f; // shut, the inside of an opening is flat, and that its lines cross is an error already
+                if (l.Warps.Count > 0 && !warped) continue; var v = s.Vertices(l); float size = 1; if (s.Motion(l, out var own)) { size = own.A * own.D - own.B * own.C; if (Math.Abs(size) < 0.01f) continue; } int bad = 0; // made larger or turned over as a whole is no fold
+                float wx = 0, wy = 0, least = l.Forms.Any(u => u.Fill) ? -0.5f : 0.15f; // shut, the inside of an opening is flat, and that its lines cross is an error already
                 for (int t = 0; t < l.Tris.Length; t += 3)
                 {
                     int a = l.Tris[t], b = l.Tris[t + 1], c = l.Tris[t + 2];
                     float A(float[] p) => (p[2 * b] - p[2 * a]) * (p[2 * c + 1] - p[2 * a + 1]) - (p[2 * b + 1] - p[2 * a + 1]) * (p[2 * c] - p[2 * a]);
-                    float r = A(v) / A(l.Rest); if (r < least || r > 4) { bad++; wx = l.Rest[2 * a]; wy = l.Rest[2 * a + 1]; }
+                    float r = A(v) / A(l.Rest) / size; if (r < least || r > 4) { bad++; wx = l.Rest[2 * a]; wy = l.Rest[2 * a + 1]; }
                 }
                 if (bad > 0) yield return (l, bad, wx, wy);
             }
@@ -351,7 +352,7 @@ Shared options
         internal static (float lo, float hi) Span(Rig rig, string n)
         {
             int t = rig.Targets[n]; if (t >= rig.ChannelCount && !n.Contains('.')) { var c = rig.Controls[t - rig.ChannelCount]; return (c.Min, c.Max); }
-            if (rig.Warps.Contains(n) || rig.Shapes.Contains(n)) return (0, 1); if (n == "wind" || n == "gravity") return (-1, 1); if (n.EndsWith(".sx") || n.EndsWith(".sy")) return (-0.1f, 0.1f); if (n.EndsWith(".alpha")) return rig.Layers.Any(l => l.Hidden && n == l.Name + ".alpha") ? (0, 1) : (-1, 0);
+            if (rig.Warps.Contains(n) || rig.Shapes.Contains(n)) return (0, 1); if (n == "wind" || n == "gravity") return (-1, 1); if (n.EndsWith(".sx") || n.EndsWith(".sy")) return (-0.1f, 0.1f); if (n.EndsWith(".moveX") || n.EndsWith(".moveY") || n.EndsWith(".spin") || n.EndsWith(".skew")) return (-20, 20); if (n.EndsWith(".scaleX") || n.EndsWith(".scaleY")) return (-0.5f, 0.5f); if (n.EndsWith(".r") || n.EndsWith(".g") || n.EndsWith(".b")) return (-1, 0); if (n.EndsWith(".glowR") || n.EndsWith(".glowG") || n.EndsWith(".glowB")) return (0, 1); if (n.EndsWith(".alpha")) return rig.Layers.Any(l => l.Hidden && n == l.Name + ".alpha") ? (0, 1) : (-1, 0);
             if (rig.Iks.Find(k => n == k.Name + ".mix") is Ik ik) return (-ik.Mix, 1 - ik.Mix);
             if (rig.Helpers.Any(h => n == rig.Bones[h.Bone].Name + ".mix")) return (-1, 0); if (n.EndsWith(".swing")) return (-1, 1);
             if (rig.Chains.Any(c => n.StartsWith(c.Name + ".")))

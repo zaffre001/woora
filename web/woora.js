@@ -19,8 +19,11 @@ uniform vec4 view; out vec2 vUv; out float vAlpha;
 void main() { gl_Position = vec4(at * view.xy + view.zw, 0, 1); vUv = uv; vAlpha = alpha; }`
 // pictures have their colours multiplied by alpha already. A clipped layer also takes the alpha of the mask, at the same place of the screen
 const FRAG = `#version 300 es
-precision mediump float; in vec2 vUv; in float vAlpha; uniform sampler2D page, mask; uniform bool masked; out vec4 o;
-void main() { o = texture(page, vUv) * vAlpha; if (masked) o *= texelFetch(mask, ivec2(gl_FragCoord.xy), 0).a; }`
+precision mediump float; in vec2 vUv; in float vAlpha; uniform sampler2D page, mask; uniform bool masked; uniform vec3 times, plus; out vec4 o;
+void main() { o = texture(page, vUv); o.rgb = min(o.rgb * times + plus * o.a, o.a); o *= vAlpha; if (masked) o *= texelFetch(mask, ivec2(gl_FragCoord.xy), 0).a; }`
+
+// the numbers of a run: layer, first index, index count, page, mask, blend, then two colours. From the page on they must agree to share a call
+const RUN = 12, same = (runs, a, b) => { for (let i = 3; i < RUN; i++) if (runs[a + i] !== runs[b + i]) return false; return true }
 
 function program(gl) {
   const p = gl.createProgram()
@@ -46,7 +49,7 @@ export class Figure {
     this.crop = crop ?? [0, 0, this.width, this.height]
     this.clips = core.Clips(id); this.outfits = core.Outfits(id); const c = core.Controls(id); this.controls = []; for (let i = 0; i < c.length; i += 3) this.controls.push({ name: c[i], min: +c[i + 1], max: +c[i + 2] })
     const [v, t, r, nv, nt] = core.Memory(id); this.at = { v, r, nv }
-    this.program = program(gl); gl.useProgram(this.program); this.u = n => gl.getUniformLocation(this.program, n); this.uView = this.u('view'); this.uMasked = this.u('masked'); gl.uniform1i(this.u('mask'), 1)
+    this.program = program(gl); gl.useProgram(this.program); this.u = n => gl.getUniformLocation(this.program, n); this.uView = this.u('view'); this.uMasked = this.u('masked'); this.uTimes = this.u('times'); this.uPlus = this.u('plus'); gl.uniform1i(this.u('mask'), 1)
     gl.bindVertexArray(gl.createVertexArray()); this.buffer = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, this.buffer); gl.bufferData(gl.ARRAY_BUFFER, nv * 4, gl.DYNAMIC_DRAW)
     for (const [i, n, o] of [[0, 2, 0], [1, 2, 8], [2, 1, 16]]) { gl.enableVertexAttribArray(i); gl.vertexAttribPointer(i, n, gl.FLOAT, false, 20, o) }
     gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, gl.createBuffer()); gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, new Uint32Array(heap(), t, nt), gl.STATIC_DRAW)
@@ -66,16 +69,16 @@ export class Figure {
 
   /** Moves time on and draws. Called by itself unless auto is false. */
   frame(seconds) {
-    const start = performance.now(), n = this.core.Frame(this.id, seconds), gl = this.gl, memory = this.heap(), runs = new Float32Array(memory, this.at.r, 6 * n)
+    const start = performance.now(), n = this.core.Frame(this.id, seconds), gl = this.gl, memory = this.heap(), runs = new Float32Array(memory, this.at.r, RUN * n)
     this.resize(); gl.bufferSubData(gl.ARRAY_BUFFER, 0, new Float32Array(memory, this.at.v, this.at.nv)); this.ms = performance.now() - start; this.draws = 0
     gl.viewport(0, 0, this.canvas.width, this.canvas.height); gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT); let clip = -1
     for (let i = 0; i < n;) {
-      const k = 6 * i, page = runs[k + 3], mask = runs[k + 4], blend = runs[k + 5]; let first = runs[k + 1], count = runs[k + 2]
-      for (i++; i < n && runs[6 * i + 3] === page && runs[6 * i + 4] === mask && runs[6 * i + 5] === blend && runs[6 * i + 1] === first + count; i++) count += runs[6 * i + 2] // neighbours in one call
+      const k = RUN * i, page = runs[k + 3], mask = runs[k + 4], blend = runs[k + 5]; let first = runs[k + 1], count = runs[k + 2]
+      for (i++; i < n && runs[RUN * i + 1] === first + count && same(runs, k, RUN * i); i++) count += runs[RUN * i + 2] // neighbours in one call
       if (mask !== clip && mask >= 0) {
         const m = this.layers[mask]; gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, null); gl.bindFramebuffer(gl.FRAMEBUFFER, this.target); gl.clear(gl.COLOR_BUFFER_BIT); this.mix(0); gl.uniform1i(this.uMasked, 0); this.draw(m.first, m.count, m.page); gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, this.mask)
       }
-      clip = mask; this.mix(blend); gl.uniform1i(this.uMasked, mask >= 0 ? 1 : 0); this.draw(first, count, page)
+      clip = mask; this.mix(blend); gl.uniform3fv(this.uTimes, runs.subarray(k + 6, k + 9)); gl.uniform3fv(this.uPlus, runs.subarray(k + 9, k + 12)); gl.uniform1i(this.uMasked, mask >= 0 ? 1 : 0); this.draw(first, count, page)
     }
     if (this.onevent) for (const e of this.core.Told(this.id).split('\n')) if (e) this.onevent(e)
   }
@@ -98,7 +101,8 @@ export class Figure {
 
   play(clip, { fade = 0.2, lane = 0, add = false } = {}) { this.core.Play(this.id, clip, fade, lane, add) }
   stop(lane = 0, fade = 0.2) { this.core.Stop(this.id, lane, fade) }
-  set(name, value) { this.core.Set(this.id, name, value) }
+  /** A control or channel with a number, or a colour: set('cheeks.color', '#ff9090'), set('body.glow', null) */
+  set(name, value) { if (typeof value === 'number') this.core.Set(this.id, name, value); else this.core.SetColor(this.id, name, value) }
   wear(group, option) { this.core.Wear(this.id, group, option) }
   moved(dx, dy) { this.core.Moved(this.id, dx, dy) }
   settle(at = 0) { this.core.Settle(this.id, at) }

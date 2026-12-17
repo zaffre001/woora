@@ -206,11 +206,12 @@ namespace Woora
                 foreach (var s in l.Shapes) { float v = Channels[s.Channel]; if (v != 0) for (int k = 0; k < s.At.Length; k++) { o[2 * s.At[k]] += v * s.Dx[k]; o[2 * s.At[k] + 1] += v * s.Dy[k]; } }
                 foreach (var f in l.Forms) AddForm(f, o);
             }
-            var lattice = l.Lattice != null && Any(l.Lattice, bent) ? l.Lattice : null;
+            bool moved = Motion(l, out var own); var lattice = l.Lattice != null && Any(l.Lattice, bent) ? l.Lattice : null;
             for (int i = 0; i < l.Count; i++)
             {
                 float x = rest[2 * i], y = rest[2 * i + 1], ox = 0, oy = 0;
                 for (int w = 0; w < l.Warps.Count; w++) { float v = Channels[l.Warps[w].Channel]; if (v != 0) y += v * l.Warps[w].Dy[i]; }
+                if (moved) { float px = x; x = own.X(px, y); y = own.Y(px, y); }
                 if (lattice != null) Bend(lattice, ref x, ref y);
                 for (int k = 4 * i; k < 4 * i + 4; k++)
                 {
