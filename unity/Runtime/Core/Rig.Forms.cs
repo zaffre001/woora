@@ -27,6 +27,8 @@ namespace Woora
         /// <summary>How far each point goes at each node, as x, y pairs.</summary>
         public float[][] PointMoves;
         public readonly List<int> Bones = new List<int>();
+        /// <summary>Channels of layers that it adds to, and how much at each node. Null at 0.</summary>
+        public int[] Sets = new int[0]; public float[][] SetTo;
     }
     public enum FormNode { Rest, Written, Mirrored, Sum, /** Half way between others, where the lines of an opening turn too far for straight moves. */ Between }
     /// <summary>Lets the place on the grid lag behind its values and overshoot.</summary>
@@ -40,13 +42,15 @@ namespace Woora
         public const int MaxFormNodes = 81;
         public readonly List<Form> Forms = new List<Form>();
 
-        sealed class FormKey { public float A, B; public Node At; public List<float[]> Points; public float[][] Moves; public bool Mirrored; }
+        sealed class FormKey { public float A, B; public Node At; public List<float[]> Points; public float[][] Moves; public bool Mirrored; public Dictionary<Layer, float[]> Table; public Dictionary<int, float> Set; }
 
         void ReadForm(string name, Node n)
         {
             if (!Name(name, n)) return; int errors = Issues.Count(i => i.Level == "error");
             var form = new Form { Name = name }; int wide = ReadAxes(n, form);
             if (form.Late && n["bones"].Exists) n["bones"].Error("a form that reads a swing cannot move bones: how far a chain swings is known only after every bone has its place", "list the layers instead, or move the bones with a form of their own that reads a control");
+
+            if (n["keys"].IsArr && n["keys"].Items().Any(k => k["vertices"].Exists || k["set"].Exists)) { ReadTable(n, form, wide, errors); return; }
 
             // what moves
             var layers = new List<(Layer l, Node at)>(); var bones = new List<(int b, Node at)>();
@@ -111,21 +115,7 @@ namespace Woora
             if (off > 0.25f * most + 1) places.Warn($"the mesh of layer \"{coarse.Name}\" is too coarse for a radius of {radius:0.#}px: \"{worst}\" ends up {off:0.#}px off", Finer(coarse, radius));
 
             // every node of the grid: as written, or the look of its column plus the look of its row
-            FormKey Key(float a, float b) => keys.Find(k => k.A == a && k.B == b);
-            float[] Blend(float[] x, float u, float[] y, float v, int size) { var o = new float[size]; for (int i = 0; i < size; i++) o[i] = (x == null ? 0 : u * x[i]) + (y == null ? 0 : v * y[i]); return o; }
-            float[] Edge(int set, int axis, float at) // along the row or column through 0, where only some stops may have a look
-            {
-                var on = keys.Where(k => axis == 0 ? k.B == 0 : k.A == 0).Select(k => (at: axis == 0 ? k.A : k.B, m: k.Moves[set])).Append((at: 0f, m: (float[])null)).OrderBy(k => k.at).ToList();
-                int i = on.FindLastIndex(k => k.at <= at), size = sets[set].Length; if (i < 0) return Blend(on[0].m, 1, null, 0, size); if (i == on.Count - 1) return Blend(on[i].m, 1, null, 0, size);
-                float u = (at - on[i].at) / (on[i + 1].at - on[i].at); return Blend(on[i].m, 1 - u, on[i + 1].m, u, size);
-            }
-            form.Nodes = new FormNode[cols * rows]; var all = sets.Select(s => new float[cols * rows][]).ToList();
-            for (int r = 0; r < rows; r++) for (int c = 0; c < cols; c++)
-                {
-                    float a = form.Stops[0][c], b = form.Stops[1][r]; int at = c + r * cols; if (a == 0 && b == 0) continue; var k = Key(a, b);
-                    form.Nodes[at] = k == null ? FormNode.Sum : k.Mirrored ? FormNode.Mirrored : FormNode.Written;
-                    for (int s = 0; s < sets.Count; s++) all[s][at] = k != null ? k.Moves[s] : Blend(Edge(s, 0, a), 1, Edge(s, 1, b), 1, sets[s].Length);
-                }
+            form.Nodes = new FormNode[cols * rows]; var all = sets.Select((s, i) => Fill(form, keys, k => k.Moves[i], s.Length)).ToList();
             FormUse Use(int s)
             {
                 var at = Enumerable.Range(0, sets[s].Length / 2).Where(i => all[s].Any(m => m != null && Math.Abs(m[2 * i]) + Math.Abs(m[2 * i + 1]) > 1e-4f)).ToArray(); if (at.Length == 0) return null;
@@ -138,6 +128,26 @@ namespace Woora
                 if (use == null) (layer ? layers[s].at : bones[s - layers.Count].at).Warn($"the form never moves {(layer ? $"layer \"{layers[s].l.Name}\"" : $"\"{bones[s - layers.Count].at.Str()}\"")}: it is farther than {radius:0.#}px from the points that move, or held still", "check the points, use a larger radius, or leave it out");
                 else if (layer) layers[s].l.Forms.Add(use); else { Bones[bones[s - layers.Count].b].Forms.Add(use); form.Bones.Add(bones[s - layers.Count].b); }
             }
+        }
+        /// <summary>The numbers of every node of the grid: as written, or those of its column plus those of its row. Null at 0.</summary>
+        static float[][] Fill(Form form, List<FormKey> keys, Func<FormKey, float[]> of, int size)
+        {
+            int cols = form.Stops[0].Length, rows = form.Stops[1].Length; var all = new float[cols * rows][];
+            FormKey Key(float a, float b) => keys.Find(k => k.A == a && k.B == b);
+            float[] Blend(float[] x, float u, float[] y, float v) { var o = new float[size]; for (int i = 0; i < size; i++) o[i] = (x == null ? 0 : u * x[i]) + (y == null ? 0 : v * y[i]); return o; }
+            float[] Edge(int axis, float at) // along the row or column through 0, where only some stops may have a look
+            {
+                var on = keys.Where(k => axis == 0 ? k.B == 0 : k.A == 0).Select(k => (at: axis == 0 ? k.A : k.B, m: of(k))).Append((at: 0f, m: (float[])null)).OrderBy(k => k.at).ToList();
+                int i = on.FindLastIndex(k => k.at <= at); if (i < 0) return Blend(on[0].m, 1, null, 0); if (i == on.Count - 1) return Blend(on[i].m, 1, null, 0);
+                float u = (at - on[i].at) / (on[i + 1].at - on[i].at); return Blend(on[i].m, 1 - u, on[i + 1].m, u);
+            }
+            for (int r = 0; r < rows; r++) for (int c = 0; c < cols; c++)
+                {
+                    float a = form.Stops[0][c], b = form.Stops[1][r]; int at = c + r * cols; if (a == 0 && b == 0) continue; var k = Key(a, b);
+                    form.Nodes[at] = k == null ? FormNode.Sum : k.Mirrored ? FormNode.Mirrored : FormNode.Written;
+                    all[at] = k != null ? of(k) : Blend(Edge(0, a), 1, Edge(1, b), 1);
+                }
+            return all;
         }
         /// <summary>layers and bones of a form or lattice.</summary>
         void ReadMoved(Node n, List<(Layer l, Node at)> layers, List<(int b, Node at)> bones)

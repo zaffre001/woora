@@ -76,6 +76,16 @@ namespace Woora
         /// <summary>Forms take the chain to swing this far from the next Update or Settle on, whatever it does, so that a look can be shown.</summary>
         internal void HoldSwing(Chain c, float degrees) { if (heldSwing.Length > 0) heldSwing[c.First] = degrees; }
 
+        /// <summary>Adds what forms do to the opacity, colours and places of layers. Only for drawing, once after Evaluate.</summary>
+        void SetForms(bool late)
+        {
+            foreach (var f in Rig.Forms)
+            {
+                if (f.Late != late || f.Sets.Length == 0) continue;
+                for (int k = 4 * f.Index, end = k + 4; k < end; k++) { float w = formShare[k]; if (w == 0) continue; var to = f.SetTo[formNode[k]]; if (to != null) for (int i = 0; i < to.Length; i++) Channels[f.Sets[i]] += w * to[i]; }
+            }
+        }
+
         /// <summary>Adds what the form does now to x, y pairs, of which At names the ones that move.</summary>
         void AddForm(FormUse use, float[] o)
         {

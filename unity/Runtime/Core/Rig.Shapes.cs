@@ -46,7 +46,7 @@ namespace Woora
             if (l == null) at.Error(name == null ? "a layer name is required" : $"no layer named \"{name}\"", name == null ? null : Names.Hint(name, Layers.Select(x => x.Name))); return l;
         }
         static float Away(Layer l, int i, float x, float y) => MathF.Sqrt(Sq(l.Rest[2 * i] - x) + Sq(l.Rest[2 * i + 1] - y));
-        static float Cell(Layer l) => Math.Max((l.W + 2f) / l.GridX, (l.H + 2f) / l.GridY);
+        static float Cell(Layer l) => l.Written ? Spacing(l) : Math.Max((l.W + 2f) / l.GridX, (l.H + 2f) / l.GridY);
 
         /// <summary>True if anything moves.</summary>
         bool ReadVertices(Node n, Func<Layer, float[]> of)
