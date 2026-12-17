@@ -707,6 +707,39 @@ Bones lie on a curve and slide along it: a snake, a tentacle, a tail that is ben
 - With the name of a path in the `with` of an outfit (2.8), its bones move by their own channels while it is not worn.
 - `view --show paths` draws the curve with a bar at its start, its points as rings and the bones as dots. `info` gives its length, the channels and where each bone lies on it.
 
+### 2.19 outfit files: clothes from another file
+
+Clothes that come after the character, such as downloaded content or things from a shop, can be in a file of their own, with its own pictures and its own atlas. A game adds the file to the rig while the character is playing, and `rig.json` does not change. Clothes that ship with the character belong in the rig (2.8).
+
+```jsonc
+{
+  "wooraOutfit": 1,                 // in place of "woora": 1
+  "name": "party",                  // the game takes the outfit off again by this name
+  "images": "layers",               // a folder next to this file
+
+  "chains": { "capeC": { "parent": "body", "path": [[320, 275], [320, 500]], "bones": 4 } },
+  "layers": [
+    { "name": "cape", "behind": "legs", "at": [180, 262], "bind": { "base": "body", "chains": ["capeC"] } },
+    { "name": "stripes", "front": "body", "at": [196, 310], "bind": "body", "clip": "body" }
+  ],
+  "skins": {
+    "outfit": { "options": { "party": { "show": ["cape", "stripes"], "with": ["capeC"], "hide": ["coat"] } } }   // one more option for a group of the rig
+  }
+}
+```
+
+- The result is the rig that it would be with all of this written into `rig.json`. What the file says is read in the same way, in the same pixels of the same canvas, and may name the bones, layers and controls of the rig.
+- **Allowed**: `bones`, `helpers`, `chains`, `ik`, `paths`, `hair`, `warps`, `shapes`, `forms`, `openings`, `lattices`, `controls`, `areas`, `points`, `clips`, `layers`, `skins`, `faces`, `notes`. Not `canvas`, which is that of the rig.
+- **Layers** say their place in the drawing order with `behind` or `front` and a layer of the rig, of an outfit loaded before, or written earlier in the file. Several in the same place lie as they are written, from back to front, and those of an outfit loaded later lie in front. When an `order` key (2.6.3) of the rig moves a layer, the layers put next to it go along.
+- **skins and faces** can bring new groups, or more options for a group that is there. To a group of the rig they add only `options`; its `default`, `fade` and `blink` stay. If two outfits bring the same group, it has the options of both and the `default` of the first.
+- **It only adds.** A name that is there already is an error. So is anything that would change the figure by itself: warps, shapes, forms, openings and lattices act on layers and bones of the outfit, and `hair`, `ik` and `paths` on its own chains and bones. A lattice may be put `in` one of the rig, limbs may reach for bones of the rig, and bones of the rig may carry a path. An option may `hide` any layer, but not `show` one that is always visible in the rig, or have a bone in `with` that always moves: they would be gone while something else is worn. Clips and controls of the outfit may move the rig.
+- A layer may be cut with `clip` by a layer of the rig.
+- What is in no option is there as long as the outfit is loaded.
+- Errors name the outfit and the place in its file: `party: layers[0].bind`.
+- An outfit may use what an outfit loaded before it has brought. The earlier one then cannot be taken off first.
+
+`examples/bear/party` is one for the bear: `woora view examples/bear/rig.json --with examples/bear/party/outfit.json`. How a game loads it is in section 4.
+
 ## 3. Order of computation
 
 Each step (1/120 s) does the following.
@@ -753,7 +786,15 @@ skel.DrawOrder; skel.OrderVersion                 // layer numbers from back to 
 skel.Hit(x, y)                                    // name of the topmost area there, or null. For one area: Inside("head", x, y)
 skel.Area("head")                                 // array of xy of the outline
 skel.Point("hand", out x, out y, out angle)       // place and direction of an attachment point
+
+var more = rig.With(outfitText, outfitAlphaLoader); // a new rig with an outfit file (2.19). The old one stays as it is. Problems are in more.Issues
+if (more.Ok) skel.Swap(more);                     // goes on with that rig, without a jump
+skel.Swap(skel.Rig.Without("party"));             // and without the outfit again. Rig.Outfits lists those that are in
 ```
+
+`Swap` carries everything over by name: clips on every lane with their times and fades, `Set`, what is worn, expressions, and the springs of chains, hair, helpers and forms. Listeners stay, and no event is lost or told twice. What is new starts as in a new figure, its springs at rest. What is gone is let go: a clip stops at once, a group that wore something of the outfit wears its default, and an expression goes back to the clips. If a clip of the outfit moves the body, `Stop` it with a fade before taking the outfit off. Layers, bones and the like have other numbers and are other objects afterwards, so look them up in `skel.Rig` again.
+
+`With` reads the whole rig again, which takes some milliseconds to some tens of them. It only reads, so another thread can do it while the figure moves.
 
 ### Unity
 
@@ -770,6 +811,8 @@ On the prefab's `SkelPlayer`, call `Play("idle")`, `Set("blink", 1)`, `Wear("out
 - **Attachment points**: put `SkelPoint` on an empty object and enter the name of the point, and it is placed there, turned the same way, every frame. Make the sword its child, and move the child to set it off a little. It need not be a child of the figure, but if that figure itself rides on another `SkelPoint` (the sword of someone on a horse), it can be a frame late, so make it one. The same goes for `SkelArea`.
 - **Hit areas**: `SkelArea` puts the outline of an area in a `PolygonCollider2D`. If you only need to know what was touched, call `player.Hit(world position)` without a collider.
 - When the **drawing order** changes, the triangles of the mesh are rearranged. If layers cut with a stencil are separated by it, there are more draw calls.
+
+- **Outfit files** (2.19): choose the file in the project and **Assets > Woora > Pack Outfit**, or run `woora atlas outfit.json`. In the game, `string name = player.AddOutfit(outfit, atlas, pages)` takes the two files as `TextAsset` or as text, and the pages as `Texture2D`; then `Wear` its options. `RemoveOutfit(name)` takes it away, and `AddedOutfits` lists what is loaded. A file that does not fit throws an `ArgumentException` with every problem, and the figure stays as it is. Added outfits stay when the rig is built again, but are not saved with the scene. The textures are yours: free them after `RemoveOutfit`. Each outfit has pages of its own, so it adds draw calls, and a layer cut by a layer of the rig is cut with a stencil (see Atlas).
 
 When the object is moved or turned, hair lags, then hangs toward the bottom of the screen.
 
@@ -794,11 +837,13 @@ $Sword.global_transform = $Hero.point("hand")       # an attachment point in the
 $Area2D/CollisionPolygon2D.polygon = $Hero.area("head")   # the outline of an area, in the figure's own space
 $Hero.hit(get_global_mouse_position())              # the area on top there, or ""
 $Hero.move_to("footR", place); $Hero.reset_physics()      # places are global; reset_physics after a teleport
+$Hero.add_outfit("user://party/outfit.json")        # an outfit file (2.19). Gives its name, or "" if it does not fit. Also remove_outfit(name), added_outfits()
 ```
 
 - The origin is the bottom centre of the canvas, and a pixel of the canvas is one unit. `modulate` tints and fades the figure, layer by layer. Children of the node are drawn in front of it.
 - In the inspector: `clip`, `outfits` (`{"outfit": "navy"}`) and `faces` (`{"smile": ""}`, or with the group as the value) are what it starts with, and changing them in a running game changes the figure. `speed`, `inertia` and `feel_turning` work as in Unity. `physics` is 0 run, 1 hold or 2 off. The editor shows the start of the clip, standing still.
 - The figure moves before `_process` of its own script and of its children. A script on the node may have its own `_process`.
+- `add_outfit` takes the `atlas.json` beside the outfit file, or the one given as the second argument. `res://` and `user://` both work, and the pages need not be imported. Added outfits stay when the figure is built again.
 - Nothing throws: a wrong name is an error in the output, and the call does nothing.
 - Every way to clip has smooth edges and costs no draw call: the triangles are cut along those of the clipping layer. `multiply` splits the draw calls as in Unity, and each `screen` layer takes two of its own. In a transparent viewport `screen` does not change the alpha, like `multiply` and `add`.
 - The picture is that of the command line, except for a few pixels in ten thousand at edges. Lights do not affect it. With `hdr_2d` the colours mix in linear light and look a little different.
@@ -814,11 +859,12 @@ $Hero.move_to("footR", place); $Hero.reset_physics()      # places are global; r
   "images": { "face.png": { "page": 0, "at": [4, 4], "size": [401, 429], "grid": [17, 18], "cells": "ff3c…" } } }
 ```
 
+- `woora atlas outfit.json` packs an outfit file (2.19) by itself, without its rig, into an `atlas.json` and pages of its own. Give it another folder than that of the rig. In code, `atlas.With("party", outfitAtlas)` puts the two together, the pages of the outfit after those of the rig; its pictures are then called `party:cape.png`, as in `Layer.Image`.
 - `pad` pixels around each picture are left free, and transparent areas take the colour of the nearest opaque one, so no dark fringe appears at the edges.
 - `cells` are the cells of the mesh grid that contain picture (one bit each, in hexadecimal). The first cell is the highest bit of the first digit. This lets Unity build the same mesh without reading the texture. When layers with different grids share a picture, it is packed once and the other grids go in `"layers": { "name": { "grid", "cells" } }`.
 - A cell of a sheet (2.14) is listed under a name of its own, such as `mouths.png/4x2/5` or `mouths.png/100,0,50,30`.
 - Visible layers are gathered in order into one mesh. With a one-page atlas, one figure is one draw call.
-- For `clip`, the mesh of the cutting layer carries the coordinates of the cut layer, and the shader multiplies the alpha. If the cut layer is fixed to a single bone without a volume and has no warp, shape, form, opening or lattice, it is cut as smoothly as in the command-line renderer. Otherwise it is cut with a stencil: the edge is hard and there are about four more draw calls. Give each iris its own bone.
+- For `clip`, the mesh of the cutting layer carries the coordinates of the cut layer, and the shader multiplies the alpha. If the cut layer is on the same page, is fixed to a single bone without a volume and has no warp, shape, form, opening or lattice, it is cut as smoothly as in the command-line renderer. Otherwise it is cut with a stencil: the edge is hard and there are about four more draw calls. Give each iris its own bone.
 - `blend`: `add` shares the draw call of the normal layers around it, so it costs nothing. `multiply` and `screen` need a blend state of their own: layers of the same mode that follow each other are one draw call, and the layers after them start another. One shadow in the middle of a figure makes three draw calls out of one, two shadows in a row still three.
 - With an opaque background and gamma colour space, Unity gives the same picture as the command line, to 1 step of 255. In linear colour space, Unity applies the same formulas to linear light, so half transparent edges, `add` and `screen` look a little different; this is so for `normal` too. In a transparent render texture, `screen` is as on the command line, but `multiply` and `add` do not change the alpha: where nothing is below, `multiply` draws nothing, and `add` leaves only light, which shows once the texture is drawn over something as premultiplied colour.
 
@@ -839,7 +885,7 @@ $Hero.move_to("footR", place); $Hero.reset_physics()      # places are global; r
 | `woora shake rig.json` | moves the whole figure and gives the response of the hair as numbers and a picture |
 | `woora video rig.json --clip idle -o idle.mp4` | makes a video (`.mp4`, `.webm` with transparency, `.gif`) or, for `-o folder/`, a set of transparent PNGs. `--show` draws the same overlays as in `view` |
 | `woora looks rig.json` | draws every outfit and every expression of each group in one picture |
-| `woora atlas rig.json` | packs the layers into an atlas |
+| `woora atlas rig.json` | packs the layers into an atlas. `woora atlas outfit.json` does so for an outfit file (2.19) |
 
 What `import` does with a PSD (8-bit RGB):
 
@@ -856,6 +902,8 @@ What `import` does with a PSD (8-bit RGB):
 The opacity of a folder is given to each layer in it, so where its layers overlap, more shows through than in the painting program. If `rig.json` is there already, only the PNGs are written: `clip` and `hidden` are then in the report alone.
 
 Every command that draws accepts `--wear outfit=casual,hat=none` and `--face smile`, or for each group `--face eyes=wink,mouth=smile`. `--show ik` marks limbs and targets, `--show paths` the curves, their points and the bones on them, `--show helpers` the helper joints and the bones they follow, `--show areas` the areas and points, `--show vertices` the mesh vertices, and `--show forms` the points of the forms. What is off in the current outfit is not drawn.
+
+`--with gown.json,hat.json` adds outfit files (2.19) to the rig, in this order, for every command that reads a rig. `check rig.json --with gown.json` finds the problems of the outfit together with its rig, and names those of the outfit `gown: ...`. `diff` adds them to both rigs.
 
 Commands that use a clip accept `--over wave,nod:add` for clips on lanes 1, 2 and so on. `view --hit 320,160` names the area at that place. `trace` and `info` give the times of events; `info` also gives the times of `order` keys and the `with` of each option, and for rigs that use them the cells of sheets and the faces.
 
@@ -900,4 +948,4 @@ All results are JSON. On failure the exit code is not 0. `woora test` verifies t
 
 ## 6. Not in v1
 
-An editor for people, Spine and Live2D file compatibility, IK with three or more bones, hair collision, and loading outfits from another file at runtime. When they are needed, the format version goes up.
+An editor for people, Spine and Live2D file compatibility, IK with three or more bones, and hair collision. When they are needed, the format version goes up.

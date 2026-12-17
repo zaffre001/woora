@@ -246,6 +246,8 @@ skel.Play("jump", 0.2f, ease: "outCubic");       // 섞이는 빠르기. 이름�
 - 레인마다 시계가 따로 간다. 반복하지 않는 동작은 멈추거나 바꿀 때까지 마지막 자세로 남는다. `Playing`과 `Time`은 레인 0의 것이다.
 - `Settle(at)`은 섞이는 중인 것을 모두 끝내고 레인 0만 `at`으로 옮긴다. 다른 레인은 제 시각에 그대로 있고, 물리는 모든 레인을 함께 돌려 안정시킨다.
 
+`--with gown.json,hat.json`은 의상 파일(2.19)을 적은 차례대로 리그에 더한다. 리그를 읽는 모든 명령에 쓸 수 있다. `check rig.json --with gown.json`은 의상의 문제를 리그와 함께 찾고, 의상의 것은 `gown: ...`으로 적는다. `diff`에서는 두 리그 모두에 더한다.
+
 명령에서는 `--over wave,nod:add`로 레인 1, 2, …에 차례로 올린다. 자세 한 장을 그리는 명령의 `--t`는 모든 레인에 걸린다. `trace`의 `seam`은 `--clip` 동작 한 바퀴의 처음과 끝을 비교하므로, 길이가 다른 동작을 올리면 0이 아니어도 잘못이 아니다.
 
 #### 2.6.3 order: 그리는 순서 바꾸기
@@ -707,6 +709,39 @@ skel.Play("jump", 0.2f, ease: "outCubic");       // 섞이는 빠르기. 이름�
 - 의상의 `with`(2.8)에 경로 이름을 적으면, 입지 않은 동안 그 뼈들은 자기 채널로 움직인다.
 - `view --show paths`는 곡선과 시작점의 짧은 막대, 점(고리), 뼈(점)를 그린다. `info`는 길이, 채널, 뼈마다 곡선의 어디에 있는지를 알려 준다.
 
+### 2.19 의상 파일: 다른 파일에서 오는 옷
+
+추가 콘텐츠나 상점 물건처럼 캐릭터보다 나중에 나오는 옷은 따로 된 파일에 담을 수 있다. 그림과 아틀라스도 따로다. 게임은 캐릭터가 움직이는 중에 이 파일을 리그에 더하고, `rig.json`은 바뀌지 않는다. 캐릭터와 함께 나가는 옷은 리그에 넣는다(2.8).
+
+```jsonc
+{
+  "wooraOutfit": 1,                 // "woora": 1 대신 적는다
+  "name": "party",                  // 게임은 이 이름으로 의상을 다시 뺀다
+  "images": "layers",               // 이 파일 기준 폴더
+
+  "chains": { "capeC": { "parent": "body", "path": [[320, 275], [320, 500]], "bones": 4 } },
+  "layers": [
+    { "name": "cape", "behind": "legs", "at": [180, 262], "bind": { "base": "body", "chains": ["capeC"] } },
+    { "name": "stripes", "front": "body", "at": [196, 310], "bind": "body", "clip": "body" }
+  ],
+  "skins": {
+    "outfit": { "options": { "party": { "show": ["cape", "stripes"], "with": ["capeC"], "hide": ["coat"] } } }   // 리그의 묶음에 옵션 하나를 더한다
+  }
+}
+```
+
+- 결과는 이 내용을 모두 `rig.json`에 적었을 때와 같은 리그다. 같은 캔버스의 같은 픽셀로, 같은 방식으로 읽는다. 리그의 뼈, 레이어, 컨트롤 이름을 쓸 수 있다.
+- **쓸 수 있는 것**: `bones`, `helpers`, `chains`, `ik`, `paths`, `hair`, `warps`, `shapes`, `forms`, `openings`, `lattices`, `controls`, `areas`, `points`, `clips`, `layers`, `skins`, `faces`, `notes`. `canvas`는 리그의 것을 쓰므로 적지 않는다.
+- **레이어**는 그리는 순서의 자리를 `behind`나 `front`와 레이어 이름으로 적는다. 리그의 레이어, 먼저 불러온 의상의 레이어, 이 파일에서 앞서 적은 레이어를 쓸 수 있다. 같은 자리에 여럿이면 적은 차례대로 뒤에서 앞으로 놓이고, 나중에 불러온 의상이 더 앞이다. 리그의 `order` 키(2.6.3)가 레이어를 옮기면 그 옆에 놓인 레이어도 따라간다.
+- **skins와 faces**는 새 묶음을 만들거나 이미 있는 묶음에 옵션을 더한다. 리그의 묶음에는 `options`만 더할 수 있고 `default`, `fade`, `blink`는 그대로다. 두 의상이 같은 묶음을 가져오면 옵션은 둘 다 들어가고 `default`는 먼저 불러온 것을 쓴다.
+- **더하기만 한다.** 이미 있는 이름은 오류다. 캐릭터를 저절로 바꾸게 되는 것도 오류다. 워프, shape, form, opening, 격자는 의상 자신의 레이어와 뼈에만, `hair`, `ik`, `paths`는 자신의 사슬과 뼈에만 쓴다. 격자를 리그의 격자에 넣거나(`in`), 팔다리가 리그의 뼈를 향하거나, 리그의 뼈가 경로를 나르는 것은 된다. 옵션은 어느 레이어든 `hide`할 수 있다. 그러나 리그에서 늘 보이는 레이어를 `show`에, 늘 움직이는 뼈를 `with`에 적을 수는 없다. 다른 것을 입은 동안 사라지거나 멈추기 때문이다. 의상의 동작과 컨트롤은 리그를 움직여도 된다.
+- 리그의 레이어로 `clip`해도 된다.
+- 어느 옵션에도 없는 것은 의상을 불러와 둔 동안 늘 있다.
+- 오류는 의상 이름과 그 파일 안의 자리를 알려 준다: `party: layers[0].bind`.
+- 먼저 불러온 의상의 것을 쓸 수 있다. 그러면 먼저 온 의상을 먼저 뺄 수 없다.
+
+`examples/bear/party`가 곰의 예다: `woora view examples/bear/rig.json --with examples/bear/party/outfit.json`. 게임에서 불러오는 법은 4절에 있다.
+
 ## 3. 계산 순서
 
 한 단계(1/120초)마다 다음을 한다.
@@ -753,7 +788,15 @@ skel.DrawOrder; skel.OrderVersion                 // 뒤에서 앞으로 레이�
 skel.Hit(x, y)                                    // 그 자리의 맨 위 영역 이름. 없으면 null. 하나만 보려면 Inside("head", x, y)
 skel.Area("head")                                 // 영역 윤곽의 xy 배열
 skel.Point("hand", out x, out y, out angle)       // 부착 점의 자리와 방향
+
+var more = rig.With(outfitText, outfitAlphaLoader); // 의상 파일(2.19)을 더한 새 리그. 원래 리그는 그대로다. 문제는 more.Issues에 있다
+if (more.Ok) skel.Swap(more);                     // 그 리그로 튀지 않고 이어 간다
+skel.Swap(skel.Rig.Without("party"));             // 의상을 다시 뺀다. Rig.Outfits는 들어 있는 의상의 목록
 ```
+
+`Swap`은 모든 상태를 이름으로 옮긴다. 레인마다 재생 중인 동작과 시간과 페이드, `Set`, 입은 것, 표정, 사슬과 머리카락과 보조 관절과 form의 스프링이 그대로 이어진다. 이벤트 연결도 남고, 이벤트를 빠뜨리거나 두 번 알리지 않는다. 새로 온 것은 새 캐릭터에서처럼 시작하고 스프링은 멈춘 상태다. 없어진 것은 놓는다. 동작은 바로 멈추고, 의상의 것을 입었던 묶음은 기본 옵션을 입고, 표정은 동작에 맡긴다. 의상의 동작이 몸을 움직인다면 빼기 전에 페이드를 주어 `Stop`한다. 그 뒤로는 레이어와 뼈 등의 번호와 객체가 달라지므로 `skel.Rig`에서 다시 찾는다.
+
+`With`는 리그 전체를 다시 읽으므로 수~수십 밀리초가 걸린다. 읽기만 하므로 캐릭터가 움직이는 동안 다른 스레드에서 해도 된다.
 
 ### Unity
 
@@ -770,6 +813,8 @@ skel.Point("hand", out x, out y, out angle)       // 부착 점의 자리와 방
 - **부착 점**: 빈 오브젝트에 `SkelPoint`를 붙이고 점 이름을 적으면 매 프레임 그 자리와 방향에 놓인다. 칼은 그 자식으로 둔다. 점에서 조금 띄우려면 자식을 옮긴다. 캐릭터의 자식이 아니어도 되지만, 그 캐릭터가 다른 `SkelPoint`에 실려 움직이면(말 탄 사람의 칼) 한 프레임 늦을 수 있으므로 캐릭터의 자식으로 둔다. `SkelArea`도 같다.
 - **충돌 영역**: `SkelArea`는 영역 윤곽을 `PolygonCollider2D`에 넣는다. 눌린 곳만 알면 될 때는 콜라이더 없이 `player.Hit(월드 좌표)`를 부른다.
 - **그리는 순서**가 바뀌면 메시의 삼각형을 다시 늘어놓는다. 스텐실로 잘리는 레이어들이 순서 때문에 떨어지면 드로콜이 그만큼 늘어난다.
+
+- **의상 파일**(2.19): 프로젝트에서 파일을 고르고 **Assets > Woora > Pack Outfit**을 누르거나 `woora atlas outfit.json`을 실행한다. 게임에서는 `string name = player.AddOutfit(outfit, atlas, pages)`를 부른다. 두 파일은 `TextAsset`이나 글로, 페이지는 `Texture2D`로 준다. 그다음 `Wear`로 옵션을 입힌다. `RemoveOutfit(name)`은 다시 빼고, `AddedOutfits`는 불러온 목록이다. 맞지 않는 파일은 모든 문제를 담은 `ArgumentException`을 던지고 캐릭터는 그대로다. 리그를 다시 만들어도 의상은 남지만 씬에 저장되지는 않는다. 텍스처는 부른 쪽의 것이므로 `RemoveOutfit` 뒤에 직접 푼다. 의상마다 페이지가 따로라서 드로콜이 늘고, 리그의 레이어로 잘리는 레이어는 스텐실로 자른다(아틀라스 참고).
 
 오브젝트를 옮기거나 돌리면 머리카락이 뒤처졌다가 화면 아래로 늘어진다.
 
@@ -794,11 +839,13 @@ $Sword.global_transform = $Hero.point("hand")       # 부착점의 월드 위치
 $Area2D/CollisionPolygon2D.polygon = $Hero.area("head")   # 영역의 윤곽. 캐릭터 자신의 좌표다
 $Hero.hit(get_global_mouse_position())              # 그 자리에서 맨 위에 있는 영역. 없으면 ""
 $Hero.move_to("footR", place); $Hero.reset_physics()      # 위치는 월드 좌표. 순간이동 뒤에는 reset_physics
+$Hero.add_outfit("user://party/outfit.json")        # 의상 파일(2.19). 이름을 돌려주고, 맞지 않으면 "". remove_outfit(name), added_outfits()도 있다
 ```
 
 - 원점은 캔버스 아래쪽 가운데이고, 캔버스의 1픽셀이 1단위다. `modulate`는 레이어마다 색과 투명도를 바꾼다. 노드의 자식은 캐릭터 앞에 그려진다.
 - 인스펙터의 `clip`, `outfits`(`{"outfit": "navy"}`), `faces`(`{"smile": ""}`, 값에는 그룹을 쓸 수 있다)는 시작할 때의 모습이고, 게임 중에 바꾸면 캐릭터도 바뀐다. `speed`, `inertia`, `feel_turning`은 Unity와 같다. `physics`는 0 Run, 1 Hold, 2 Off다. 에디터에서는 클립의 첫 모습으로 멈춰 있다.
 - 캐릭터는 자기 스크립트와 자식의 `_process`보다 먼저 움직인다. 노드에 붙인 스크립트가 `_process`를 따로 가져도 된다.
+- `add_outfit`은 의상 파일 옆의 `atlas.json`을 쓴다. 다른 곳에 있으면 둘째 인수로 준다. `res://`와 `user://` 모두 되고, 페이지를 임포트하지 않아도 된다. 캐릭터를 다시 만들어도 의상은 남는다.
 - 예외는 나지 않는다. 이름이 틀리면 출력에 오류가 나오고 그 호출은 아무 일도 하지 않는다.
 - `clip`은 어떤 경우든 가장자리가 매끄럽고 드로콜이 늘지 않는다. 자르는 레이어의 삼각형을 따라 메시를 자르기 때문이다. `multiply`는 Unity처럼 드로콜을 나누고, `screen`은 레이어마다 드로콜 두 개를 따로 쓴다. 투명한 뷰포트에서는 `screen`도 `multiply`, `add`처럼 알파를 바꾸지 않는다.
 - 화면은 가장자리의 만 픽셀 중 몇 개를 빼면 명령줄 그림과 같다. 조명의 영향은 받지 않는다. `hdr_2d`를 켜면 색이 선형 값으로 섞여 조금 달라 보인다.
@@ -814,11 +861,12 @@ $Hero.move_to("footR", place); $Hero.reset_physics()      # 위치는 월드 좌
   "images": { "face.png": { "page": 0, "at": [4, 4], "size": [401, 429], "grid": [17, 18], "cells": "ff3c…" } } }
 ```
 
+- `woora atlas outfit.json`은 의상 파일(2.19)을 리그 없이 따로 묶어 자기 `atlas.json`과 페이지를 만든다. 리그와 다른 폴더에 둔다. 코드에서는 `atlas.With("party", outfitAtlas)`로 둘을 합친다. 의상의 페이지는 리그의 페이지 뒤에 오고, 그림 이름은 `Layer.Image`처럼 `party:cape.png`가 된다.
 - 그림 둘레에 `pad` 픽셀을 비우고, 투명한 곳의 색은 가까운 불투명한 색으로 채워 가장자리에 검은 테가 생기지 않게 한다.
 - `cells`는 메시 격자에서 그림이 있는 칸이다(칸마다 1비트, 16진수). 첫 칸이 첫 글자의 가장 높은 비트다. 덕분에 Unity에서 텍스처를 읽지 않고도 같은 메시를 만든다. 한 그림을 격자가 다른 레이어들이 함께 쓰면 그림은 한 번만 넣고, 다른 격자는 `"layers": { "이름": { "grid", "cells" } }`에 적는다.
 - 시트의 한 칸(2.14)은 `mouths.png/4x2/5`나 `mouths.png/100,0,50,30`처럼 따로 이름을 붙여 적는다.
 - 그릴 때는 화면에 보이는 레이어를 순서대로 메시 하나에 모은다. 한 장짜리 아틀라스면 캐릭터 하나가 드로콜 하나다.
-- `clip`은 자르는 레이어의 메시에 잘리는 레이어의 좌표를 실어 셰이더에서 알파를 곱한다. 잘리는 레이어가 volume 없는 뼈 하나에 고정돼 있고 워프, shape, form, opening, 격자가 없으면 명령줄 렌더러와 똑같이 부드럽게 잘린다. 그렇지 않으면 스텐실로 자르며, 경계가 딱딱해지고 드로콜이 네 번쯤 늘어난다. 눈동자에는 자기 뼈를 따로 준다.
+- `clip`은 자르는 레이어의 메시에 잘리는 레이어의 좌표를 실어 셰이더에서 알파를 곱한다. 잘리는 레이어가 같은 페이지에 있고 volume 없는 뼈 하나에 고정돼 있고 워프, shape, form, opening, 격자가 없으면 명령줄 렌더러와 똑같이 부드럽게 잘린다. 그렇지 않으면 스텐실로 자르며, 경계가 딱딱해지고 드로콜이 네 번쯤 늘어난다. 눈동자에는 자기 뼈를 따로 준다.
 - `blend`: `add`는 앞뒤의 normal 레이어와 한 드로콜로 그리므로 비용이 없다. `multiply`와 `screen`은 블렌드 상태가 달라서 따로 그린다. 같은 모드가 잇달아 있으면 드로콜 하나이고, 그다음 레이어부터 새 드로콜이 시작된다. 캐릭터 중간에 그림자가 하나 있으면 드로콜이 하나에서 셋이 되고, 그림자 둘이 잇달아 있어도 셋이다.
 - 배경이 불투명하고 색 공간이 감마면 Unity 화면은 명령줄 그림과 같다(255단계 중 1단계 이내). 리니어 색 공간에서는 같은 공식을 선형 값에 적용하므로 반투명한 가장자리와 `add`, `screen`이 조금 달라 보인다. `normal`도 마찬가지다. 투명한 렌더 텍스처에서 `screen`은 명령줄과 같지만 `multiply`와 `add`는 알파를 바꾸지 않는다. 아래에 아무것도 없는 곳에서 `multiply`는 아무것도 그리지 않고, `add`는 빛만 남긴다. 이 빛은 텍스처를 미리 곱한 알파(premultiplied)로 다른 그림 위에 그릴 때 보인다.
 
@@ -839,7 +887,7 @@ $Hero.move_to("footR", place); $Hero.reset_physics()      # 위치는 월드 좌
 | `woora shake rig.json` | 캐릭터를 통째로 움직여 보고 머리카락의 반응을 숫자와 그림으로 낸다 |
 | `woora video rig.json --clip idle -o idle.mp4` | 영상(`.mp4`, 투명한 `.webm`, `.gif`)을 만든다. `-o 폴더/`면 투명 PNG 묶음을 만든다. `--show`로 `view`와 같은 표시를 겹쳐 그린다 |
 | `woora looks rig.json` | 묶음마다 모든 의상과 표정을 한 장에 그린다 |
-| `woora atlas rig.json` | 레이어를 아틀라스로 묶는다 |
+| `woora atlas rig.json` | 레이어를 아틀라스로 묶는다. `woora atlas outfit.json`은 의상 파일(2.19)을 묶는다 |
 
 `import`가 PSD(8비트 RGB)를 옮기는 방식:
 
@@ -900,4 +948,4 @@ $Hero.move_to("footR", place); $Hero.reset_physics()      # 위치는 월드 좌
 
 ## 6. v1에 넣지 않는 것
 
-사람용 편집기, Spine·Live2D 파일 호환, 뼈가 셋 이상인 IK, 머리카락 충돌, 실행 중에 다른 파일의 의상 불러오기. 필요해지면 형식 버전을 올려 추가한다.
+사람용 편집기, Spine·Live2D 파일 호환, 뼈가 셋 이상인 IK, 머리카락 충돌. 필요해지면 형식 버전을 올려 추가한다.
