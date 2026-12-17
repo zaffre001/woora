@@ -16,3 +16,5 @@ To the extent possible under law, Heejeong Park waives all copyright and related
 The figure in `examples/claude/` is a fan's personification of Claude. It is not made or endorsed by Anthropic, and CC0 gives no right to Anthropic's names or marks.
 
 The `rig.json` files, `danmu/recolor.py` and `docs/features/make.sh` are code, under the [MIT license](LICENSE).
+
+The emoji in `web/demo/jelly/emoji/` are none of these. They are from [Fluent Emoji](https://github.com/microsoft/fluentui-emoji), copyright Microsoft Corporation, under the MIT license next to them.
