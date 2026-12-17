@@ -17,7 +17,6 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { os: macos-latest, rid: osx-arm64, godot: macos.universal, exe: Godot.app/Contents/MacOS/Godot }
           - { os: macos-15-intel, rid: osx-x64, godot: macos.universal, exe: Godot.app/Contents/MacOS/Godot }
           - { os: windows-latest, rid: win-x64, godot: win64.exe, exe: Godot_v$V-stable_win64_console.exe }
           - { os: ubuntu-22.04, rid: linux-x64, godot: linux.x86_64, exe: Godot_v$V-stable_linux.x86_64 } # an old system, since the library needs at least the glibc it was built with
@@ -57,6 +56,9 @@ jobs:
           path: godot/test/rigs/*.png
           if-no-files-found: ignore
           retention-days: 7
+      - name: Build for Apple silicon too # there is often no such runner to be had, so nothing tries this one here
+        if: matrix.rid == 'osx-x64'
+        run: godot/build.sh osx-arm64
       - name: Licences of what .NET puts into the library
         if: matrix.rid == 'linux-x64'
         run: |
