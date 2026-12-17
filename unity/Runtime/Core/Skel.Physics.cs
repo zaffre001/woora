@@ -24,8 +24,8 @@ namespace Woora
         void StartPhysics()
         {
             int n = Rig.Bones.Count; float[] New() => new float[n];
-            angle = New(); speed = New(); prevAngle = New(); stretch = New(); stretchSpeed = New(); prevStretch = New(); rigid = New(); offset = New(); slack = New();
-            px = New(); py = New(); vx = New(); vy = New(); ax = New(); ay = New();
+            angle = New(); speed = New(); prevAngle = New(); stretch = New(); stretchSpeed = New(); prevStretch = New(); rigid = New(); offset = New();
+            n += Rig.Hair.Count; px = New(); py = New(); vx = New(); vy = New(); ax = New(); ay = New(); slack = New(); // after the bones, one for each mass of hair
         }
 
         /// <summary>The whole figure moved by this many canvas pixels, along its own axes, since the last Update, so hair and cloth trail behind.
@@ -80,8 +80,9 @@ namespace Woora
                 for (int i = 0; i < px.Length; i++)
                 {
                     px[i] -= x; py[i] -= y; Rotate(ref px[i], ref py[i]); px[i] += x + pushX; py[i] += y + pushY;
-                    Rotate(ref vx[i], ref vy[i]); Rotate(ref ax[i], ref ay[i]); slack[i] = Fresh; if (facing.Length > 0) facing[i] += turn;
+                    Rotate(ref vx[i], ref vy[i]); Rotate(ref ax[i], ref ay[i]); slack[i] = Fresh; if (i < facing.Length) facing[i] += turn;
                 }
+                foreach (var m in masses) m.Way += turn;
                 Land(); originX += pushX; originY += pushY;
             }
             pushX = pushY = 0;

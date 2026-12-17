@@ -26,7 +26,7 @@ namespace Woora
         public float At(Volume v, float x, float y) => Offset + (Dome == 0 ? 0 : Dome * v.Z(x, y));
     }
 
-    public sealed class Spring { public float Freq, Soft, Damping, Hang, Swing, Wind, Stretch, Limit, Gravity; }
+    public sealed class Spring { public float Freq, Soft, Damping, Hang, Swing, Wind, Stretch, Limit, Gravity, Root; }
 
     public sealed class Bone
     {
@@ -37,7 +37,9 @@ namespace Woora
         public readonly List<FormUse> Forms = new List<FormUse>(); public Lattice Lattice;
         // set only for chain bones
         public Chain Chain; public int Link;
-        public float Omega, Damp, WindRad, WindDelay, GravityRad;
+        public float Omega, Damp, WindRad, WindDelay, GravityRad, Hang;
+        /// <summary>How much of a turn of the figure this link does not go along with at once.</summary>
+        internal float Lags = 1;
         /// <summary>Set on the first bone of an IK limb.</summary>
         public Ik Ik;
         /// <summary>Set on a helper joint.</summary>
@@ -47,6 +49,8 @@ namespace Woora
     public sealed class Chain
     {
         public string Name; public int First, Count; public Spring Spring;
+        /// <summary>The mass that moves this chain, or null when it swings by itself.</summary>
+        public Mass Mass; internal int After; // After: how many links of the mass come before its own
         public List<float[]> Path; public float[] Arc; public float Length;
 
         /// <summary>Nearest point on the path: distance along it, and distance from it.</summary>
@@ -206,7 +210,7 @@ namespace Woora
             var c = n["canvas"].Nums(2, "[width, height]");
             if (c == null) { if (!n["canvas"].Exists) n["canvas"].Error("canvas [width, height] is required"); c = new float[] { 1, 1 }; }
             Width = (int)c[0]; Height = (int)c[1]; Images = n["images"].Str("");
-            ReadBones(n["bones"], n["helpers"], n["chains"]);
+            ReadBones(n["bones"], n["helpers"], n["chains"]); ReadHair(n["hair"]);
             if (Bones.Count == 0) { n["bones"].Error("at least one bone is required"); return; }
             Order = Enumerable.Range(0, Bones.Count).ToArray(); ReadIk(n["ik"]); ReadHelpers();
             if (Iks.Count > 0 || Helpers.Count > 0) OrderBones();
@@ -301,9 +305,9 @@ namespace Woora
                 {
                     Freq = s["freq"].Num(1.2f, 0.05f, 12), Soft = s["soft"].Num(0.6f, 0.05f, 2), Damping = s["damping"].Num(0.35f, 0, 3),
                     Hang = s["hang"].Num(0.5f, 0, 1), Swing = s["swing"].Num(1, 0, 20), Wind = s["wind"].Num(4, -90, 90),
-                    Stretch = s["stretch"].Num(0, 0, 1), Limit = s["limit"].Num(0, 0, 1e6f), Gravity = s["gravity"].Num(0, -90, 90)
+                    Stretch = s["stretch"].Num(0, 0, 1), Limit = s["limit"].Num(0, 0, 1e6f), Gravity = s["gravity"].Num(0, -90, 90), Root = s["root"].Num(0, 0, 1)
                 };
-                s.Done(); n.Done();
+                given[ch] = s; s.Done(); n.Done();
                 if (ch.Path.Count < 2) continue;
                 ch.Arc = new float[ch.Path.Count];
                 for (int i = 1; i < ch.Arc.Length; i++) ch.Arc[i] = ch.Arc[i - 1] + MathF.Sqrt(Sq(ch.Path[i][0] - ch.Path[i - 1][0]) + Sq(ch.Path[i][1] - ch.Path[i - 1][1]));
@@ -313,10 +317,11 @@ namespace Woora
                 {
                     var a = ch.PointAt(ch.Length * i / ch.Count); var b = ch.PointAt(ch.Length * (i + 1) / ch.Count);
                     float u = ch.Count == 1 ? 0 : (float)i / (ch.Count - 1), tip = (i + 1f) / ch.Count; // 0 at the root bone; 1 at the last bone's tip
+                    float firm = ch.Count == 1 ? 0 : ch.Spring.Root, near = Sq(1 - u); // a single bone is root and tip at once
                     var bone = new Bone
                     {
                         Name = $"{f.Key}_{i + 1}", X = a[0], Y = a[1], TipX = b[0], TipY = b[1], Chain = ch, Link = i, Depth = depth,
-                        Omega = 2 * MathF.PI * ch.Spring.Freq * (1 + (ch.Spring.Soft - 1) * u), Damp = ch.Spring.Damping,
+                        Omega = 2 * MathF.PI * ch.Spring.Freq * (1 + (ch.Spring.Soft - 1) * u) * (1 + 1.5f * firm * near), Damp = ch.Spring.Damping, Hang = ch.Spring.Hang * (1 - firm * (1 - MathF.Sin(MathF.PI / 2 * (i + 0.5f) / ch.Count))),
                         WindRad = ch.Spring.Wind * MathF.PI / 180 * tip, WindDelay = 0.25f * u, GravityRad = ch.Spring.Gravity * MathF.PI / 180 * tip
                     };
                     if (names.ContainsKey(bone.Name)) n.Error($"chain bone \"{bone.Name}\" collides with another name");

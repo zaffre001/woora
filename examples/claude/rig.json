@@ -63,25 +63,30 @@
     "bangs": { "parent": "head", "path": [[840, 412], [842, 510]], "bones": 2,
                "spring": { "freq": 2.4, "soft": 0.8, "damping": 0.34, "hang": 0.1, "swing": 0.7, "wind": 2, "gravity": 4, "limit": 260 } },
     "lockR": { "parent": "head", "path": [[750, 472], [750, 562], [756, 638], [750, 705], [769, 780]], "bones": 6,
-               "spring": { "freq": 1.4, "soft": 0.6, "damping": 0.32, "hang": 0.6, "swing": 1, "wind": 7, "gravity": 50, "stretch": 0.2, "limit": 900 } },
+               "spring": { "gravity": 50, "stretch": 0.2 } },
     "lockL": { "parent": "head", "path": [[939, 472], [936, 562], [930, 638], [933, 705], [924, 772]], "bones": 6,
-               "spring": { "freq": 1.25, "soft": 0.6, "damping": 0.34, "hang": 0.6, "swing": 1, "wind": 7, "gravity": 50, "stretch": 0.2, "limit": 900 } },
+               "spring": { "gravity": 50, "stretch": 0.2 } },
     "backR": { "parent": "head", "path": [[728, 495], [690, 675], [638, 848], [622, 998], [638, 1140]], "bones": 8,
-               "spring": { "freq": 1.0, "soft": 0.52, "damping": 0.3, "hang": 0.75, "swing": 1, "wind": 12, "gravity": 40, "stretch": 0.25 } },
+               "spring": { "gravity": 40, "stretch": 0.25 } },
     "backC": { "parent": "head", "path": [[840, 510], [840, 1140]], "bones": 5,
-               "spring": { "freq": 0.92, "soft": 0.56, "damping": 0.34, "hang": 0.75, "swing": 1, "wind": 9, "gravity": 12, "stretch": 0.25 } },
+               "spring": { "gravity": 12, "stretch": 0.25 } },
     "backL": { "parent": "head", "path": [[952, 495], [990, 675], [1042, 848], [1058, 998], [1042, 1140]], "bones": 8,
-               "spring": { "freq": 0.88, "soft": 0.54, "damping": 0.32, "hang": 0.75, "swing": 1, "wind": 12, "gravity": 40, "stretch": 0.25 } },
+               "spring": { "gravity": 40, "stretch": 0.25 } },
     "tail":  { "parent": "chest", "path": [[818, 698], [823, 885], [824, 1072], [820, 1282]], "bones": 8,
                "spring": { "freq": 1.1, "soft": 0.6, "damping": 0.28, "hang": 0.85, "swing": 1, "wind": 13, "gravity": 40, "stretch": 0.25 } },
     "hemR":  { "parent": "body", "path": [[765, 1155], [720, 1290]], "bones": 3,
-               "spring": { "freq": 1.9, "soft": 0.7, "damping": 0.32, "hang": 0.5, "swing": 0.8, "wind": 5, "gravity": 24, "stretch": 0.5 } },
+               "spring": { "gravity": 24, "stretch": 0.5 } },
     "hemC":  { "parent": "body", "path": [[840, 1155], [840, 1290]], "bones": 3,
-               "spring": { "freq": 1.8, "soft": 0.7, "damping": 0.32, "hang": 0.5, "swing": 0.8, "wind": 5, "gravity": 24, "stretch": 0.5 } },
+               "spring": { "gravity": 24, "stretch": 0.5 } },
     "hemL":  { "parent": "body", "path": [[915, 1155], [960, 1290]], "bones": 3,
-               "spring": { "freq": 1.7, "soft": 0.7, "damping": 0.32, "hang": 0.5, "swing": 0.8, "wind": 5, "gravity": 24, "stretch": 0.5 } }
+               "spring": { "gravity": 24, "stretch": 0.5 } }
   },
 
+  "hair": {
+    "locks": { "chains": ["lockR", "lockL"], "feel": "silky", "avoid": [[841, 500, 90, 105]] },
+    "back":  { "chains": ["backR", "backC", "backL"], "feel": "long light silky" },
+    "skirt": { "chains": ["hemR", "hemC", "hemL"], "feel": "cloth stiff", "freq": 2 }
+  },
   "layers": [
     { "name": "ahoge", "image": "ahoge.png", "at": [798, 299], "bind": { "base": "head", "chains": ["ahoge"], "fade": 30 }, "mesh": 12 },
     { "name": "hair back", "image": "hair_back.png", "at": [558, 338], "bind": { "base": "head", "chains": ["backR", "backC", "backL"], "fade": 150 }, "mesh": 24 },
@@ -414,6 +419,17 @@
       }
     },
     // what a key changes in a layer without a bone: the star turns, grows and lights up, and the mouth smiles at it
+    "swish": {
+      "length": 3.2, "loop": true,
+      "tracks": {
+        "body.x":     { "keys": [[0.2, 0], [0.55, 44, "outCubic"], [1.2, 44], [1.65, -44, "inOutCubic"], [2.3, -44], [2.7, 0, "inOutCubic"]] },
+        "body.y":     { "keys": [[0.2, 6], [0.55, 16], [1.2, 16], [1.42, 6], [1.65, 16], [2.3, 16], [2.7, 6]] },
+        "body.rot":   { "keys": [[0.2, 0], [0.55, 2.4, "outCubic"], [1.2, 2.4], [1.65, -2.4, "inOutCubic"], [2.3, -2.4], [2.7, 0, "inOutCubic"]] },
+        "chest.rot":  { "keys": [[0.2, 0], [0.6, 4, "outCubic"], [1.2, 4], [1.7, -4, "inOutCubic"], [2.3, -4], [2.75, 0, "inOutCubic"]] },
+        "head.rot":   { "keys": [[0.25, 0], [0.7, 9, "outCubic"], [1.25, 9], [1.8, -9, "inOutCubic"], [2.35, -9], [2.8, 0, "inOutCubic"]] },
+        "upperR.rot": -4, "foreR.rot": -15, "upperL.rot": 4, "foreL.rot": 15
+      }
+    },
     "twinkle": {
       "length": 3, "loop": true,
       "tracks": {

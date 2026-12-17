@@ -35,7 +35,7 @@ namespace Woora
             manual = new float[rig.ChannelCount + rig.Controls.Count];
             rot = new float[n]; StartPlay();
             sinT = new float[n]; cosT = new float[n]; sinN = new float[n]; cosN = new float[n];
-            StartPhysics(); StartIk(); StartHelpers(); StartSkins(); StartOrder(); StartAreas(); StartForms(); StartLattices();
+            StartPhysics(); StartHair(); StartIk(); StartHelpers(); StartSkins(); StartOrder(); StartAreas(); StartForms(); StartLattices();
             verts = new float[rig.Layers.Count][]; dirty = new bool[verts.Length];
             for (int i = 0; i < verts.Length; i++) verts[i] = new float[2 * rig.Layers[i].Count];
             Refresh();
@@ -115,10 +115,7 @@ namespace Woora
             foreach (int i in Rig.Order)
             {
                 var b = Rig.Bones[i]; int c = i * Rig.PerBone, p = b.Parent;
-                float lx = b.X, ly = b.Y; // pivot in the parent's picture space
-                for (int k = 0; k < b.Forms.Count; k++) AddForm(b.Forms[k], ref lx, ref ly);
-                if (b.Lattice != null) Bend(b.Lattice, ref lx, ref ly);
-                if (p >= 0 && Rig.Bones[p].Volume != null) Shift(p, lx, ly, b.DepthInParent, ref lx, ref ly);
+                Pivot(b, out float lx, out float ly);
                 if (b.Chain == null) { lx += Channels[c + 1]; ly += Channels[c + 2]; }
                 float gx = lx, gy = ly, parentRot = 0; Mat m;
                 if (p >= 0) { gx = World[p].X(lx, ly); gy = World[p].Y(lx, ly); parentRot = rot[p]; }
@@ -126,13 +123,13 @@ namespace Woora
                 if (b.Chain != null)
                 {
                     rigid[i] = (b.Link == 0 ? parentRot : rigid[p]) + r;
-                    float target = (1 - b.Chain.Spring.Hang) * parentRot + r; if (figure != 0) target -= b.Chain.Spring.Hang * figure;
-                    if (simulate) Swing(b, i, gx, gy, target);
+                    float target = (1 - b.Hang) * parentRot + r; if (figure != 0) target -= b.Hang * figure;
+                    if (simulate) { if (b.Chain.Mass != null) SwingMass(b, i, p, parentRot); else Swing(b, i, gx, gy, target); }
                     // drawn a little behind the last step, so that uneven frame times stay smooth
                     float a = simulate ? angle[i] : prevAngle[i] + (angle[i] - prevAngle[i]) * blend, e = simulate ? stretch[i] : prevStretch[i] + (stretch[i] - prevStretch[i]) * blend;
                     if (!simulate)
                     {
-                        if (!primed) a = target; else if (turn != 0 && Physics == SkelPhysics.Run) a -= turn; // the figure has already turned on screen
+                        if (!primed) a = target; else if (turn != 0 && Physics == SkelPhysics.Run) a -= turn * b.Lags; // the figure has already turned on screen
                         // only drawn, so that the springs go on underneath
                         float mix = MixOf(b);
                         if (mix != 1) { a = rigid[i] + mix * (a - rigid[i]); e *= mix; }
@@ -173,6 +170,15 @@ namespace Woora
                 World[i] = m;
             }
             if (lateForms) { PickForms(true, simulate, blend); BendLattices(true, simulate); }
+        }
+
+        /// <summary>Where a bone's pivot is now in the picture space of its parent.</summary>
+        void Pivot(Bone b, out float x, out float y)
+        {
+            x = b.X; y = b.Y; int p = b.Parent;
+            for (int k = 0; k < b.Forms.Count; k++) AddForm(b.Forms[k], ref x, ref y);
+            if (b.Lattice != null) Bend(b.Lattice, ref x, ref y);
+            if (p >= 0 && Rig.Bones[p].Volume != null) Shift(p, x, y, b.DepthInParent, ref x, ref y);
         }
 
         /// <summary>Move a picture point as the surface of bone b's volume turns and nods.</summary>

@@ -11,6 +11,7 @@ gif turn     --clip look   --crop $bust --fps 12
 gif face     --clip smile  --crop $head --fps 15
 gif mouth    --clip speak  --crop $head --fps 20
 gif color    --clip twinkle --crop 590,250,400,400 --fps 20
+gif hair     --clip swish  --crop 380,230,920,1200 --fps 15
 gif arm      --clip idle   --crop $half --over wave --fps 12
 gif feet     --clip sway   --crop $full --fps 15
 # a person's arm does not lengthen, so the robot shows this one

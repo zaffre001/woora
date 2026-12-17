@@ -24,7 +24,7 @@ A runtime that moves a layered 2D picture with bones. Its purpose is to let **an
   "images": "layers",            // folder, relative to this file
   "bones": {...}, "helpers": {...}, "chains": {...}, "layers": [...],
   "ik": {...}, "skins": {...}, "faces": {...}, "areas": {...}, "points": {...},
-  "warps": {...}, "shapes": {...}, "controls": {...}, "forms": {...}, "openings": {...}, "lattices": {...}, "clips": {...}
+  "warps": {...}, "shapes": {...}, "controls": {...}, "forms": {...}, "openings": {...}, "lattices": {...}, "hair": {...}, "clips": {...}
 }
 ```
 
@@ -70,7 +70,8 @@ For hair, ribbons and cords. Draw a line from root to tip and it is divided into
     "wind": 4,                   // degrees the tip bends at wind 1
     "gravity": 0,                // degrees the tip bends down at gravity 1. -90 to 90, default 0
     "stretch": 0,                // how much it lengthens and shortens when the root moves along a link. 0 to 1, default 0
-    "limit": 0                   // motion faster than this (px/s) is felt as this fast. Default 0: no limit
+    "limit": 0,                  // motion faster than this (px/s) is felt as this fast. Default 0: no limit
+    "root": 0                    // 1 keeps the first links with the parent and lets only the lower ones hang. 0 to 1, default 0
   }
 }
 ```
@@ -626,6 +627,50 @@ Besides `.alpha` every layer has the channels below. They need no bone, and keys
 - The result is colour x `color` + `glow`, from 0 to 1. The alpha stays. When several sources change one channel, they add up.
 - Neighbouring layers with different colours are separate draw calls on the web, but not in Unity.
 
+### 2.17 hair: chains that move as one mass
+
+Chains swing each by itself, so long hair made of three of them tears into three ropes. A mass moves them together, keeps their roots on the head and can keep them off the face. Use it for hair and for skirts. Single ribbons, cords and a few loose locks stay plain chains.
+
+```jsonc
+"hair": {
+  "back":  { "chains": ["backR", "backC", "backL"], "feel": "long light silky" },
+  "locks": { "chains": ["lockR", "lockL"], "feel": "silky", "avoid": [[841, 500, 90, 105]] },
+  "skirt": { "chains": ["hemR", "hemC", "hemL"], "feel": "cloth stiff", "freq": 2 }
+}
+```
+
+- **chains**: one or more, all with the same parent. A chain belongs to one mass at most. Its `spring` keeps only `gravity` and `stretch`; `check` warns about other keys there, since they do nothing.
+- **feel**: words, in any order. They only multiply or add to the numbers below, and `info` shows what they came to.
+- **avoid**: ellipses `[x, y, rx, ry]` on the parent, for example the face. A chain whose root is left of the middle does not come further into it from the left than it is drawn, and the same on the right. Chains may hang in front of the ellipse as drawn.
+- Any number beside `feel` wins over the words:
+
+| Key | Default | Range | Meaning |
+|---|---|---|---|
+| `freq` | 1.35 / √(length of the chains ÷ length of the parent bone) | 0.05 to 12 | how fast the whole swings, in Hz. The parent is taken for the head; for a skirt on a long body bone give it yourself |
+| `damping` | 0.3 | 0 to 3 | 0 swings on, 1 stops at once |
+| `swing` | 0.85 | 0 to 20 | how far it lags when the parent moves |
+| `hang` | 0.35 + 0.25 × the same ratio, at most 0.85 | 0 to 1 | at the tip: 1 hangs down when the head tilts, 0 follows the head. The root always follows |
+| `together` | 0.75 | 0 to 1 | 1: all chains alike, 0: each by itself, a little faster or slower than the next |
+| `open` | 0.3 | 0 to 4 | how much it spreads when it falls or swings |
+| `reach` | 50 | 1 to 80 | the farthest a link bends from its place, in degrees. It slows down on the way there |
+| `wind` | 8 | -90 to 90 | degrees the tip bends at wind 1 |
+| `air` | 1 | 0 to 4 | how much it trails while the parent moves along steadily |
+
+| Word | What it does |
+|---|---|
+| `long` / `short` | `freq` × 0.85 / `freq` × 1.2, `reach` × 0.7 |
+| `heavy` | `freq` × 0.9, `swing` × 0.8, `damping` + 0.06, `wind` × 0.6, `open` × 0.6, `hang` + 0.1 |
+| `light` | `swing` × 1.15, `wind` × 1.7, `air` × 1.5, `open` × 1.5 |
+| `silky` | `damping` − 0.06, `together` + 0.13 |
+| `stiff` | `freq` × 1.5, `swing` × 0.6, `hang` × 0.3, `reach` × 0.5, `open` × 0.5 |
+| `bouncy` / `calm` | `freq` × 1.15, `damping` × 0.55, `open` × 1.4 / `damping` + 0.2, `swing` × 0.8 |
+| `tight` / `loose` | `together` + 0.2, `open` × 0.4 / `together` − 0.3, `open` × 1.3 |
+| `cloth` | `together` + 0.15, `damping` + 0.08, `air` × 1.6, `open` × 1.6 |
+
+The chains keep their names, bones and channels (2.2). The whole mass listens to the mean of `freq`, `damping`, `swing` and `wind` of its chains, so set them on all of them; `rot` and `mix` act on one chain.
+
+The mass swings in three shapes: to one side, an S and a ripple, each a spring of its own. Everything 2.2 and 4 say about rest, jumps, `Physics` and clothes holds for it too. Chains that clothes switch off leave the others undisturbed.
+
 ## 3. Order of computation
 
 Each step (1/120 s) does the following.
@@ -634,7 +679,7 @@ Each step (1/120 s) does the following.
 2. Finds where each form is on its grid, taking one step of its `spring` if it has one, then computes bone matrices, parents first. A form first moves the pivots it lists. If the parent has a volume, the child's pivot is pushed along with it.
    A helper is computed after every bone it follows. The order is: position and scale of `react` → `bend` → `place` → `spring` → `rotate` → `aim` → angle of `react` and its own `rot`.
 3. For an IK limb, computes the target first, then the angles and the lengthening of both bones together when the first bone's turn comes. Children of a lengthened bone inherit its position but not its size.
-4. Integrates the angle and length of every chain bone. The target angle is `(1 − hang) × parent angle − hang × figure angle + rot`, and the pivot's velocity and acceleration, wind and gravity come in as forces. Length is the same spring under the force along the link. Wind and gravity are relative to the screen. Forces are divided by the **length of the whole chain**, not of the link; divided by the link, they would be amplified like a whip toward the tip. Anything too stiff or too strong to follow in one step is weakened while keeping its resting place, so no allowed value diverges.
+4. Integrates the angle and length of every chain bone. The target angle is `(1 − hang) × parent angle − hang × figure angle + rot`, and the pivot's velocity and acceleration, wind and gravity come in as forces. Length is the same spring under the force along the link. Wind and gravity are relative to the screen. Forces are divided by the **length of the whole chain**, not of the link; divided by the link, they would be amplified like a whip toward the tip. Anything too stiff or too strong to follow in one step is weakened while keeping its resting place, so no allowed value diverges. With `root`, `hang` is less and the spring stiffer toward the root. Chains in a mass (2.17) skip all this: when the first of them comes up, the mass takes one exact step of each of its springs and places all links.
 5. Takes the step of the springs of forms that read a swing, now that the chains have their place.
 
 When drawing, the position of each vertex is found in the order **warps, shapes, forms and openings → the layer's own movement (2.16) → lattices, innermost first → volume push → weighted sum of bones**. Springs, also those of forms, are drawn between their last two steps, and a form without a spring reads the swing of the chain as it is drawn.

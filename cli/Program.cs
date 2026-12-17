@@ -186,6 +186,7 @@ Shared options
                 canvas = new[] { rig.Width, rig.Height },
                 bones = rig.Bones.Where(b => b.Chain == null && b.Helper == null).Select(b => new { name = b.Name, parent = b.Parent < 0 ? null : rig.Bones[b.Parent].Name, channels = string.Join(" ", Rig.BoneChannels.Take(b.Volume == null ? 5 : 7)) }),
                 chains = rig.Chains.Select(c => new { name = c.Name, parent = rig.Bones[rig.Bones[c.First].Parent].Name, bones = c.Count, length = MathF.Round(c.Length), channels = string.Join(" ", Rig.ChainChannels) }),
+                hair = rig.Hair.Count == 0 ? null : rig.Hair.Select(InfoMass),
                 layers = rig.Layers.Select(InfoLayer),
                 ik = InfoIk(),
                 helpers = InfoHelpers(),
@@ -200,6 +201,12 @@ Shared options
                 clips = rig.Clips.Values.Select(c => new { name = c.Name, length = c.Length, loop = c.Loop, tracks = string.Join(" ", c.Tracks.Select(t => t.Name)), events = InfoEvents(c), order = InfoOrder(c) })
             } });
             return 0;
+        }
+        /// <summary>The numbers that the words of a mass came to.</summary>
+        static object InfoMass(Mass m)
+        {
+            float R2(float v) => MathF.Round(v * 100) / 100; const float Deg = 180 / MathF.PI;
+            return new { name = m.Name, chains = string.Join(" ", m.Chains.Select(c => c.Name)), freq = R2(m.Freq), damping = R2(m.Damping), swing = R2(m.Swing), hang = R2(m.Hang), together = R2(m.Together), open = R2(m.Open), reach = R2(m.Reach * Deg), wind = R2(m.Wind * Deg), air = R2(m.Air), avoid = m.Avoid.Count };
         }
         static object InfoLayer(Layer l)
         {

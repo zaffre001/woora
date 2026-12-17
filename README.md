@@ -12,7 +12,7 @@ There is no editor for people. The same C# core draws on the command line and pl
 ## What it does
 
 - **One text file.** Bones, physics, outfits and clips live in `rig.json`, in pixels of the original picture. No vertices or weights to write: they come from the picture's alpha and the bones.
-- **Hair and cloth.** Draw a line from root to tip and it becomes a spring chain that lags, stretches and feels wind and gravity.
+- **Hair and cloth.** Draw a line from root to tip and it becomes a spring chain that lags, stretches and feels wind and gravity. Put several together and they move as one mass, described in words: `"long heavy silky"`.
 - **Head turns from one picture.** A head is treated as a rounded volume, so it turns without drawings for each angle. For a face up close, key forms as in Live2D set the outline and the features for each angle.
 - **Joints that fix themselves.** Helper joints keep elbows from thinning, swell muscles and let soft parts wobble.
 - **IK, eyelid warps, shapes, outfits and texture atlases.** Limbs can lengthen to reach, and outfits can bring their own bones and cloth.
@@ -54,6 +54,7 @@ All but one of these come from one generated figure and one file, [examples/clau
 <tr>
 <td align="center" valign="top" width="33%"><img src="docs/features/mouth.gif" width="240" alt="Speaking"><br><b>A mouth that opens</b><br><code>openings</code>: two lines, what is between them and the tongue inside<br><code>speak</code></td>
 <td align="center" valign="top" width="33%"><img src="docs/features/color.gif" width="240" alt="The star turns and lights up"><br><b>Keys for turn, size and colour</b><br><code>star.spin</code>, <code>star.scaleX</code>, <code>star.glow</code><br><code>twinkle</code></td>
+<td align="center" valign="top" width="33%"><img src="docs/features/hair.gif" width="240" alt="Hair and skirt move as masses"><br><b>Hair as one mass</b><br><code>hair</code>: chains, <code>"long light silky"</code>, and the face to keep off<br><code>swish</code></td>
 </tr>
 </table>
 
@@ -61,7 +62,7 @@ All but one of these come from one generated figure and one file, [examples/clau
 ./woora video examples/claude/rig.json --clip walk --loops 3 --over wave -o walk.gif
 ```
 
-[docs/features/make.sh](docs/features/make.sh) makes all fourteen. The figure is a fan's personification of Claude, not made or endorsed by Anthropic.
+[docs/features/make.sh](docs/features/make.sh) makes all fifteen. The figure is a fan's personification of Claude, not made or endorsed by Anthropic.
 
 ## Requirements
 

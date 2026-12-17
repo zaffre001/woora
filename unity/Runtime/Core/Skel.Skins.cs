@@ -71,7 +71,7 @@ namespace Woora
 
         void StartBrought()
         {
-            int n = Rig.Bones.Count, all = n + Rig.Iks.Count; active = new bool[all]; live = new bool[all]; young = new int[n]; bool any = false; brought = new bool[all];
+            int n = Rig.Bones.Count, all = n + Rig.Iks.Count; active = new bool[all]; live = new bool[all]; young = new int[n + Rig.Hair.Count]; bool any = false; brought = new bool[all];
             foreach (var g in Rig.SkinGroups) foreach (var o in g.Options) { foreach (int i in o.With) any = brought[i] = true; foreach (int k in o.Limbs) any = brought[n + k] = true; }
             if (!any) brought = new bool[0];
             int some = any ? n : 0; fresh = new bool[some]; oldX = new float[some]; oldY = new float[some]; old = new Stance[some];
