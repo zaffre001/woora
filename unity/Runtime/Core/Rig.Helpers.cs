@@ -115,7 +115,8 @@ namespace Skel2D
             foreach (var h in Helpers) if (h.Bend >= 0 && h.Fade == 0) h.Node["bend"].Warn("bend does nothing until a layer has this helper in its limb", $"\"limb\": [\"{Bones[h.Bone].Name}\", \"{Bones[h.Bend].Name}\"]");
         }
 
-        Limb ReadLimbBind(Node n, int first, float fade)
+        /// <summary>fits: the curve of a fold takes its size from this limb. Not from an area's, which must not change how the figure moves.</summary>
+        Limb ReadLimbBind(Node n, int first, float fade, bool fits)
         {
             var r = new Limb { Base = first, Fade = fade }; var path = new List<float[]> { new[] { Bones[first].X, Bones[first].Y } }; var arc = new List<float> { 0 }; int helper = -1, last = -1; Node end = n;
             void To(float x, float y) { var p = path[path.Count - 1]; arc.Add(arc[arc.Count - 1] + MathF.Sqrt(Sq(x - p[0]) + Sq(y - p[1]))); path.Add(new[] { x, y }); }
@@ -141,7 +142,7 @@ namespace Skel2D
                 var h = r.Joints[j].helper < 0 ? null : Bones[r.Joints[j].helper].Helper; if (h == null || h.Bend < 0) continue;
                 if (h.Bend != r.Joints[j].bone) { n.Error($"\"{Bones[h.Bone].Name}\" bends with \"{Bones[h.Bend].Name}\", but here it is on the joint of \"{Bones[r.Joints[j].bone].Name}\""); continue; }
                 if (h.Fade > 0 && h.Fade != fade) n.Warn($"\"{Bones[h.Bone].Name}\" is bound with fade {h.Fade:0.##} elsewhere, and its curve fits only that", "use the same fade");
-                if (h.Fade > 0) continue; float[] a = path[j], b = path[j + 1], c = path[j + 2];
+                if (h.Fade > 0 || !fits) continue; float[] a = path[j], b = path[j + 1], c = path[j + 2];
                 float u = arc[j + 1] - arc[j], v = Math.Max(1e-3f, arc[j + 2] - arc[j + 1]), dx = (b[0] - a[0]) / u + (c[0] - b[0]) / v, dy = (b[1] - a[1]) / u + (c[1] - b[1]) / v, d = MathF.Sqrt(dx * dx + dy * dy);
                 if (d < 1e-3f) continue; h.Fade = fade; h.Dx = dx / d; h.Dy = dy / d; h.Mx = b[0] - Bones[h.Bone].X; h.My = b[1] - Bones[h.Bone].Y;
             }

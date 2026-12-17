@@ -104,6 +104,7 @@ namespace Skel2D
         void Refresh()
         {
             Evaluate(carry); Pose(false, primed ? carry / Step : 1);
+            posed++; // areas are worked out again when asked for
             for (int i = 0; i < dirty.Length; i++) dirty[i] = true; PickOrder();
         }
 
