@@ -37,6 +37,7 @@ Results are JSON on stdout, and the exit code is not 0 on failure.
 - Draw a closed eye with a warp, not a second picture. For a puffed cheek or the corner of a mouth, use a shape.
 - A head turns with `volume` at once, but that only pushes by depth. For a face seen up close write `forms` (SPEC 2.12): how far chin, cheeks, eyes and nose go at full turn and nod, with `mirror` for the other side. Keep the far eye inside the outline, make the near side wider, and move the head bone a little so that the back hair follows.
 - A cape or an antenna that belongs to clothes goes under `with` in its option, so it moves only while worn.
+- Keys take easings by the names tween libraries use (`[0.4, 30, "outBack"]`), and a track can `repeat`, `yoyo` and `stagger` over several targets (SPEC 2.6). Do not write such motion out key by key.
 - `woora view ... --clip walk --over wave` shows one clip on top of another.
 - Do not say a rig works until `check` has no errors and you have looked at the picture from `review`.
 
