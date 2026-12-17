@@ -57,7 +57,7 @@
       if (face) { lost = 0; if (!following) { following = true; settled = 0; figure.stop(0, 0.4) } want = follow.next(face, step); say(follow.zero ? t.on : t.look) } else lost += step || 1 / 30
     }
     if (following) { settled += dt; if (lost > 0.6 || !stream) { following = false; figure.play('idle', { fade: 0.6 }); if (stream) say(t.lost) } } else if (stream && tracker && lost > 2) say(t.lost)
-    apply(want, dt); figure.frame(dt); n++
+    if (following) Object.assign(want, follow.blink(dt)); apply(want, dt); figure.frame(dt); n++
     if (now - since > 1000) { $('#stats').textContent = finds ? t.stats(Math.round(1000 * n / (now - since)), (spent / finds).toFixed(1)) : ''; n = spent = finds = 0; since = now } requestAnimationFrame(tick)
   }
   const clamp = v => v > 0 && v < 1 ? v : 1 / 30
