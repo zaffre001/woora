@@ -31,7 +31,7 @@ namespace Skel2D.Tests
             var s = Make(Ordered("\"loop\":" + OrderClip(keys) + ",\"once\":" + OrderClip(keys, 2, false) + ",\"bare\":{\"length\":1},\"back\":" + OrderClip("[[0.5,{\"arm\":{\"behind\":\"body\"}}],[2,{}]]") + ",\"end\":" + OrderClip("[[2,{\"arm\":{\"behind\":\"body\"}}]]", 2, false)));
             Same("no clip", Drawn(s), Plain); Ok("starts at order 0", s.OrderVersion == 0);
             string At2(string clip, float t) { s.Play(clip); s.Settle(t); return Drawn(s); }
-            Same("loop: before the first key the last one holds", At2("loop", 0.2f), Hat); Same("at the key", At2("loop", 0.5f), Arm); Same("just before it", At2("loop", 0.4999f), Hat);
+            Same("loop: before the first key the last one holds", At2("loop", 0.2f), Hat); Same("at the key", At2("loop", 0.5f), Arm); Same("just before it", At2("loop", 0.4998f), Hat);
             Same("between keys", At2("loop", 1.1f), Arm); Same("at the second", At2("loop", 1.2f), Hat); Same("at the end", At2("loop", 2), Hat); Same("second round", At2("loop", 2.6f), Arm);
             Same("once: before the first key the rig's order", At2("once", 0.2f), Plain); Same("once at the key", At2("once", 0.5f), Arm); Same("once at the second", At2("once", 1.2f), Hat); Same("once after the end", At2("once", 9), Hat);
             Same("a key at the end of a loop holds until the first", At2("back", 0.1f), Plain); Same("and gives way to it", At2("back", 0.6f), Arm); Same("a key at the end of a clip", At2("end", 2), Arm); Same("not before", At2("end", 1.99f), Plain);

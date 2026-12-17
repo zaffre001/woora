@@ -96,6 +96,14 @@ namespace Skel2D.Tests
             string sleeve = J("'bones':{'up':{'at':[100,100]},'low':{'parent':'up','at':[200,130]},'hand':{'at':[300,100]}},'ik':{'hold':{'bones':['up','low'],'target':'hand'}},'chains':{'sleeve':{'parent':'low','path':[[300,100],[300,200]],'bones':3,'spring':{'hang':1}}},'skins':{'w':{'default':null,'options':{'gun':{'with':['hold']}}}}");
             s = Make(sleeve); s.Set("hand.x", -120); s.Set("hand.y", 40); s.Settle(); var root = P(s, "sleeve_1"); s.Wear("w", "gun"); float thrown = 0; for (int i = 0; i < 60; i++) { s.Update(1 / 60f); var p = P(s, "sleeve_1"); thrown = Math.Max(thrown, Gap(P(s, "sleeve_3", true), new[] { p[0], p[1] + 100 })); }
             Ok("the arm is elsewhere", Gap(root, P(s, "sleeve_1")) > 100); Near("the sleeve hangs on as before", thrown, 0, 0.1f);
+            foreach (var hang in new[] { "0", "0.5", "1" }) foreach (var mode in new[] { SkelPhysics.Run, SkelPhysics.Hold })
+            {
+                // the place of rest in the new outfit is where it is at once, and a lump on the arm does the same
+                s = Make(sleeve.Replace("\"hang\":1", "\"hang\":" + hang).Replace("\"skins\"", "\"helpers\":{\"pad\":{\"parent\":\"low\",\"at\":[250,115],\"spring\":{\"sag\":8,\"max\":20}}},\"skins\"")); s.Set("gravity", 0.5f); s.Set("hand.x", -120); s.Set("hand.y", 40); s.Settle();
+                float[] Seen() { var tip = P(s, "sleeve_3", true); var pad = P(s, "pad"); return new[] { tip[0], tip[1], pad[0], pad[1] }; } float Off(float[] a, float[] b) => Math.Max(Gap(a, b), Gap(new[] { a[2], a[3] }, new[] { b[2], b[3] }));
+                s.Physics = mode; s.Wear("w", "gun"); s.Update(0); var at = Seen(); float far = 0; for (int i = 0; i < 120; i++) { s.Update(1 / 60f); far = Math.Max(far, Off(at, Seen())); } Near($"nothing on the arm stirs, hang {hang}, {mode}", far, 0, 0.1f);
+                if (mode == SkelPhysics.Run) { s.Settle(); Near($"and it is at rest, hang {hang}", Off(at, Seen()), 0, 0.5f); }
+            }
 
             // ---- before the first Update, Settle, ResetPhysics, Hold and Off ----
             // what is worn from the start is like a rig in which nothing can be taken off

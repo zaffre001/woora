@@ -59,7 +59,7 @@ namespace Skel2D
         bool[] fresh;                   // comes on in this change of clothes
         bool changed, muted;            // the outfit is not in the pose yet; something is off in the pose
         int dressing;                   // 1 and 2: posing in the old and in the new outfit, only to put springs in place
-        float[] oldX, oldY;             // pivots in the old outfit
+        float[] oldX, oldY; Stance[] old; // pivots, places of rest and turns in the old outfit
         int[] young;                    // steps until a spring that was just put on feels everything
         const int Young = 12;
 
@@ -68,7 +68,7 @@ namespace Skel2D
             int n = Rig.Bones.Count, all = n + Rig.Iks.Count; active = new bool[all]; live = new bool[all]; young = new int[n]; bool any = false; brought = new bool[all];
             foreach (var g in Rig.SkinGroups) foreach (var o in g.Options) { foreach (int i in o.With) any = brought[i] = true; foreach (int k in o.Limbs) any = brought[n + k] = true; }
             if (!any) brought = new bool[0];
-            int some = any ? n : 0; fresh = new bool[some]; oldX = new float[some]; oldY = new float[some];
+            int some = any ? n : 0; fresh = new bool[some]; oldX = new float[some]; oldY = new float[some]; old = new Stance[some];
             Follow(); Array.Copy(active, live, all); muted = Array.IndexOf(live, false) >= 0;
         }
 
@@ -109,13 +109,15 @@ namespace Skel2D
             for (int i = n; i < live.Length; i++) if (!live[i]) { var k = Rig.Iks[i - n]; Channels[k.MixChannel] = -k.Mix; }
         }
 
-        /// <summary>While dressing, a spring that was on already only goes along with its pivot. True when that is all there is to do.</summary>
-        bool Carried(int i, float x, float y)
+        /// <summary>While dressing, a spring that was on already only goes along with its pivot, its place of rest and the way its parent points.
+        /// True when that is all there is to do; by says how far the last three are from where they were.</summary>
+        bool Carried(int i, float x, float y, Stance now, out Stance by)
         {
-            if (dressing == 0 || fresh[i]) return false;
-            if (dressing == 1) { oldX[i] = x; oldY[i] = y; } else { px[i] += x - oldX[i]; py[i] += y - oldY[i]; }
-            return true;
+            by = default; if (dressing == 0 || fresh[i]) return false;
+            if (dressing == 1) { oldX[i] = x; oldY[i] = y; old[i] = now; return true; }
+            px[i] += x - oldX[i]; py[i] += y - oldY[i]; by = new Stance { A = now.A - old[i].A, B = now.B - old[i].B, Way = now.Way - old[i].Way }; return true;
         }
+        struct Stance { public float A, B, Way; }
 
         /// <summary>How much of its pivot's movement a spring feels. One that was just put on cannot tell yet how fast it was already going,
         /// so it takes the first speed it sees as given, and the rest comes in little by little.</summary>

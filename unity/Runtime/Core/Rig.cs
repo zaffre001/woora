@@ -119,7 +119,7 @@ namespace Skel2D
             else if (j == n) { if (!loop) return KeyV[i]; j = 0; t0 = KeyT[i]; t1 = KeyT[0] + length; }
             else { t0 = KeyT[i]; t1 = KeyT[j]; }
             float h = t1 - t0, u = h <= 0 ? 0 : (t - t0) / h, a = KeyV[i], b = KeyV[j];
-            if (KeyEase[i] == 2) return a;
+            if (KeyEase[i] == 2) return t < t1 - Clip.Early ? a : b;
             if (KeyEase[i] == 1) return a + (b - a) * u;
             float u2 = u * u, u3 = u2 * u;
             return a * (2 * u3 - 3 * u2 + 1) + b * (3 * u2 - 2 * u3) + h * (KeyM[i] * (u3 - 2 * u2 + u) + KeyM[j] * (u3 - u2));
@@ -133,7 +133,12 @@ namespace Skel2D
         }
     }
 
-    public sealed partial class Clip { public string Name; public float Length, WindTravel; public bool Loop; public List<Track> Tracks = new List<Track>(); }
+    public sealed partial class Clip
+    {
+        /// <summary>Times this close are the same moment, so that rounding cannot put an event, an order key or a step key off to the next frame.</summary>
+        internal const float Early = 1e-4f;
+        public string Name; public float Length, WindTravel; public bool Loop; public List<Track> Tracks = new List<Track>();
+    }
 
     public sealed partial class Rig
     {

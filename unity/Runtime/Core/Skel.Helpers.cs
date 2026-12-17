@@ -105,11 +105,16 @@ namespace Skel2D
         {
             var sp = b.Helper.Spring; int i = b.Index;
             float wx = cosF * gx - sinF * gy + originX, wy = sinF * gx + cosF * gy + originY;
-            if (simulate && !Carried(i, wx, wy))
+            if (simulate)
             {
                 float way = parentRot + figure, s = MathF.Sin(way), c = MathF.Cos(way);
                 // the picture was drawn with the weight on it: what counts is how weight now differs from that
                 float weight = 1 + Channels[Rig.GravityChannel], restX = sp.Sag * weight * s, restY = sp.Sag * (weight * c - 1);
+                bool run = Physics == SkelPhysics.Run;
+                if (Carried(i, wx, wy, new Stance { A = run ? restX : 0, B = run ? restY : 0, Way = way }, out var by))
+                {
+                    softX[i] += by.A; prevSoftX[i] += by.A; softY[i] += by.B; prevSoftY[i] += by.B; facing[i] += by.Way; return;
+                }
                 if (!primed || resting || dressing > 0)
                 {
                     young[i] = dressing > 0 ? Young : 0;

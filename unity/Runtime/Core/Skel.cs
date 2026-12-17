@@ -62,7 +62,7 @@ namespace Skel2D
         public void Update(float dt)
         {
             Dress();
-            carry += Math.Min(dt, 0.25f);
+            if (dt > 0) carry += Math.Min(dt, 0.25f); // not for NaN either
             if (pushX * pushX + pushY * pushY > 250000 || Math.Abs(turn) > 1.571f) Jump();
             for (int left = (int)((carry + 1e-6f) / Step); left > 0; left--)
             {

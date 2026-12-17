@@ -40,7 +40,7 @@ namespace Skel2D
 
         struct Told { public Voice Voice; public int Index; }  // Index past the last event: the clip has ended
         Told[] queue = new Told[64]; int heard, told; bool telling;
-        const float Early = 1e-4f;                             // times this close are the same moment, so that rounding cannot put one off to the next frame
+        const float Early = Clip.Early;
 
         /// <summary>Called at the end of Update for every event the playing clips have passed, in the order of time. Any method may be called from here.</summary>
         public event Action<SkelEvent> Event;
@@ -50,7 +50,8 @@ namespace Skel2D
         void StartPlay() { cover = new float[manual.Length]; mixed = new float[manual.Length]; for (int i = 0; i < Lanes; i++) strength[i] = 1; }
 
         /// <summary>The newest clip of a lane, or null if it has none or is being stopped.</summary>
-        Voice On(int lane) { foreach (var v in voices) if (v.Lane == lane) return v.Clip == Silence ? null : v; return null; }
+        Voice Newest(int lane) { foreach (var v in voices) if (v.Lane == lane) return v; return null; }
+        Voice On(int lane) { var v = Newest(lane); return v == null || v.Clip == Silence ? null : v; }
         static int Checked(int lane) => lane >= 0 && lane < Lanes ? lane : throw new ArgumentException($"lane must be 0..{Lanes - 1}, got {lane}");
 
         /// <summary>The clip on lane 0.</summary>
@@ -69,7 +70,12 @@ namespace Skel2D
         }
 
         /// <summary>Take a lane's clip away, over fade seconds. What is below comes back, and under lane 0 that is the original picture.</summary>
-        public void Stop(int lane = 0, float fade = 0) { if (On(Checked(lane)) != null || !(fade > 0)) Enter(new Voice { Clip = Silence, Lane = lane }, fade); }
+        public void Stop(int lane = 0, float fade = 0)
+        {
+            var v = Newest(Checked(lane));
+            if (fade > 0 && (v == null || v.Clip == Silence && v.Fade <= fade)) return; // nothing there, or gone sooner already
+            Enter(new Voice { Clip = Silence, Lane = lane }, fade);
+        }
 
         /// <summary>How much a whole lane counts, 0..1. It stays until it is changed, whatever the lane plays.</summary>
         public void Strength(int lane, float value) { strength[Checked(lane)] = value > 0 ? Math.Min(1, value) : 0; }
@@ -77,7 +83,7 @@ namespace Skel2D
         void Enter(Voice v, float fade)
         {
             int at = 0; while (at < voices.Count && voices[at].Lane < v.Lane) at++;
-            int end = LaneEnd(at, v.Lane); if (!(fade > 0)) { fade = 0; voices.RemoveRange(at, end - at); if (v.Clip == Silence) return; }
+            int end = LaneEnd(at, v.Lane); fade = Math.Min(fade, 1e6f); if (!(fade > 0)) { fade = 0; voices.RemoveRange(at, end - at); if (v.Clip == Silence) return; }
             v.Fade = end == at && v.Lane == 0 ? 0 : v.FadeLength = fade; voices.Insert(at, v); // nothing is below lane 0 to come in from
         }
         int LaneEnd(int i, int lane) { while (i < voices.Count && voices[i].Lane == lane) i++; return i; }
@@ -180,12 +186,12 @@ namespace Skel2D
         /// <summary>Make a time the goal. What is written at that very moment is still to come.</summary>
         static void Aim(Voice v, float at)
         {
-            v.Goal = at; v.Next = 0; v.Pass = v.Clip.Loop ? (int)MathF.Floor((at - Early) / v.Clip.Length) : 0;
+            at = float.IsNaN(at) ? 0 : Math.Min(1e6f, Math.Max(-1e6f, at)); v.Goal = at; v.Next = 0; v.Pass = v.Clip.Loop ? (int)MathF.Floor((at - Early) / v.Clip.Length) : 0;
             while (Due(v) < at - Early) Past(v);
         }
 
         /// <summary>Put the clip of a lane at a time. The springs do not follow until Settle.</summary>
-        internal void Seek(int lane, float at) { var v = On(lane); if (v != null) { Aim(v, at); v.Time = at; } }
+        internal void Seek(int lane, float at) { var v = On(lane); if (v != null) { Aim(v, at); v.Time = v.Goal; } }
 
         /// <summary>Queue what has come up to the moment that is drawn, the earliest first, and of one moment the lowest lane first.
         /// Each clip remembers what is next, so however time is cut into frames, nothing is told twice or left out.</summary>

@@ -122,7 +122,8 @@ namespace Skel2D
                 float mx = Rig.Width * 0.5f, my = Rig.Height * 0.5f; wx = mx + cosF * (gx - mx) - sinF * (gy - my);
                 float x = cosF * gx - sinF * gy; gy = sinF * gx + cosF * gy; gx = x;
             }
-            gx += originX; gy += originY; if (Carried(i, gx, gy)) return;
+            gx += originX; gy += originY; 
+            if (Carried(i, gx, gy, new Stance { A = Physics == SkelPhysics.Run ? target : rigid[i] }, out var by)) { angle[i] += by.A; prevAngle[i] += by.A; return; }
             float bend = b.WindRad * Math.Max(0, 1 + ChainChannel(b, Rig.ChainWind)), wind = Wind(wx, b.WindDelay), weight = b.GravityRad * Channels[Rig.GravityChannel];
             float dx = (b.TipX - b.X) / b.Length, dy = (b.TipY - b.Y) / b.Length;
             if (!primed || resting || dressing > 0)

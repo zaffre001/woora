@@ -17,7 +17,7 @@ namespace Skel2D
         public int[] OrderAt(float t)
         {
             if (Order == null) return null;
-            // the arithmetic of Track.Eval, so that a step key written for the same moment changes in the same frame
+            t += Early; // like events and step keys, so that what is written for one moment happens in one frame
             t = Loop ? t - Length * MathF.Floor(t / Length) : Math.Min(Length, Math.Max(0, t));
             int i = Order.Length - 1; while (i >= 0 && Order[i].Time > t) i--;
             return i >= 0 ? Order[i].Layers : Loop ? Order[Order.Length - 1].Layers : null;

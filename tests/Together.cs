@@ -50,6 +50,21 @@ namespace Skel2D.Tests
             s = new Skel(rig); s.Wear("cloak", "red"); s.Wear("bag", "small"); s.Play("walk"); s.Play("wave", 0, 1); s.Settle(); int n = 0; s.Event += e => n++; void Frame() { s.Update(1 / 60f); foreach (var l in rig.Layers) s.Vertices(l); s.Hit(200, 150); s.Point("held", out _, out _, out _); }
             for (int i = 0; i < 100; i++) Frame(); long bytes = GC.GetAllocatedBytesForCurrentThread(); for (int i = 0; i < 300; i++) Frame(); Near("a frame allocates nothing", GC.GetAllocatedBytesForCurrentThread() - bytes, 0, 0); Ok("with events on the way", n > 5);
 
+            // what is written for one moment happens in one frame: event, order key and step key
+            int late = 0, told = 0;
+            foreach (float fps in new[] { 30f, 60f, 144f }) for (int k = 0; k < 20; k++)
+            {
+                string t = (k * 0.05f).ToString("0.00"), next = (k * 0.05f + 0.04f).ToString("0.00");
+                var q = Make(J("'bones':{'b':{'at':[0,0]}},'layers':[{'name':'A','at':[100,100],'bind':'b'},{'name':'B','at':[100,100],'bind':'b'}],'clips':{'c':{'length':1,'events':{'e':[" + t + "]},'order':[[" + t + ",{'A':{'front':'B'}}],[" + next + ",{}]],'tracks':{'b.x':{'keys':[[" + t + ",50,'step'],[" + next + ",0,'step']]}}}}"));
+                q.Event += e => { told++; if (q.DrawOrder[0] != 1 || q.Channels[q.Rig.Targets["b.x"]] < 49) late++; }; q.Play("c"); for (int i = 0; i < 5 * fps; i++) q.Update(1 / fps);
+            }
+            Ok("one moment is one frame", told > 280 && late == 0, $"{late} of {told}");
+
+            // a quicker stop counts, a slower one does not, and no length of time breaks anything
+            s = new Skel(rig); s.Play("wave", 0, 1); s.Stop(1, 10); s.Update(0.1f); float was = s.Channels[rig.Targets["goal.y"]]; s.Stop(1, 0.1f); s.Update(0); Near("a quicker stop starts where things are", s.Channels[rig.Targets["goal.y"]], was, 0.01f);
+            s.Stop(1, 5); s.Update(0.2f); Near("and is done soon", s.Channels[rig.Targets["goal.y"]], 0, 1e-4f);
+            s = new Skel(rig); s.Wear("cloak", "red"); s.Play("walk"); s.Play("wave", float.PositiveInfinity, 1); s.Update(0.02f); s.Update(float.NaN); s.Settle(float.PositiveInfinity); s.Stop(1, float.PositiveInfinity); s.Update(0.02f); Ok("endless fades and times", !s.World.Any(x => float.IsNaN(x.A + x.Tx)) && !s.Channels.Any(float.IsNaN));
+
             // check knows that points and areas use bones too
             var said = new List<string>(); Program.CheckSkins(rig, (at, why, hint) => said.Add(at + ": " + why)); Ok("an option that moves only a point is of use", said.Count == 0, string.Join(" | ", said));
         }
