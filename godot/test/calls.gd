@@ -9,16 +9,12 @@ func run(t):
 	f.clip_event.connect(func(name, value, clip, lane): heard.append([name, value, clip, lane])); f.clip_ended.connect(func(clip, lane): heard.append([clip, lane]))
 	t.ok("lists", "walk" in f.clips() and "blink" in f.controls())
 	f.play("walk"); f.play("wave", 0.1, 1); f.advance(0.1); t.ok("lanes", f.playing() == "walk" and f.playing(1) == "wave"); f.stop(1, 0); f.advance(0.1); t.ok("stop", f.playing(1) == "")
-	var rest: Image = await t.picture(view)
-	f.modulate = Color(1, 1, 1, 0.5); var half: Image = await t.picture(view); var a := rest.get_pixel(760, 1450); var b := half.get_pixel(760, 1450)
-	t.ok("modulate fades towards what is behind", absf(b.r - (a.r + 1) / 2) < 0.02 and absf(b.b - (a.b + 1) / 2) < 0.02)
-	f.modulate = Color(0.5, 1, 1); half = await t.picture(view); b = half.get_pixel(760, 1450); t.ok("modulate colours", absf(b.r - a.r / 2) < 0.02 and absf(b.g - a.g) < 0.02); f.modulate = Color.WHITE
+	if t.seen: await looks(t, f, view)
 	f.set_control("star.glow", Color.WHITE); f.set_control("blink", 1); f.advance(0.01); f.set_control("star.glow", null); f.set_control("blink", null)
-	var child := ColorRect.new(); child.size = Vector2(40, 40); child.position = Vector2(-20, -1200); child.color = Color.RED; f.add_child(child); half = await t.picture(view); t.ok("children are in front", half.get_pixel(840, 900).is_equal_approx(Color.RED)); child.free()
-	f.hide(); half = await t.picture(view); t.ok("hide", half.get_pixel(840, 900) == Color.WHITE); f.show()
 	f.move_to("footR", Vector2(700, 1900)); f.advance(0.0)
 	# moved and turned: hair lags, the picture does not care
-	f.advance(0.5); var before: Image = await t.picture(view); f.position += Vector2(0, 40); f.advance(0.02); f.position = origin; f.advance(0.02); var after: Image = await t.picture(view); t.ok("moving the node swings the hair", before.compute_image_metrics(after, false).max > 0)
+	f.advance(0.5); var before: Image = await t.picture(view); f.position += Vector2(0, 40); f.advance(0.02); f.position = origin; f.advance(0.02); var after: Image = await t.picture(view)
+	if t.seen: t.ok("moving the node swings the hair", before.compute_image_metrics(after, false).max > 0)
 	f.scale = Vector2(-1, 1); f.rotation = 0.3; f.reset_physics(); f.advance(0.1); f.scale = Vector2.ONE; f.rotation = 0; f.reset_physics()
 	f.physics = 1; t.ok("physics", f.physics == 1); f.physics = 0
 	view.free()
@@ -48,3 +44,12 @@ func run(t):
 	print("       a frame of the claude figure takes %.2f ms" % ((Time.get_ticks_usec() - start) / 200000.0)); f.queue_free()
 	for i in 30: # nothing is left behind
 		made = t.show_figure("bear", Vector2i(64, 64)); made[1].free()
+
+func looks(t, f, view: SubViewport):
+	var rest: Image = await t.picture(view)
+	f.modulate = Color(1, 1, 1, 0.5); var now: Image = await t.picture(view); var a := rest.get_pixel(760, 1450); var b := now.get_pixel(760, 1450) # a leg: one layer, not several that shine through each other
+	t.ok("modulate fades towards what is behind", absf(b.r - (a.r + 1) / 2) < 0.02 and absf(b.b - (a.b + 1) / 2) < 0.02)
+	f.modulate = Color(0.5, 1, 1); now = await t.picture(view); b = now.get_pixel(760, 1450); t.ok("modulate colours", absf(b.r - a.r / 2) < 0.02 and absf(b.g - a.g) < 0.02); f.modulate = Color.WHITE
+	var child := ColorRect.new(); child.size = Vector2(40, 40); child.position = Vector2(-20, -1200); child.color = Color.RED; f.add_child(child)
+	now = await t.picture(view); t.ok("children are in front", now.get_pixel(840, 900).is_equal_approx(Color.RED)); child.free()
+	f.hide(); now = await t.picture(view); t.ok("hide", now.get_pixel(840, 900) == Color.WHITE); f.show()

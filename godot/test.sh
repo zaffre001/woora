@@ -1,5 +1,5 @@
 #!/bin/bash
-# Draws poses in Godot and with `woora view`, and compares the pixels. Needs a screen. GODOT names the program, if it is not `godot`.
+# Draws poses in Godot and with `woora view`, and compares the pixels. With --headless it only tries the calls, which needs no screen. Arguments go to Godot. GODOT names the program, if it is not `godot`.
 set -e
 cd "$(dirname "${BASH_SOURCE[0]}")"; PATH="$PATH:$HOME/.dotnet"; godot="${GODOT:-godot}"; rigs=test/rigs
 rm -rf $rigs; mkdir -p $rigs

@@ -1,0 +1,86 @@
+# Builds the Godot extension on every system, tries it there, and puts all of them into one addon.
+name: godot
+on:
+  push:
+    branches: [main]
+    paths: [godot/**, unity/Runtime/Core/**, cli/**, examples/**, danmu/**, .github/workflows/godot.yml]
+  pull_request:
+    paths: [godot/**, unity/Runtime/Core/**, cli/**, examples/**, danmu/**, .github/workflows/godot.yml]
+permissions:
+  contents: read
+env:
+  GODOT_VERSION: 4.7.2
+  GODOT_OLDEST: 4.4.1 # compatibility_minimum in woora.gdextension
+jobs:
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { os: macos-latest, rid: osx-arm64, godot: macos.universal, exe: Godot.app/Contents/MacOS/Godot }
+          - { os: macos-15-intel, rid: osx-x64, godot: macos.universal, exe: Godot.app/Contents/MacOS/Godot }
+          - { os: windows-latest, rid: win-x64, godot: win64.exe, exe: Godot_v$V-stable_win64_console.exe }
+          - { os: ubuntu-22.04, rid: linux-x64, godot: linux.x86_64, exe: Godot_v$V-stable_linux.x86_64 } # an old system, since the library needs at least the glibc it was built with
+    name: ${{ matrix.rid }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 25
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: 10.0.x
+      - run: godot/build.sh ${{ matrix.rid }}
+      - name: Get Godot
+        run: |
+          for V in $GODOT_VERSION $GODOT_OLDEST; do
+            curl -fsSL -o godot.zip "https://github.com/godotengine/godot-builds/releases/download/$V-stable/Godot_v$V-stable_${{ matrix.godot }}.zip"
+            mkdir -p "$RUNNER_TEMP/godot-$V"; unzip -q godot.zip -d "$RUNNER_TEMP/godot-$V"; rm godot.zip
+            echo "GODOT_$([ $V = $GODOT_VERSION ] && echo NEW || echo OLD)=$RUNNER_TEMP/godot-$V/${{ matrix.exe }}" >> "$GITHUB_ENV"
+          done
+      - name: Try the calls
+        run: GODOT="$GODOT_NEW" godot/test.sh --headless
+      - name: Try the calls in the oldest Godot
+        run: GODOT="$GODOT_OLD" godot/test.sh --headless
+      - name: Compare the pictures
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update -q && sudo apt-get install -qy xvfb libgl1-mesa-dri libglx-mesa0 libxcursor1 libxinerama1 libxrandr2 libxi6
+          GODOT="$GODOT_NEW" xvfb-run -a -s "-screen 0 1280x1024x24" godot/test.sh --rendering-method gl_compatibility --audio-driver Dummy
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: pictures-${{ matrix.rid }}
+          path: godot/test/rigs/*.png
+          if-no-files-found: ignore
+          retention-days: 7
+      - name: Licences of what .NET puts into the library
+        if: matrix.rid == 'linux-x64'
+        run: |
+          from=$(ls -d ~/.nuget/packages/microsoft.netcore.app.runtime.nativeaot.linux-x64/*/ | tail -1); ls "$from"
+          for f in LICENSE.TXT THIRD-PARTY-NOTICES.TXT; do cp "$from/$f" "godot/addons/woora/bin/dotnet-$f"; done
+      - uses: actions/upload-artifact@v7
+        with:
+          name: library-${{ matrix.rid }}
+          path: godot/addons/woora/bin
+          retention-days: 7
+  addon:
+    needs: build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v7
+        with:
+          pattern: library-*
+          path: godot/addons/woora/bin
+          merge-multiple: true
+      - run: |
+          cp LICENSE godot/addons/woora/LICENSE; mv godot/addons/woora/bin/dotnet-* godot/addons/woora/
+          find godot/addons -type f | sort; for f in osx-arm64/woora.dylib osx-x64/woora.dylib win-x64/woora.dll linux-x64/woora.so; do test -s "godot/addons/woora/bin/$f"; done
+      - uses: actions/upload-artifact@v7
+        with:
+          name: woora-godot
+          path: godot/addons*
+          include-hidden-files: false
