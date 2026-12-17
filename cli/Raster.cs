@@ -48,7 +48,7 @@ namespace Woora.Cli
                     if (m.Count > 0) Mesh(m, skel.Vertices(m), v, s, W, H, null, mask, null, 1, null);
                 }
                 skel.Colors(l, out float cr, out float cg, out float cb, out float gr, out float gg, out float gb);
-                Mesh(l, skel.Vertices(l), v, s, W, H, fb, null, mask, a, cr == 1 && cg == 1 && cb == 1 && gr == 0 && gg == 0 && gb == 0 ? null : new[] { cr, cg, cb, gr, gg, gb });
+                Mesh(l, skel.Vertices(l), v, s, W, H, fb, null, mask, a, cr == 1 && cg == 1 && cb == 1 && gr == 0 && gg == 0 && gb == 0 ? null : new[] { cr, cg, cb, gr, gg, gb }, l.Outside);
             }
             var o = new Picture(W / k, H / k); float q = 1f / (k * k);
             Parallel.For(0, o.H, y =>
@@ -65,7 +65,7 @@ namespace Woora.Cli
         }
         static byte B(float f) => (byte)Math.Min(255, Math.Max(0, f + 0.5f));
 
-        void Mesh(Layer l, float[] vs, View v, float s, int W, int H, float[] fb, float[] outMask, float[] inMask, float alpha, float[] colors)
+        void Mesh(Layer l, float[] vs, View v, float s, int W, int H, float[] fb, float[] outMask, float[] inMask, float alpha, float[] colors, bool outside = false)
         {
             // corners snap to 1/256 pixel, so triangles that share an edge never overlap or leave a gap
             const int F = 256; int n = l.Count; var X = new long[n]; var Y = new long[n]; var t = tex[l.Index];
@@ -97,7 +97,7 @@ namespace Woora.Cli
                             if (wa < ka || wb < kb || wc < kc) continue;
                             float ua = (float)(wa * inv), ub = (float)(wb * inv), uc = 1 - ua - ub;
                             float u = ua * l.Uv[2 * a] + ub * l.Uv[2 * b] + uc * l.Uv[2 * c] - 0.5f, w = ua * l.Uv[2 * a + 1] + ub * l.Uv[2 * b + 1] + uc * l.Uv[2 * c + 1] - 0.5f;
-                            int p = y * W + x; float k = alpha; if (inMask != null) { k *= inMask[p]; if (k <= 0) continue; }
+                            int p = y * W + x; float k = alpha; if (inMask != null) { k *= outside ? 1 - inMask[p] : inMask[p]; if (k <= 0) continue; }
                             int iu = (int)MathF.Floor(u), iv = (int)MathF.Floor(w); float fu = u - iu, fv = w - iv;
                             float m00 = (1 - fu) * (1 - fv), m10 = fu * (1 - fv), m01 = (1 - fu) * fv, m11 = fu * fv;
                             int i00 = At(t, iu, iv), i10 = At(t, iu + 1, iv), i01 = At(t, iu, iv + 1), i11 = At(t, iu + 1, iv + 1); var P = t.P;

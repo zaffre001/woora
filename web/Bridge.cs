@@ -25,7 +25,7 @@ namespace Woora.Web
                 }
                 s.Event += e => Told += "\n" + e.Name;
             }
-            /// <summary>Back to front, for each layer that is seen: its number, first index, index count, atlas page, the layer that clips it or -1, its blend mode, and what its colours are multiplied with and what is added to them. Returns how many there are.</summary>
+            /// <summary>Back to front, for each layer that is seen: its number, first index, index count, atlas page, the layer that clips it or -1 (or -2 - that layer, if it is seen outside of it), its blend mode, and what its colours are multiplied with and what is added to them. Returns how many there are.</summary>
             public int Fill()
             {
                 int v = 0, n = 0;
@@ -38,7 +38,7 @@ namespace Woora.Web
                 for (int i = 0; i < order.Count; i++)
                 {
                     var l = Skel.Rig.Layers[order[i]]; if (l.Count == 0 || Skel.Alpha(l) <= 0) continue;
-                    Runs[n++] = l.Index; Runs[n++] = First[l.Index]; Runs[n++] = l.Tris.Length; Runs[n++] = Atlas.Images[l.Image].Page; Runs[n++] = l.Clip; Runs[n++] = (int)l.Blend;
+                    Runs[n++] = l.Index; Runs[n++] = First[l.Index]; Runs[n++] = l.Tris.Length; Runs[n++] = Atlas.Images[l.Image].Page; Runs[n++] = l.Outside ? -2 - l.Clip : l.Clip; Runs[n++] = (int)l.Blend;
                     Skel.Colors(l, out Runs[n], out Runs[n + 1], out Runs[n + 2], out Runs[n + 3], out Runs[n + 4], out Runs[n + 5]); n += 6;
                 }
                 return n / Run;

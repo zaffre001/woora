@@ -95,7 +95,7 @@ The bones are named `lockR_1` to `lockR_5`. Bend one link with `lockR_2.rot`. Th
   "bind": { "base": "head", "chains": ["lockR"], "fade": 80 },
   "depth": 25,                   // or { "offset": -40, "dome": -0.5 }
   "mesh": 24,                    // grid spacing (px). Automatic when left out
-  "clip": "eyewhite R",          // shown only inside this layer's alpha
+  "clip": "eyewhite R",          // shown only inside this layer's alpha. { "outside": "hat" }: only where that layer is not
   "blend": "multiply",           // how it mixes with what is below: normal (default), multiply, add or screen
   "hidden": false }             // true: another drawing of a part, not seen until its .alpha is 1. Default false
 ```
@@ -107,6 +107,10 @@ The bones are named `lockR_1` to `lockR_5`. Bend one link with `lockR_2.rot`. Th
   - `base` + `zones`: `{"shoulderR": [x, y, rx, ry]}`. The centre of the ellipse follows that bone, the outside follows base. With `limb`, it is laid on top.
 - **depth**: a single number is the distance in front (+) of or behind (-) the surface of the face. `dome` is how much it follows the curve of the surface: 1 is the front, 0 flat, -1 the back.
 
+- **clip** cuts a layer with the alpha of another one, wherever that one moves.
+  - `"eyewhite R"`: shown only inside it. The alpha is multiplied by that of the other layer.
+  - `{ "outside": "hat" }`: shown only outside it, such as hair that must not come through a hat, or a sleeve behind a half transparent glass. The alpha is multiplied by 1 - that of the other layer, so all of the layer is there where the other one does not reach or is empty.
+  - Only the shape of the other layer counts, not whether it is seen: it cuts in the same way when it is hidden, not worn or faded by `.alpha`. So hair cut by a hat keeps the hole when the hat comes off. For that outfit, show a copy of the hair without the clip.
 - **cell**: shows one part of a sheet instead of the whole picture: `"grid": [4, 2], "cell": 5` or `"cell": [x, y, width, height]` (2.14).
 - **hidden**: for a second drawing of the same part. One drawing of an arm turns well by some 30 degrees. Folded much further it looks like a hose, and it can never point at the viewer. So draw the raised arm too, give it its own bones, mark it `hidden`, and change over with a control while the arm moves fast:
 
@@ -268,7 +272,7 @@ Moves layers in front of or behind others during a clip, as when an arm goes beh
 - Before the first key, a loop uses the order of its last key. A clip that does not loop uses the original order.
 - Orders are not blended; they change at that moment. Choose a time when the two layers do not overlap and nothing seems to pop.
 - While clips change, the clip with the largest share decides. With several lanes, the highest lane with an `order` decides. A lane below half strength, or more than half faded out, does not. If no clip decides, it is the original order.
-- A layer cut by `clip` keeps the shape of the layer that cuts it even when the two are apart in the order. Behind it, it would be covered, so `check` warns. It also warns about a key with the same order as the key before.
+- A layer cut by `clip` keeps the shape of the layer that cuts it even when the two are apart in the order. Behind it, it would be covered, so `check` warns, but not for a layer shown outside of it. It also warns about a key with the same order as the key before.
 - In code, `skel.DrawOrder` is the current order (layer numbers, back to front), and `skel.OrderVersion` grows each time it changes.
 
 ### 2.7 ik: limbs that reach for a target
@@ -322,7 +326,7 @@ Moves layers in front of or behind others during a clip, as when an arm goes beh
 - A layer listed in the `show` of any option is visible only while that option is worn. A layer listed nowhere is always visible. Several options can use the same layer.
 - `hide` wins over `show`.
 - `none` cannot be an option name. `check` and `looks` assume that a group with a default other than null and two or more options always has one worn.
-- List a layer cut by `clip` in the same option as the layer that cuts it. When the cutting layer is hidden, the cut layer is still drawn inside its shape.
+- List a layer cut by `clip` in the same option as the layer that cuts it. When the cutting layer is hidden, the cut layer is still drawn inside its shape, or with `outside` still has the hole. `check` warns about both.
 - `with` takes names of bones, helpers, chains and IK. Name a whole chain, not a link (`cape_2`). What is listed in the `with` of any option moves only while that option is worn. Several options can use the same name; wearing any one of them is enough.
 - What is in no `with` is always computed, whatever is worn, so motion and swaying do not break when clothes change.
 - While something is off:
@@ -513,7 +517,7 @@ A mouth squashed shut as one picture gets thin lines and a flat tongue. An openi
 - Lines go from left to right as smooth curves. They may have different numbers of points and different lengths: what is at one share of the way across stays there.
 - A layer of `upper` or `lower` bends along its line and gets longer or shorter, never thinner. Draw it as a line alone. What is drawn together with the outline is squashed with it.
 - A layer of `fill` is stretched between the lines. Let it end under the middle of the lines, so that they cover its edge. Shut, it has no height.
-- A layer of `inside` needs `"clip"` with a layer of `fill`. Teeth of the upper jaw go with `"upper"`.
+- A layer of `inside` needs `"clip"` with a layer of `fill`, not `outside` of it. Teeth of the upper jaw go with `"upper"`.
 - `keys` needs one at 0. With two controls a missing combination is the sum of its row and column, as in forms, added up as lines. Between two keys the lines move evenly and keep their thickness, also where they turn a lot. A key in the middle, such as 0.5, gives a mouth that is half open its own shape.
 - `spring` and a `by` that reads a swing work as in forms (2.12), and other forms, shapes and warps of the same layers add up. `woora forms` and `--show forms` show openings too.
 - An eye is the same: the upper lashes are `upper`, the lower ones `lower`, the white is `fill`, and the iris can stay clipped by the white without being listed, so that it keeps its place.
@@ -762,7 +766,7 @@ $Hero.move_to("footR", place); $Hero.reset_physics()      # places are global; r
 - In the inspector: `clip`, `outfits` (`{"outfit": "navy"}`) and `faces` (`{"smile": ""}`, or with the group as the value) are what it starts with, and changing them in a running game changes the figure. `speed`, `inertia` and `feel_turning` work as in Unity. `physics` is 0 run, 1 hold or 2 off. The editor shows the start of the clip, standing still.
 - The figure moves before `_process` of its own script and of its children. A script on the node may have its own `_process`.
 - Nothing throws: a wrong name is an error in the output, and the call does nothing.
-- Every way to clip has smooth edges and costs no draw call: the triangles are cut along those of the clipping layer. `multiply` splits the draw calls as in Unity, and each `screen` layer takes two of its own. In a transparent viewport `screen` does not change the alpha, like `multiply` and `add`.
+- Every way to clip has smooth edges and costs no draw call: the triangles are cut along those of the clipping layer. With `outside`, the parts beyond it are kept too, which takes the processor up to half a millisecond a frame for a large layer. Where the mesh of the clipping layer folds over itself, only one of its two sides cuts. `multiply` splits the draw calls as in Unity, and each `screen` layer takes two of its own. In a transparent viewport `screen` does not change the alpha, like `multiply` and `add`.
 - The picture is that of the command line, except for a few pixels in ten thousand at edges. Lights do not affect it. With `hdr_2d` the colours mix in linear light and look a little different.
 
 `godot/test.sh` draws the examples in Godot and compares them with `woora view`.
@@ -781,6 +785,7 @@ $Hero.move_to("footR", place); $Hero.reset_physics()      # places are global; r
 - A cell of a sheet (2.14) is listed under a name of its own, such as `mouths.png/4x2/5` or `mouths.png/100,0,50,30`.
 - Visible layers are gathered in order into one mesh. With a one-page atlas, one figure is one draw call.
 - For `clip`, the mesh of the cutting layer carries the coordinates of the cut layer, and the shader multiplies the alpha. If the cut layer is fixed to a single bone without a volume and has no warp, shape, form, opening or lattice, it is cut as smoothly as in the command-line renderer. Otherwise it is cut with a stencil: the edge is hard and there are about four more draw calls. Give each iris its own bone.
+- For `"clip": { "outside": … }` it is the cutting layer that must be fixed to a single bone in this way; the cut layer may bend. Then the layer is drawn on its own mesh with smooth edges and costs no draw call. Otherwise the stencil is used, with the same hard edge and draw calls: it cuts where the alpha of the cutting layer is at least one half.
 - `blend`: `add` shares the draw call of the normal layers around it, so it costs nothing. `multiply` and `screen` need a blend state of their own: layers of the same mode that follow each other are one draw call, and the layers after them start another. One shadow in the middle of a figure makes three draw calls out of one, two shadows in a row still three.
 - With an opaque background and gamma colour space, Unity gives the same picture as the command line, to 1 step of 255. In linear colour space, Unity applies the same formulas to linear light, so half transparent edges, `add` and `screen` look a little different; this is so for `normal` too. In a transparent render texture, `screen` is as on the command line, but `multiply` and `add` do not change the alpha: where nothing is below, `multiply` draws nothing, and `add` leaves only light, which shows once the texture is drawn over something as premultiplied colour.
 

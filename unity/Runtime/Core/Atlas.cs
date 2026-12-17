@@ -133,7 +133,7 @@ namespace Woora
             for (int i = 0; i < w.Length; i++)
                 if (w[i] > room || h[i] > room) throw new ArgumentException($"\"{names[i]}\" is {a.Images[names[i]].W}x{a.Images[names[i]].H} and does not fit on a page of {max} with {pad} empty pixels around it, allow pages of {4 * (Math.Max(w[i], h[i]) + edge)}");
 
-            // a clipped layer reads the picture it is clipped by while it is drawn, so the two must share a page
+            // a clipped layer reads the picture it is clipped by while it is drawn, inside or outside of it, so the two must share a page
             foreach (var l in rig.Layers) if (l.Clip >= 0) { int x = group[Of(l)], y = group[Of(rig.Layers[l.Clip])]; for (int i = 0; i < group.Count; i++) if (group[i] == Math.Max(x, y)) group[i] = Math.Min(x, y); }
             var sets = Enumerable.Range(0, names.Count).GroupBy(i => group[i]).Select(g => g.ToArray()).SelectMany(s => new Packer(w, h, s).Fit(room, room) != null ? new[] { s } : s.Select(i => new[] { i })).ToList();
             // each page takes a run of layers that follow each other: every change of page while drawing costs a draw call

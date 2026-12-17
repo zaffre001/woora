@@ -17,10 +17,11 @@ const VERT = `#version 300 es
 layout(location=0) in vec2 at; layout(location=1) in vec2 uv; layout(location=2) in float alpha;
 uniform vec4 view; out vec2 vUv; out float vAlpha;
 void main() { gl_Position = vec4(at * view.xy + view.zw, 0, 1); vUv = uv; vAlpha = alpha; }`
-// pictures have their colours multiplied by alpha already. A clipped layer also takes the alpha of the mask, at the same place of the screen
+// pictures have their colours multiplied by alpha already. way 1: a clipped layer also takes the alpha of the mask, at the same place of the screen. 2: the rest of it, for a layer seen outside.
+// 3: the mask itself, whose shape counts however transparent the layer is
 const FRAG = `#version 300 es
-precision mediump float; in vec2 vUv; in float vAlpha; uniform sampler2D page, mask; uniform bool masked; uniform vec3 times, plus; out vec4 o;
-void main() { o = texture(page, vUv); o.rgb = min(o.rgb * times + plus * o.a, o.a); o *= vAlpha; if (masked) o *= texelFetch(mask, ivec2(gl_FragCoord.xy), 0).a; }`
+precision mediump float; in vec2 vUv; in float vAlpha; uniform sampler2D page, mask; uniform int way; uniform vec3 times, plus; out vec4 o;
+void main() { o = texture(page, vUv); o.rgb = min(o.rgb * times + plus * o.a, o.a); if (way != 3) o *= vAlpha; if (way == 1) o *= texelFetch(mask, ivec2(gl_FragCoord.xy), 0).a; if (way == 2) o *= 1.0 - texelFetch(mask, ivec2(gl_FragCoord.xy), 0).a; }`
 
 // the numbers of a run: layer, first index, index count, page, mask, blend, then two colours. From the page on they must agree to share a call
 const RUN = 12, same = (runs, a, b) => { for (let i = 3; i < RUN; i++) if (runs[a + i] !== runs[b + i]) return false; return true }
@@ -49,7 +50,7 @@ export class Figure {
     this.crop = crop ?? [0, 0, this.width, this.height]
     this.clips = core.Clips(id); this.outfits = core.Outfits(id); const c = core.Controls(id); this.controls = []; for (let i = 0; i < c.length; i += 3) this.controls.push({ name: c[i], min: +c[i + 1], max: +c[i + 2] })
     const [v, t, r, nv, nt] = core.Memory(id); this.at = { v, r, nv }
-    this.program = program(gl); gl.useProgram(this.program); this.u = n => gl.getUniformLocation(this.program, n); this.uView = this.u('view'); this.uMasked = this.u('masked'); this.uTimes = this.u('times'); this.uPlus = this.u('plus'); gl.uniform1i(this.u('mask'), 1)
+    this.program = program(gl); gl.useProgram(this.program); this.u = n => gl.getUniformLocation(this.program, n); this.uView = this.u('view'); this.uWay = this.u('way'); this.uTimes = this.u('times'); this.uPlus = this.u('plus'); gl.uniform1i(this.u('mask'), 1)
     gl.bindVertexArray(gl.createVertexArray()); this.buffer = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, this.buffer); gl.bufferData(gl.ARRAY_BUFFER, nv * 4, gl.DYNAMIC_DRAW)
     for (const [i, n, o] of [[0, 2, 0], [1, 2, 8], [2, 1, 16]]) { gl.enableVertexAttribArray(i); gl.vertexAttribPointer(i, n, gl.FLOAT, false, 20, o) }
     gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, gl.createBuffer()); gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, new Uint32Array(heap(), t, nt), gl.STATIC_DRAW)
@@ -73,12 +74,12 @@ export class Figure {
     this.resize(); gl.bufferSubData(gl.ARRAY_BUFFER, 0, new Float32Array(memory, this.at.v, this.at.nv)); this.ms = performance.now() - start; this.draws = 0
     gl.viewport(0, 0, this.canvas.width, this.canvas.height); gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT); let clip = -1
     for (let i = 0; i < n;) {
-      const k = RUN * i, page = runs[k + 3], mask = runs[k + 4], blend = runs[k + 5]; let first = runs[k + 1], count = runs[k + 2]
+      const k = RUN * i, page = runs[k + 3], outside = runs[k + 4] < -1, mask = outside ? -2 - runs[k + 4] : runs[k + 4], blend = runs[k + 5]; let first = runs[k + 1], count = runs[k + 2]
       for (i++; i < n && runs[RUN * i + 1] === first + count && same(runs, k, RUN * i); i++) count += runs[RUN * i + 2] // neighbours in one call
       if (mask !== clip && mask >= 0) {
-        const m = this.layers[mask]; gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, null); gl.bindFramebuffer(gl.FRAMEBUFFER, this.target); gl.clear(gl.COLOR_BUFFER_BIT); this.mix(0); gl.uniform1i(this.uMasked, 0); this.draw(m.first, m.count, m.page); gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, this.mask)
+        const m = this.layers[mask]; gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, null); gl.bindFramebuffer(gl.FRAMEBUFFER, this.target); gl.clear(gl.COLOR_BUFFER_BIT); this.mix(0); gl.uniform1i(this.uWay, 3); this.draw(m.first, m.count, m.page); gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, this.mask)
       }
-      clip = mask; this.mix(blend); gl.uniform3fv(this.uTimes, runs.subarray(k + 6, k + 9)); gl.uniform3fv(this.uPlus, runs.subarray(k + 9, k + 12)); gl.uniform1i(this.uMasked, mask >= 0 ? 1 : 0); this.draw(first, count, page)
+      clip = mask; this.mix(blend); gl.uniform3fv(this.uTimes, runs.subarray(k + 6, k + 9)); gl.uniform3fv(this.uPlus, runs.subarray(k + 9, k + 12)); gl.uniform1i(this.uWay, outside ? 2 : mask >= 0 ? 1 : 0); this.draw(first, count, page)
     }
     if (this.onevent) for (const e of this.core.Told(this.id).split('\n')) if (e) this.onevent(e)
   }

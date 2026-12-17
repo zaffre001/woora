@@ -108,6 +108,7 @@ namespace Woora.Cli
                 if (OnlyWorn(m)) { var b = Outfit(groups, choices, o => !Hides(o, l) && !Shows(o, m), shows, any); if (alone == null || b != null && Changes(groups, b) < Changes(groups, alone)) alone = b; }
                 if (alone == null) continue;
                 string wear = Wearing(groups, alone);
+                if (l.Outside) { add("layers." + l.Name, $"the layer keeps the hole in the shape of \"{m.Name}\" while that layer is hidden: {(wear == "" ? "in the default outfit" : "with " + wear)}", "show and hide the two together, and a copy without the clip instead"); continue; }
                 add("layers." + l.Name, $"the layer is visible while \"{m.Name}\", which it clips to, is hidden: {(wear == "" ? "in the default outfit" : "with " + wear)}", "show and hide the two together");
             }
 

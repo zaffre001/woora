@@ -69,7 +69,7 @@ namespace Woora
             foreach (var f in n["inside"].Fields())
             {
                 var l = Part(f.Key, f.Value); string with = f.Value.Str("lower"); if (with != "upper" && with != "lower") f.Value.Error($"expected \"upper\" or \"lower\", got \"{with}\"", "the line that it goes along with: teeth of the upper jaw with upper, the tongue with lower"); if (l == null) continue;
-                if (l.Clip < 0 || !fills.Any(x => x.l.Index == l.Clip)) f.Value.Error($"layer \"{l.Name}\" must be clipped by a layer of fill, or it would show outside", fills.Count > 0 ? $"add \"clip\": \"{fills[0].l.Name}\" to the layer" : "name the layer between the lines under fill"); else inside.Add((l, with == "lower", f.Value));
+                if (l.Clip < 0 || l.Outside || !fills.Any(x => x.l.Index == l.Clip)) f.Value.Error($"layer \"{l.Name}\" must be clipped by a layer of fill, or it would show outside", fills.Count > 0 ? $"add \"clip\": \"{fills[0].l.Name}\" to the layer" : "name the layer between the lines under fill"); else inside.Add((l, with == "lower", f.Value));
             }
             n["inside"].Done();
             if (lines.Count + fills.Count == 0 && !Failed()) n.Error("an opening needs layers: upper, lower or fill", "\"upper\": { \"lip line\": [[x, y], ...] }, where the points say where the line runs in that picture");

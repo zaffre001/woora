@@ -217,7 +217,7 @@ Shared options
         }
         static object InfoLayer(Layer l)
         {
-            var at = new[] { l.X, l.Y }; var size = new[] { l.W, l.H }; string boundTo = string.Join(" ", Bound(l)), clip = l.Clip < 0 ? null : rig.Layers[l.Clip].Name;
+            var at = new[] { l.X, l.Y }; var size = new[] { l.W, l.H }; string boundTo = string.Join(" ", Bound(l)), on = l.Clip < 0 ? null : rig.Layers[l.Clip].Name; object clip = l.Outside ? new { outside = on } : (object)on;
             return l.Blend == Blend.Normal ? new { name = l.Name, at, size, vertices = l.Count, boundTo, clip } : (object)new { name = l.Name, at, size, vertices = l.Count, boundTo, clip, blend = l.Blend.ToString().ToLowerInvariant() };
         }
         static IEnumerable<string> Bound(Layer l) { var s = new List<string>(); for (int i = 0; i < 4 * l.Count; i++) if (l.Weight[i] > 0.001f) { var b = rig.Bones[l.BoneIx[i]]; string n = b.Chain?.Name ?? b.Name; if (!s.Contains(n)) s.Add(n); } return s; }

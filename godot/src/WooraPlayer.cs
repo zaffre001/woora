@@ -9,7 +9,7 @@ namespace Woora.Godot
     /// Shows a woora rig. The origin is the bottom centre of the canvas, and one pixel of the canvas is one of the node's units.
     /// Everything hangs on notifications, not on _process, so a script on the node cannot switch it off by mistake.
     /// </summary>
-    sealed unsafe class WooraPlayer
+    sealed unsafe partial class WooraPlayer
     {
         readonly IntPtr node; public readonly Variant Self;
         public WooraPlayer(IntPtr o) { node = o; Self = Variant.Object(o); }
@@ -265,7 +265,7 @@ namespace Woora.Godot
             cutCount = 0; bool anew = s.Room == null; int n = run.Layers.Count; if (anew) s.Room = new int[n];
             for (int k = 0; k < n; k++)
             {
-                var l = run.Layers[k]; int need = l.Count; if (l.Clip >= 0) { int was = cutCount; Cut(l, skel.Rig.Layers[l.Clip]); need = (cutCount - was) / 6; }
+                var l = run.Layers[k]; int need = l.Count; if (l.Clip >= 0) { int was = cutCount; var m = skel.Rig.Layers[l.Clip]; if (l.Outside) CutOut(l, m); else Cut(l, m); need = (cutCount - was) / 6; }
                 if (need > s.Room[k] || s.Room[k] == 0) { anew = true; s.Room[k] = l.Clip < 0 ? need : (need / 3 + need / 6 + 32) * 3; }
             }
             if (anew)
@@ -283,7 +283,7 @@ namespace Woora.Godot
             for (int k = 0; k < n; k++)
             {
                 var l = run.Layers[k]; int stop = v + s.Room[k]; skel.Colors(l, out float r, out float g, out float b, out float gr, out float gg, out float gb);
-                var colour = new Rgba { R = r, G = g, B = b, A = skel.Alpha(l) }; float glow = B(gr) << 16 | B(gg) << 8 | B(gb), light = run.Light || l.Blend == Blend.Add ? 1 : 0;
+                var colour = new Rgba { R = r, G = g, B = b, A = skel.Alpha(l) }; float glow = B(gr) << 16 | B(gg) << 8 | B(gb), light = (run.Light || l.Blend == Blend.Add ? 1 : 0) + (l.Outside ? 2 : 0);
                 if (l.Clip < 0)
                 {
                     var p = skel.Vertices(l); var e = sheet.Images[l.Image]; var page = sheet.Pages[e.Page];

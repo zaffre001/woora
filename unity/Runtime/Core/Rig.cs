@@ -86,6 +86,8 @@ namespace Woora
         /// <summary>Where the picture comes from: File is the file. Image is the name of the picture in an atlas, which is the file too unless the layer shows one Cell of it.</summary>
         public string File; public Cell Cell;
         public Depth Depth; public int Clip = -1; public int AlphaChannel, MoveChannel, ColorChannel;
+        /// <summary>Clip is the layer that cuts this one, or -1. It is seen only inside the alpha of that layer, or with Outside only where that alpha is not.</summary>
+        public bool Outside;
         /// <summary>What the layer's own movement turns and scales around.</summary>
         public float PivotX, PivotY;
         /// <summary>Another drawing of a part, like a raised arm: not seen until its alpha channel goes up to 1.</summary>
@@ -218,9 +220,10 @@ namespace Woora
             foreach (var l in Layers)
             {
                 if (l.ClipName == null) continue;
-                var m = Layers.Find(x => x.Name == l.ClipName);
-                if (m == null) l.Node["clip"].Error($"no layer named \"{l.ClipName}\"", Names.Hint(l.ClipName, Layers.Select(x => x.Name)));
-                else if (m == l) l.Node["clip"].Error("a layer cannot clip itself");
+                var m = Layers.Find(x => x.Name == l.ClipName); var at = l.Outside ? l.Node["clip"]["outside"] : l.Node["clip"];
+                if (m == null) at.Error($"no layer named \"{l.ClipName}\"", Names.Hint(l.ClipName, Layers.Select(x => x.Name)));
+                else if (m == l) at.Error("a layer cannot clip itself");
+                else if (l.Outside && m.Count == 0) l.Outside = false; // an empty picture has nothing but outside, so there is nothing to clip
                 else l.Clip = m.Index;
             }
             FitBends(); ReadSkins(n["skins"]);
@@ -345,7 +348,7 @@ namespace Woora
             string name = n["name"].Str(); if (name == null) { n["name"].Error("name is required"); return; }
             if (name.Length == 0 || name.Contains(".")) { n.Error($"name \"{name}\" must not be empty or contain a dot"); return; }
             if (Layers.Any(x => x.Name == name)) { n.Error($"there is already a layer named \"{name}\""); return; }
-            var l = new Layer { Name = name, Image = n["image"].Str(name + ".png"), Index = Layers.Count, ClipName = n["clip"].Str(), Node = n, Depth = ReadDepth(n["depth"], 1) };
+            var l = new Layer { Name = name, Image = n["image"].Str(name + ".png"), Index = Layers.Count, ClipName = ReadClipName(n["clip"], out bool outside), Outside = outside, Node = n, Depth = ReadDepth(n["depth"], 1) };
             var at = n["at"].Nums(2, "a point [x, y]"); if (at != null) { l.X = at[0]; l.Y = at[1]; } else if (!n["at"].Exists) n["at"].Error("at [x, y] (top left corner) is required");
             float step = n["mesh"].Num(0, 0, 400); var bind = n["bind"]; l.Hidden = n["hidden"].Bool(false); l.Blend = ReadBlend(n["blend"]); var pivot = n["pivot"].Nums(2, "a point [x, y]");
             AlphaImage img = null;
@@ -359,6 +362,13 @@ namespace Woora
             catch (InvalidOperationException e) { n.Error(e.Message, "pack the atlas again"); return; }
             if (l.Count == 0) { n.Warn("layer picture is fully transparent"); return; }
             BuildWeights(l.Rest, l.Depth, held, out l.BoneIx, out l.Weight, out l.Z);
+        }
+
+        /// <summary>"layer", or { "outside": "layer" }.</summary>
+        static string ReadClipName(Node n, out bool outside)
+        {
+            outside = n.IsObj; if (!outside) { if (n.Exists && !n.IsStr) n.Error("expected the name of a layer, or { \"outside\": the name of a layer }"); return n.IsStr ? n.Str() : null; }
+            string name = n["outside"].Str(); if (!n["outside"].Exists) n["outside"].Error("outside is required: the name of the layer that cuts this one away", "to show it only inside that layer, write \"clip\": \"name\""); n.Done(); return name;
         }
 
         /// <summary>What a layer or an area is bound to.</summary>
