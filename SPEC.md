@@ -475,7 +475,7 @@ When the object is moved or turned, hair lags, then hangs toward the bottom of t
 | `woora sheet rig.json --clip idle --frames 12` | lays a clip out in one picture |
 | `woora trace rig.json --clip idle` | gives the range, speed and loop seam of bone tips as numbers and a picture of their paths |
 | `woora shake rig.json` | moves the whole figure and gives the response of the hair as numbers and a picture |
-| `woora video rig.json --clip idle -o idle.mp4` | makes a video or a set of transparent PNGs |
+| `woora video rig.json --clip idle -o idle.mp4` | makes a video (`.mp4`, `.webm` with transparency, `.gif`) or, for `-o folder/`, a set of transparent PNGs. `--show` draws the same overlays as in `view` |
 | `woora looks rig.json` | draws every outfit of each group in one picture |
 | `woora atlas rig.json` | packs the layers into an atlas |
 
@@ -513,7 +513,7 @@ Rigging problems that `check` finds: loops that do not close, layers that fold o
 - `shapes`: those that fold at 1, that move nothing, that push farther than their points, and points closer together than the mesh
 - `with`: outfits in which a layer shows while the bone that moves it is off. Clips and controls are also tried in the clothes that have a `with`
 
-The examples are `danmu` (physics, outfits, and helpers for brows, shoulders, collar and sleeves), `examples/walker` (walking with IK), `examples/bear` (helpers) and `examples/robot` (lanes, events, drawing order, areas and points, outfits with bones, arms that lengthen, and shapes).
+The examples are `examples/claude` (one clip for each big feature, on one picture), `danmu` (physics, outfits, and helpers for brows, shoulders, collar and sleeves), `examples/walker` (walking with IK), `examples/bear` (helpers) and `examples/robot` (lanes, events, drawing order, areas and points, outfits with bones, arms that lengthen, and shapes).
 
 All results are JSON. On failure the exit code is not 0. `woora test` verifies the core with small rigs whose answers are known. Building needs the .NET SDK, 8 or newer, on Linux, macOS or Windows (`woora.cmd` in cmd and PowerShell). On a Mac without the SDK, the compiler that comes with Unity is used; setting `WOORA_UNITY` picks it even when there is an SDK.
 

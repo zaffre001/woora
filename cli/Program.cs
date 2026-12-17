@@ -28,7 +28,7 @@ namespace Woora.Cli
   trace  <rig>  --clip c [--points a,b] [--gain 4] paths, speeds, loop seam -> trace.png
   shake  <rig>  [--frames 6] [--clip c --t s]      step, hop and tilt the whole figure: how far hair lags, stretches,
                                                    how often it swings back, how soon it rests -> shake.png
-  video  <rig>  --clip c [--fps 30] [--loops 1]    .mp4, .webm (transparent) or folder/ of PNGs
+  video  <rig>  --clip c [--fps 30] [--loops 1]    .mp4, .gif, .webm (transparent) or folder/ of PNGs
   looks  <rig>                                     every outfit side by side -> looks.png
   atlas  <rig>  [-o folder] [--max 4096] [--pad 4] all layers on as few pages as possible; --pot 0 packs tighter,
                                                    but Unity then leaves the page uncompressed
@@ -41,7 +41,7 @@ Shared options
   --layers a,b         draw only these layers      --hide a,b   leave these out
   --wear outfit=casual,hat=none                    what to wear
   --over wave,nod:add  clips on the lanes above --clip, lowest first; :add adds to what is below instead of covering it
-  --show bones,names,grid,mesh,volume,ik,helpers,areas,vertices   overlays (view)
+  --show bones,names,grid,mesh,volume,ik,helpers,areas,vertices   overlays (view, video)
   --hit x,y            name the area at this place of the canvas (view)";
 
         static Dictionary<string, string> opt = new Dictionary<string, string>();
@@ -404,18 +404,18 @@ Shared options
         static int Video(string path)
         {
             Load(path); var s = Posed(true); var c = rig.Clips[s.Playing]; string o = Opt("o", c.Name + ".mp4"); float fps = Num("fps", 30, 1, 240); int loops = (int)Num("loops", 1, 1, 100), n = (int)MathF.Round(c.Length * fps) * loops;
-            bool folder = o.EndsWith("/") || Path.GetExtension(o) == "", webm = o.EndsWith(".webm"); var v = Frame(0); int w = v.PxW, h = v.PxH; var bg = opt.ContainsKey("bg") || !(folder || webm) ? Bg() : null;
+            bool folder = o.EndsWith("/") || Path.GetExtension(o) == "", webm = o.EndsWith(".webm"), gif = o.EndsWith(".gif"); var show = List("show"); var v = Frame(0); int w = v.PxW, h = v.PxH; var bg = opt.ContainsKey("bg") || !(folder || webm) ? Bg() : null;
             if (!folder) { w += w & 1; h += h & 1; v.W = w / v.Scale; v.H = h / v.Scale; }
             s.Settle(); Process ff = null; var dir = Path.GetDirectoryName(Path.GetFullPath(o)); Directory.CreateDirectory(dir);
             if (!folder)
             {
                 var a = new ProcessStartInfo("ffmpeg") { RedirectStandardInput = true, RedirectStandardError = true, UseShellExecute = false };
                 foreach (var x in $"-v error -y -f rawvideo -pix_fmt rgba -s {w}x{h} -r {fps} -i - -an".Split(' ')) a.ArgumentList.Add(x);
-                foreach (var x in (webm ? "-c:v libvpx-vp9 -pix_fmt yuva420p -crf 20 -b:v 0" : "-c:v libx264 -pix_fmt yuv420p -crf 14 -preset slow -movflags +faststart").Split(' ')) a.ArgumentList.Add(x); a.ArgumentList.Add(o);
+                foreach (var x in (webm ? "-c:v libvpx-vp9 -pix_fmt yuva420p -crf 20 -b:v 0" : gif ? "-filter_complex split[a][b];[a]palettegen=stats_mode=full[p];[b][p]paletteuse=dither=none:diff_mode=rectangle -loop 0" : "-c:v libx264 -pix_fmt yuv420p -crf 14 -preset slow -movflags +faststart").Split(' ')) a.ArgumentList.Add(x); a.ArgumentList.Add(o);
                 try { ff = Process.Start(a); } catch (System.ComponentModel.Win32Exception) { throw new Fail("ffmpeg is not installed; use -o folder/ to write PNG frames instead"); }
             }
             var err = ff?.StandardError.ReadToEndAsync();
-            try { for (int f = 0; f < n; f++) { var p = raster.Draw(s, v, bg); if (folder) Png.Write(Path.Combine(o, $"{f:0000}.png"), p); else ff.StandardInput.BaseStream.Write(p.Px, 0, p.Px.Length); s.Update(1 / fps); } ff?.StandardInput.Close(); }
+            try { for (int f = 0; f < n; f++) { var p = raster.Draw(s, v, bg); if (show != null) Overlay(p, s, v, show); if (folder) Png.Write(Path.Combine(o, $"{f:0000}.png"), p); else ff.StandardInput.BaseStream.Write(p.Px, 0, p.Px.Length); s.Update(1 / fps); } ff?.StandardInput.Close(); }
             catch (IOException) when (ff != null) { }
             if (ff != null) { ff.WaitForExit(); if (ff.ExitCode != 0) throw new Fail("ffmpeg failed: " + err.Result.Trim()); }
             Out(new { output = o, frames = n, fps, size = new[] { w, h } }); return 0;

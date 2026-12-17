@@ -475,7 +475,7 @@ skel.Point("hand", out x, out y, out angle)       // 부착 점의 자리와 방
 | `woora sheet rig.json --clip idle --frames 12` | 동작을 한 장에 늘어놓는다 |
 | `woora trace rig.json --clip idle` | 뼈 끝의 이동 범위, 속도, 이음매 오차를 숫자와 궤적 그림으로 낸다 |
 | `woora shake rig.json` | 캐릭터를 통째로 움직여 보고 머리카락의 반응을 숫자와 그림으로 낸다 |
-| `woora video rig.json --clip idle -o idle.mp4` | 영상 또는 투명 PNG 묶음을 만든다 |
+| `woora video rig.json --clip idle -o idle.mp4` | 영상(`.mp4`, 투명한 `.webm`, `.gif`)을 만든다. `-o 폴더/`면 투명 PNG 묶음을 만든다. `--show`로 `view`와 같은 표시를 겹쳐 그린다 |
 | `woora looks rig.json` | 묶음마다 모든 의상을 한 장에 그린다 |
 | `woora atlas rig.json` | 레이어를 아틀라스로 묶는다 |
 
@@ -513,7 +513,7 @@ skel.Point("hand", out x, out y, out angle)       // 부착 점의 자리와 방
 - `shapes`: 1에서 접히는 것, 아무것도 옮기지 않는 것, 점보다 더 밀리는 것, 메시 칸보다 촘촘한 점
 - `with`: 레이어를 움직이는 뼈가 꺼진 채 레이어가 보이는 의상. 동작과 컨트롤은 `with`가 있는 옷을 입은 채로도 해 본다
 
-예제는 `danmu`(물리, 의상 교체, 눈썹·어깨·옷깃·소매의 보조 관절), `examples/walker`(IK로 걷기), `examples/bear`(보조 관절), `examples/robot`(레인, 이벤트, 그리는 순서, 영역과 점, 뼈가 딸린 의상, 늘어나는 팔, shape)이다.
+예제는 `examples/claude`(그림 한 장으로 큰 기능마다 동작 하나씩), `danmu`(물리, 의상 교체, 눈썹·어깨·옷깃·소매의 보조 관절), `examples/walker`(IK로 걷기), `examples/bear`(보조 관절), `examples/robot`(레인, 이벤트, 그리는 순서, 영역과 점, 뼈가 딸린 의상, 늘어나는 팔, shape)이다.
 
 결과는 모두 JSON으로 나온다. 실패하면 종료 코드가 0이 아니다. `woora test`는 답을 아는 작은 리그로 코어를 검증한다. 빌드에는 .NET SDK 8 이상이 필요하며 Linux, macOS, Windows에서 된다(cmd와 PowerShell에서는 `woora.cmd`). SDK가 없는 Mac에서는 Unity에 들어 있는 컴파일러를 쓴다. `WOORA_UNITY`를 정하면 SDK가 있어도 Unity 것을 쓴다.
 

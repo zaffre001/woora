@@ -23,6 +23,39 @@ There is no editor for people. The same C# core draws on the command line and pl
 
 <img src="docs/bear.gif" width="280" alt="A bear folding its arms; the elbows stay thick"> <img src="docs/walker.gif" width="200" alt="A figure walking on the spot, its legs driven by IK">
 
+## One picture, every feature
+
+All of these come from one generated picture and one file, [examples/claude/rig.json](examples/claude/rig.json). The last line of each cell is the clip to look up there.
+
+<table>
+<tr>
+<td align="center" valign="top" width="33%"><img src="docs/features/physics.gif" width="240" alt="Hair and cloth"><br><b>Hair and cloth</b><br><code>chains</code>: a line from root to tip<br><code>hop</code></td>
+<td align="center" valign="top" width="33%"><img src="docs/features/wind.gif" width="240" alt="Wind"><br><b>Wind</b><br>the <code>wind</code> track<br><code>breeze</code></td>
+<td align="center" valign="top" width="33%"><img src="docs/features/gravity.gif" width="240" alt="Gravity"><br><b>Gravity</b><br>the <code>gravity</code> track, 0 to -1<br><code>float</code></td>
+</tr>
+<tr>
+<td align="center" valign="top" width="33%"><img src="docs/features/turn.gif" width="240" alt="Head turn from one picture"><br><b>Head turn from one picture</b><br><code>volume</code> on the head bone<br><code>look</code></td>
+<td align="center" valign="top" width="33%"><img src="docs/features/face.gif" width="240" alt="Blinking and smiling"><br><b>Blinking and smiling</b><br><code>warps</code> for the lids, <code>shapes</code> for the mouth and cheeks<br><code>smile</code></td>
+<td align="center" valign="top" width="33%"><img src="docs/features/elbow.gif" width="240" alt="Arm that follows the hand"><br><b>Arm that follows the hand</b><br><code>ik</code>, and a <code>bend</code> helper for the elbow<br><code>wave</code></td>
+</tr>
+<tr>
+<td align="center" valign="top" width="33%"><img src="docs/features/feet.gif" width="240" alt="Feet that stay put"><br><b>Feet that stay put</b><br><code>ik</code> with its targets on the ground<br><code>dance</code></td>
+<td align="center" valign="top" width="33%"><img src="docs/features/stretch.gif" width="240" alt="Arm that lengthens"><br><b>Arm that lengthens</b><br><code>stretch</code> on the <code>ik</code><br><code>reach</code></td>
+<td align="center" valign="top" width="33%"><img src="docs/features/order.gif" width="240" alt="Hand behind the hair"><br><b>Hand behind the hair</b><br><code>order</code> in the clip<br><code>shy</code></td>
+</tr>
+<tr>
+<td align="center" valign="top" width="33%"><img src="docs/features/lanes.gif" width="240" alt="Waving while walking"><br><b>Waving while walking</b><br>nothing: <code>--over wave</code>, or <code>Play("wave", lane: 1)</code><br><code>walk</code> + <code>wave</code></td>
+<td align="center" valign="top" width="33%"><img src="docs/features/outfits.gif" width="240" alt="Outfits"><br><b>Outfits</b><br><code>skins</code>; <code>with</code> switches off the scarf's physics too<br><code>hop</code></td>
+<td align="center" valign="top" width="33%"><img src="docs/features/areas.gif" width="240" alt="Hit areas and attachment points"><br><b>Hit areas and attachment points</b><br><code>areas</code>, <code>points</code>; seen with <code>--show areas</code><br><code>dance</code></td>
+</tr>
+</table>
+
+```bash
+./woora video examples/claude/rig.json --clip walk --loops 3 --over wave -o walk.gif
+```
+
+[docs/features/make.sh](docs/features/make.sh) makes all twelve. The figure is a fan's personification of Claude, not made or endorsed by Anthropic.
+
 ## Requirements
 
 - Linux, macOS or Windows with the [.NET SDK](https://dotnet.microsoft.com/download), 8 or newer. `woora` builds itself the first time and downloads nothing. On a Mac without the SDK it uses the compiler inside Unity instead.

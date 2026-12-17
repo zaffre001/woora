@@ -1,0 +1,310 @@
+{
+  "woora": 1,
+  "canvas": [1680, 2100],
+  "images": "layers",
+  "notes": "One picture, every feature. The README's table shows one clip per feature. R is on the left of the screen. Clothes: --wear outfit=night,scarf=none. A fan's personification of Claude; not made or endorsed by Anthropic.",
+
+  "bones": {
+    "root":   { "at": [840, 2051], "tip": [840, 1935] },
+    "body":   { "parent": "root", "at": [840, 1162], "tip": [840, 1020] },
+    "chest":  { "parent": "body", "at": [840, 1005], "tip": [840, 690] },
+    "neck":   { "parent": "chest", "at": [840, 619], "tip": [840, 578] },
+    "head":   { "parent": "neck", "at": [840, 574], "tip": [840, 345],
+                "volume": { "center": [840, 472], "radius": [154, 161, 112] } },
+    "irisR":  { "parent": "head", "at": [802, 511] },
+    "irisL":  { "parent": "head", "at": [878, 511] },
+
+    // arms: the elbow's pivot is on the edge that folds in
+    "shoulderR": { "parent": "chest", "at": [765, 660], "tip": [712, 652] },
+    "shoulderL": { "parent": "chest", "at": [915, 660], "tip": [968, 652] },
+    "upperR": { "parent": "shoulderR", "at": [705, 668], "tip": [676, 880] },
+    "upperL": { "parent": "shoulderL", "at": [975, 668], "tip": [1004, 880] },
+    "lowerR": { "parent": "upperR", "at": [652, 870], "tip": [523, 1046] },
+    "lowerL": { "parent": "upperL", "at": [1028, 870], "tip": [1157, 1046] },
+    "palmR":  { "parent": "lowerR", "at": [523, 1046], "tip": [458, 1102] },
+    "palmL":  { "parent": "lowerL", "at": [1157, 1046], "tip": [1222, 1102] },
+    "handR":  { "parent": "chest", "at": [523, 1046], "tip": [523, 1009] },   // the arms reach for these two
+    "handL":  { "parent": "chest", "at": [1157, 1046], "tip": [1157, 1009] },
+
+    // legs: the feet are on the ground, not on the body
+    "thighR": { "parent": "body", "at": [783, 1208], "tip": [767, 1496] },
+    "thighL": { "parent": "body", "at": [916, 1208], "tip": [932, 1496] },
+    "shinR":  { "parent": "thighR", "at": [767, 1496], "tip": [765, 1860] },
+    "shinL":  { "parent": "thighL", "at": [932, 1496], "tip": [916, 1860] },
+    "footR":  { "parent": "root", "at": [765, 1860], "tip": [765, 2025] },
+    "footL":  { "parent": "root", "at": [916, 1860], "tip": [916, 2025] }
+  },
+
+  "ik": {
+    "armR": { "bones": ["upperR", "lowerR"], "target": "handR", "soft": 4, "stretch": 0.8 },
+    "armL": { "bones": ["upperL", "lowerL"], "target": "handL", "soft": 4, "stretch": 0.8 },
+    "legR": { "bones": ["thighR", "shinR"], "target": "footR", "bend": -1, "stretch": 0.08 },
+    "legL": { "bones": ["thighL", "shinL"], "target": "footL", "bend": 1, "stretch": 0.08 }
+  },
+
+  "helpers": {
+    "elbowR": { "parent": "upperR", "at": [652, 870], "tip": [652, 840], "bend": "lowerR" },
+    "elbowL": { "parent": "upperL", "at": [1028, 870], "tip": [1028, 840], "bend": "lowerL" },
+    // the scarf around the neck goes halfway with the head
+    "wrap":   { "parent": "chest", "at": [840, 630], "tip": [840, 585], "place": { "head": 0.35 }, "rotate": { "head": 0.35 } },
+    // the brows follow the eyes
+    "browR":  { "parent": "head", "at": [795, 476], "react": [{ "from": "irisR.y", "to": "y", "keys": [[-4, -5], [0, 0], [4, 2]] }] },
+    "browL":  { "parent": "head", "at": [886, 476], "react": [{ "from": "irisL.y", "to": "y", "keys": [[-4, -5], [0, 0], [4, 2]] }] }
+  },
+
+  "chains": {
+    "ahoge": { "parent": "head", "path": [[842, 346], [826, 320], [843, 302]], "bones": 1, "depth": { "offset": -30, "dome": -0.4 },
+               "spring": { "freq": 3.2, "soft": 0.8, "damping": 0.14, "hang": 0, "swing": 1, "wind": 6, "gravity": 10 } },
+    "bangs": { "parent": "head", "path": [[840, 412], [842, 510]], "bones": 2, "depth": 14,
+               "spring": { "freq": 2.4, "soft": 0.8, "damping": 0.34, "hang": 0.1, "swing": 0.7, "wind": 2, "gravity": 4, "limit": 260 } },
+    "lockR": { "parent": "head", "path": [[750, 472], [750, 562], [756, 638], [750, 705], [769, 780]], "bones": 6, "depth": 14,
+               "spring": { "freq": 1.4, "soft": 0.6, "damping": 0.32, "hang": 0.6, "swing": 1, "wind": 7, "gravity": 50, "stretch": 0.2, "limit": 900 } },
+    "lockL": { "parent": "head", "path": [[939, 472], [936, 562], [930, 638], [933, 705], [924, 772]], "bones": 6, "depth": 14,
+               "spring": { "freq": 1.25, "soft": 0.6, "damping": 0.34, "hang": 0.6, "swing": 1, "wind": 7, "gravity": 50, "stretch": 0.2, "limit": 900 } },
+    "backR": { "parent": "head", "path": [[728, 495], [690, 675], [638, 848], [622, 998], [638, 1140]], "bones": 8, "depth": { "offset": -30, "dome": -0.4 },
+               "spring": { "freq": 1.0, "soft": 0.52, "damping": 0.3, "hang": 0.75, "swing": 1, "wind": 12, "gravity": 40, "stretch": 0.25 } },
+    "backC": { "parent": "head", "path": [[840, 510], [840, 1140]], "bones": 5, "depth": { "offset": -30, "dome": -0.4 },
+               "spring": { "freq": 0.92, "soft": 0.56, "damping": 0.34, "hang": 0.75, "swing": 1, "wind": 9, "gravity": 12, "stretch": 0.25 } },
+    "backL": { "parent": "head", "path": [[952, 495], [990, 675], [1042, 848], [1058, 998], [1042, 1140]], "bones": 8, "depth": { "offset": -30, "dome": -0.4 },
+               "spring": { "freq": 0.88, "soft": 0.54, "damping": 0.32, "hang": 0.75, "swing": 1, "wind": 12, "gravity": 40, "stretch": 0.25 } },
+    "tail":  { "parent": "chest", "path": [[818, 698], [823, 885], [824, 1072], [820, 1282]], "bones": 8,
+               "spring": { "freq": 1.1, "soft": 0.6, "damping": 0.28, "hang": 0.85, "swing": 1, "wind": 13, "gravity": 40, "stretch": 0.25 } },
+    "hemR":  { "parent": "body", "path": [[765, 1155], [720, 1290]], "bones": 3,
+               "spring": { "freq": 1.9, "soft": 0.7, "damping": 0.32, "hang": 0.5, "swing": 0.8, "wind": 5, "gravity": 24, "stretch": 0.5 } },
+    "hemC":  { "parent": "body", "path": [[840, 1155], [840, 1290]], "bones": 3,
+               "spring": { "freq": 1.8, "soft": 0.7, "damping": 0.32, "hang": 0.5, "swing": 0.8, "wind": 5, "gravity": 24, "stretch": 0.5 } },
+    "hemL":  { "parent": "body", "path": [[915, 1155], [960, 1290]], "bones": 3,
+               "spring": { "freq": 1.7, "soft": 0.7, "damping": 0.32, "hang": 0.5, "swing": 0.8, "wind": 5, "gravity": 24, "stretch": 0.5 } }
+  },
+
+  "layers": [
+    { "name": "ahoge", "image": "ahoge.png", "at": [798, 299], "bind": { "base": "head", "chains": ["ahoge"], "fade": 30 }, "depth": { "offset": -30, "dome": -0.4 }, "mesh": 12 },
+    { "name": "hair back", "image": "hair_back.png", "at": [558, 338], "bind": { "base": "head", "chains": ["backR", "backC", "backL"], "fade": 150 }, "depth": { "offset": -30, "dome": -0.4 }, "mesh": 24 },
+    { "name": "leg R", "image": "leg_R.png", "at": [697, 1061], "bind": { "base": "thighR", "limb": ["shinR"], "fade": 150 }, "mesh": 18 },
+    { "name": "leg L", "image": "leg_L.png", "at": [848, 1056], "bind": { "base": "thighL", "limb": ["shinL"], "fade": 150 }, "mesh": 18 },
+    { "name": "boot R", "image": "boot_R.png", "at": [713, 1821], "bind": "footR" },
+    { "name": "boot L", "image": "boot_L.png", "at": [864, 1821], "bind": "footL" },
+    { "name": "skirt", "image": "skirt.png", "at": [636, 906], "bind": { "base": "body", "chains": ["hemR", "hemC", "hemL"], "fade": 45 }, "mesh": 20 },
+    { "name": "skirt night", "image": "skirt_night.png", "at": [636, 906], "bind": { "base": "body", "chains": ["hemR", "hemC", "hemL"], "fade": 45 }, "mesh": 20 },
+    { "name": "neck", "image": "neck.png", "at": [817, 553], "bind": "neck" },
+    { "name": "body", "image": "body.png", "at": [687, 580], "bind": { "base": "body", "zones": { "chest": [840, 675, 345, 390], "wrap": [840, 604, 68, 45] } }, "mesh": 20 },
+    { "name": "body night", "image": "body_night.png", "at": [687, 580], "bind": { "base": "body", "zones": { "chest": [840, 675, 345, 390], "wrap": [840, 604, 68, 45] } }, "mesh": 20 },
+    { "name": "arm R", "image": "arm_R.png", "at": [618, 637], "bind": { "base": "upperR", "limb": ["elbowR", "lowerR", "palmR"], "fade": 78 }, "mesh": 7 },
+    { "name": "arm R night", "image": "arm_R_night.png", "at": [618, 637], "bind": { "base": "upperR", "limb": ["elbowR", "lowerR", "palmR"], "fade": 78 }, "mesh": 7 },
+    { "name": "arm L", "image": "arm_L.png", "at": [922, 635], "bind": { "base": "upperL", "limb": ["elbowL", "lowerL", "palmL"], "fade": 78 }, "mesh": 7 },
+    { "name": "arm L night", "image": "arm_L_night.png", "at": [922, 635], "bind": { "base": "upperL", "limb": ["elbowL", "lowerL", "palmL"], "fade": 78 }, "mesh": 7 },
+    { "name": "forearm R", "image": "forearm_R.png", "at": [409, 912], "bind": { "base": "upperR", "limb": ["elbowR", "lowerR", "palmR"], "fade": 78 }, "mesh": 7 },
+    { "name": "forearm R night", "image": "forearm_R_night.png", "at": [409, 912], "bind": { "base": "upperR", "limb": ["elbowR", "lowerR", "palmR"], "fade": 78 }, "mesh": 7 },
+    { "name": "forearm L", "image": "forearm_L.png", "at": [1009, 909], "bind": { "base": "upperL", "limb": ["elbowL", "lowerL", "palmL"], "fade": 78 }, "mesh": 7 },
+    { "name": "forearm L night", "image": "forearm_L_night.png", "at": [1009, 909], "bind": { "base": "upperL", "limb": ["elbowL", "lowerL", "palmL"], "fade": 78 }, "mesh": 7 },
+    { "name": "scarf", "image": "scarf.png", "at": [748, 656], "bind": { "base": "chest", "chains": ["tail"], "fade": 45 }, "mesh": 18 },
+    { "name": "scarf loop", "image": "scarf_loop.png", "at": [740, 575], "bind": "wrap" },
+    { "name": "ear R", "image": "ear_R.png", "at": [748, 501], "bind": "head", "depth": { "offset": -10, "dome": 0.3 } },
+    { "name": "ear L", "image": "ear_L.png", "at": [889, 501], "bind": "head", "depth": { "offset": -10, "dome": 0.3 } },
+    { "name": "face", "image": "face.png", "at": [757, 384], "bind": "head", "mesh": 14 },
+    { "name": "nose", "image": "nose.png", "at": [824, 524], "bind": "head", "depth": 12 },
+    { "name": "mouth", "image": "mouth.png", "at": [826, 557], "bind": "head", "depth": 4, "mesh": 4 },
+    { "name": "eyewhite R", "image": "eyewhite_R.png", "at": [776, 499], "bind": "head", "mesh": 4 },
+    { "name": "iris R", "image": "iris_R.png", "at": [790, 500], "bind": "irisR", "clip": "eyewhite R" },
+    { "name": "lash lower R", "image": "lash_lower_R.png", "at": [777, 512], "bind": "head", "mesh": 5 },
+    { "name": "lash upper R", "image": "lash_upper_R.png", "at": [765, 492], "bind": "head", "mesh": 4 },
+    { "name": "eyewhite L", "image": "eyewhite_L.png", "at": [857, 498], "bind": "head", "mesh": 4 },
+    { "name": "iris L", "image": "iris_L.png", "at": [860, 500], "bind": "irisL", "clip": "eyewhite L" },
+    { "name": "lash lower L", "image": "lash_lower_L.png", "at": [862, 512], "bind": "head", "mesh": 5 },
+    { "name": "lash upper L", "image": "lash_upper_L.png", "at": [857, 491], "bind": "head", "mesh": 4 },
+    { "name": "hair front", "image": "hair_front.png", "at": [723, 358], "bind": { "base": "head", "chains": ["bangs", "lockR", "lockL"], "fade": 60 }, "depth": 14, "mesh": 14 },
+    { "name": "star", "image": "star.png", "at": [683, 335], "bind": "head", "depth": 30 },
+    { "name": "brow R", "image": "brow_R.png", "at": [769, 469], "bind": "browR", "depth": 16 },
+    { "name": "brow L", "image": "brow_L.png", "at": [860, 469], "bind": "browL", "depth": 16 }
+  ],
+
+  "warps": {
+    "lidR": {
+      "from": [[765, 508], [772, 506], [778, 505], [784, 501], [790, 500], [802, 500], [808, 502], [814, 504], [826, 510]],
+      "to":   [[765, 510], [772, 513], [778, 516], [784, 518], [790, 519], [802, 519], [808, 518], [814, 517], [826, 513]],
+      "hold": [[765, 512], [776, 517], [786, 520], [802, 521], [814, 520], [826, 516]],
+      "follow": ["lash upper R"], "squash": ["eyewhite R"], "thin": 0.7
+    },
+    "lidL": {
+      "from": [[857, 510], [862, 508], [868, 503], [874, 501], [880, 500], [892, 499], [898, 500], [904, 505], [919, 507]],
+      "to":   [[857, 513], [862, 515], [868, 517], [874, 518], [880, 518], [892, 518], [898, 517], [904, 515], [919, 510]],
+      "hold": [[857, 516], [868, 519], [880, 520], [892, 520], [904, 518], [919, 512]],
+      "follow": ["lash upper L"], "squash": ["eyewhite L"], "thin": 0.7
+    }
+  },
+
+  "shapes": {
+    // the corners of the mouth go up and out, the middle goes down
+    "smile":  { "layers": ["mouth"], "points": [[828, 560, -7, -5], [841, 563, 0, 5], [855, 560, 7, -5]], "radius": 40 },
+    // the lower lids are pushed up by the cheeks
+    "cheeks": { "layers": ["eyewhite R", "lash lower R", "eyewhite L", "lash lower L"],
+                "points": [[798, 520, 0, -4], [884, 520, 0, -4], [798, 501, 0, 0], [884, 501, 0, 0]], "radius": 40 }
+  },
+
+  "controls": {
+    "blink":  { "range": [0, 1], "drive": { "lidR": 1, "lidL": 1, "browR.y": 2, "browL.y": 2 } },
+    "happy":  { "range": [0, 1], "drive": { "smile": 1, "cheeks": 1, "browR.y": -4, "browL.y": -4 } },
+    "lookX":  { "range": [-1, 1], "drive": { "irisR.x": 6, "irisL.x": 6 } },
+    "lookY":  { "range": [-1, 1], "drive": { "irisR.y": 4, "irisL.y": 4 } },
+    "turn":   { "range": [-14, 14], "drive": { "head.turn": 1, "neck.rot": 0.06 } },
+    "nod":    { "range": [-10, 10], "drive": { "head.nod": 1 } },
+    "tilt":   { "range": [-10, 10], "drive": { "head.rot": 0.7, "neck.rot": 0.3 } },
+    "breath": { "range": [0, 1], "drive": { "chest.sy": 0.008, "shoulderR.y": -3, "shoulderL.y": -3 } }
+  },
+
+  "skins": {
+    "outfit": { "options": {
+      "day":   ["body", "arm R", "forearm R", "arm L", "forearm L", "skirt"],
+      "night": ["body night", "arm R night", "forearm R night", "arm L night", "forearm L night", "skirt night"] } },
+    "scarf": { "options": { "long": { "show": ["scarf", "scarf loop"], "with": ["tail"] } } }   // without it, its physics costs nothing
+  },
+
+  "areas": {
+    "hair":  { "bind": "head", "ellipse": [840, 458, 142, 131], "depth": 0 },
+    "chest": { "bind": "chest", "polygon": [[728, 652], [952, 652], [960, 885], [930, 1005], [750, 1005], [720, 885]] },
+    "handR": { "bind": "palmR", "ellipse": [469, 1084, 64, 52] },
+    "handL": { "bind": "palmL", "ellipse": [1211, 1084, 64, 52] }
+  },
+  "points": {
+    "gripR": { "bone": "palmR", "at": [491, 1084], "angle": 140 },
+    "gripL": { "bone": "palmL", "at": [1189, 1084], "angle": 40 },
+    "crown": { "bone": "head", "at": [840, 334], "angle": -90 }
+  },
+
+  "clips": {
+    // standing still: only breath, a little head and eyes
+    "idle": {
+      "length": 6, "loop": true,
+      "tracks": {
+        "breath": { "base": 0.5, "wave": [[0.5, 2, 0.75]] },
+        "tilt":   { "wave": [[1.6, 1, 0.1]] },
+        "turn":   { "wave": [[2.5, 1, 0.3]] },
+        "handR.y": { "wave": [[4, 2, 0.6]] }, "handL.y": { "wave": [[4, 2, 0.6]] },
+        "blink":  { "pulse": { "at": [1.3, 4.4], "shape": [[0, 0], [0.08, 1], [0.12, 1], [0.28, 0]] } },
+        "wind":   { "base": 0.1, "wave": [[0.15, 1, 0]] }
+      }
+    },
+    // physics: no track here names hair, scarf or skirt
+    "hop": {
+      "length": 2, "loop": true,
+      "tracks": {
+        "root.y": { "keys": [[0.3, 0, "linear"], [0.52, -150], [0.74, 0], [1.95, 0]] },
+        "body.y": { "keys": [[0, 0], [0.22, 46], [0.34, 0], [0.74, 0], [0.86, 40], [1.15, 0]] },
+        "handR.x": { "keys": [[0, 0], [0.22, 12], [0.5, -60], [0.9, 6], [1.3, 0]] }, "handL.x": { "keys": [[0, 0], [0.22, -12], [0.5, 60], [0.9, -6], [1.3, 0]] },
+        "handR.y": { "keys": [[0, 0], [0.22, 10], [0.5, -130], [0.9, 8], [1.3, 0]] }, "handL.y": { "keys": [[0, 0], [0.22, 10], [0.5, -130], [0.9, 8], [1.3, 0]] },
+        "nod":    { "keys": [[0, 0], [0.22, 5], [0.5, -5], [0.9, 5], [1.3, 0]] },
+        "happy":  { "keys": [[0.2, 0], [0.45, 1], [0.9, 1], [1.3, 0]] }
+      },
+      "events": { "land": [0.74] }
+    },
+    "breeze": {
+      "length": 4, "loop": true,
+      "wind": { "travel": 0.5 },
+      "tracks": {
+        "wind":   { "base": 1.5, "wave": [[0.9, 1, 0], [0.45, 3, 0.3]] },
+        "body.rot": { "base": -0.8, "wave": [[0.6, 1, 0.5]] },
+        "tilt":   { "base": -3, "wave": [[2, 1, 0.45]] },
+        "blink":  { "base": 0.25, "pulse": { "at": [2.4], "shape": [[0, 0], [0.08, 0.75], [0.12, 0.75], [0.28, 0]] } },
+        "breath": { "base": 0.5, "wave": [[0.5, 1, 0.75]] }
+      }
+    },
+    // gravity goes from as drawn to weightless and back
+    "float": {
+      "length": 6, "loop": true,
+      "tracks": {
+        "gravity": { "keys": [[0.4, 0], [1.6, -1], [4.2, -1], [5.2, 0]] },
+        "root.y":  { "keys": [[0.4, 0], [2, -120], [3, -100], [4, -120], [5.2, 0]] },
+        "footR.y": { "keys": [[0.6, 0], [2, -40], [4, -30], [5, 0]] }, "footL.y": { "keys": [[0.6, 0], [2.2, 4], [4, 4], [5, 0]] },
+        "handR.y": { "keys": [[0.4, 0], [2, -190], [3.2, -160], [4.2, -190], [5.3, 0]] }, "handL.y": { "keys": [[0.4, 0], [2, -190], [3.2, -160], [4.2, -190], [5.3, 0]] },
+        "handR.x": { "keys": [[0.4, 0], [2, -50], [4.2, -50], [5.3, 0]] }, "handL.x": { "keys": [[0.4, 0], [2, 50], [4.2, 50], [5.3, 0]] },
+        "nod":     { "keys": [[0.4, 0], [2, -6], [4, -6], [5.2, 0]] },
+        "tilt":    { "keys": [[0.4, 0], [2, 4], [3.6, -3], [5.2, 0]] },
+        "blink":   { "keys": [[0.5, 0], [1.4, 1], [4.3, 1], [4.8, 0]] }
+      }
+    },
+    // one drawing of a head, turned: eyes first, then the head
+    "look": {
+      "length": 5, "loop": true,
+      "tracks": {
+        "lookX": { "keys": [[0.2, 0], [0.4, 1], [1.5, 0.4], [2, 0.4], [2.25, -1], [3.4, -0.4], [4, -0.4], [4.4, 0]] },
+        "lookY": { "keys": [[0.2, 0], [0.4, -0.6], [1.9, -0.4], [2.25, 0.4], [3.9, 0.3], [4.4, 0]] },
+        "turn":  { "keys": [[0.3, 0], [1.2, 14], [2, 14], [3.1, -14], [3.9, -14], [4.8, 0]] },
+        "nod":   { "keys": [[0.3, 0], [1.2, -5], [2, -5], [3.1, 6], [3.9, 6], [4.8, 0]] },
+        "tilt":  { "keys": [[0.3, 0], [1.3, 3], [2, 3], [3.2, -3], [3.9, -3], [4.8, 0]] },
+        "blink": { "pulse": { "at": [0.22, 2.1, 4], "shape": [[0, 0], [0.08, 1], [0.12, 1], [0.28, 0]] } }
+      }
+    },
+    "smile": {
+      "length": 4, "loop": true,
+      "tracks": {
+        "happy": { "keys": [[1, 0], [1.35, 1], [3, 1], [3.5, 0]] },
+        "tilt":  { "keys": [[0.9, 0], [1.5, 6], [3, 6], [3.7, 0]] },
+        "blink": { "keys": [[0.3, 0], [0.38, 1], [0.42, 1], [0.6, 0], [1.6, 0], [1.75, 1], [2.5, 1], [2.75, 0]] }
+      }
+    },
+    // only the hand is moved; the elbow finds its place
+    "wave": {
+      "length": 3, "loop": true,
+      "tracks": {
+        "handR.x": { "keys": [[0, 0], [0.5, -20], [0.8, 40], [1.05, -70], [1.3, 40], [1.55, -70], [1.8, 40], [2.05, -20], [2.8, 0]] },
+        "handR.y": { "keys": [[0, 0], [0.5, -430], [0.8, -450], [1.05, -440], [1.3, -450], [1.55, -440], [1.8, -450], [2.05, -420], [2.8, 0]] },
+        "palmR.rot": { "keys": [[0.5, 0], [0.75, -8], [1, 14], [1.25, -8], [1.5, 14], [1.75, -8], [2.1, 0]] },
+        "tilt":   { "keys": [[0, 0], [0.6, 5], [2, 5], [2.8, 0]] },
+        "happy":  { "keys": [[0.2, 0], [0.6, 1], [2.1, 1], [2.7, 0]] }
+      }
+    },
+    // the feet stay on the ground while the body goes down and sideways
+    "dance": {
+      "length": 2, "loop": true,
+      "tracks": {
+        "body.y":   { "base": 26, "wave": [[24, 4, 0]] },
+        "body.x":   { "wave": [[34, 1, 0]] },
+        "body.rot": { "wave": [[2.5, 1, 0.02]] },
+        "chest.rot": { "wave": [[-3, 1, 0.06]] },
+        "tilt":     { "wave": [[5, 1, 0.12]] },
+        "handR.x":  { "base": -60, "wave": [[25, 2, 0]] }, "handL.x": { "base": 60, "wave": [[-25, 2, 0.5]] },
+        "handR.y":  { "base": -200, "wave": [[70, 1, 0.1]] }, "handL.y": { "base": -200, "wave": [[-70, 1, 0.1]] }
+      }
+    },
+    "walk": {
+      "length": 1, "loop": true,
+      "tracks": {
+        "footR.y":  { "keys": [[0, 0], [0.25, -54], [0.5, 0]] }, "footL.y": { "keys": [[0.5, 0], [0.75, -54], [1, 0]] },
+        "body.x":   { "wave": [[12, 1, 0.5]] },
+        "body.y":   { "base": 8, "wave": [[8, 2, 0.75]] },
+        "body.rot": { "wave": [[1.4, 1, 0.5]] },
+        "tilt":     { "wave": [[1.5, 1, 0.1]] },
+        "handR.y":  { "wave": [[22, 1, 0.25]] }, "handL.y": { "wave": [[-22, 1, 0.25]] },
+        "handR.x":  { "base": 24, "wave": [[14, 1, 0.25]] }, "handL.x": { "base": -24, "wave": [[14, 1, 0.25]] }
+      },
+      "events": { "step": [0, 0.5] }
+    },
+    // the arm lengthens when the hand goes farther than it can reach
+    "reach": {
+      "length": 3, "loop": true,
+      "tracks": {
+        "handR.x": { "keys": [[0, 0], [0.5, 30], [0.75, 40], [1.05, -330], [1.9, -330], [2.2, 20], [2.7, 0]] },
+        "handR.y": { "keys": [[0, 0], [0.5, -240], [0.75, -250], [1.05, -330], [1.9, -330], [2.2, -220], [2.7, 0]] },
+        "lookX":   { "keys": [[0.2, 0], [0.4, -1], [1.9, -1], [2.3, 0]] },
+        "turn":    { "keys": [[0.3, 0], [1, -11], [1.9, -11], [2.6, 0]] },
+        "body.rot": { "keys": [[0.3, 0], [0.75, 2], [1.05, -2], [1.9, -2], [2.5, 0]] }
+      }
+    },
+    // the forearm goes behind the hair and comes out again
+    "shy": {
+      "length": 4, "loop": true,
+      "tracks": {
+        "handR.x": { "keys": [[0, 0], [0.7, -20], [1.25, 170], [1.5, 190], [1.7, 165], [1.9, 190], [2.1, 165], [2.3, 190], [2.5, 170], [3.05, -20], [3.8, 0]] },
+        "handR.y": { "keys": [[0, 0], [0.7, -520], [1.25, -590], [1.5, -575], [1.7, -590], [1.9, -575], [2.1, -590], [2.3, -575], [2.5, -590], [3.05, -500], [3.8, 0]] },
+        "tilt":    { "keys": [[0.5, 0], [1.3, -7], [2.5, -7], [3.4, 0]] },
+        "turn":    { "keys": [[0.5, 0], [1.3, 9], [2.5, 9], [3.4, 0]] },
+        "lookX":   { "keys": [[0.6, 0], [0.9, 1], [2.5, 1], [2.9, 0]] },
+        "happy":   { "keys": [[0.8, 0], [1.3, 1], [2.6, 1], [3.2, 0]] }
+      },
+      "order": [
+        [0.72, { "forearm R": { "behind": "hair back" }, "forearm R night": { "behind": "hair back" } }],
+        [3.03, {}]
+      ]
+    }
+  }
+}

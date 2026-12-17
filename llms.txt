@@ -12,6 +12,7 @@ Runs on Linux, macOS and Windows with the .NET SDK, 8 or newer. Unity is needed 
 
 ## Examples
 
+- [claude](https://raw.githubusercontent.com/zaffre001/woora/main/examples/claude/rig.json): a full figure from one picture, with one clip for each big feature
 - [bear](https://raw.githubusercontent.com/zaffre001/woora/main/examples/bear/rig.json): helper joints for elbows, muscles and a soft belly
 - [walker](https://raw.githubusercontent.com/zaffre001/woora/main/examples/walker/rig.json): walking with IK
 - [danmu](https://raw.githubusercontent.com/zaffre001/woora/main/danmu/rig.json): hair physics, head turns, blinking and outfits

@@ -22,7 +22,7 @@ The full format is in `SPEC.md` at the root of the repository. Read section 2 be
    - `woora range hero/rig.json -o range.png` for every control at its ends
    - `woora sheet hero/rig.json --clip idle -o sheet.png` for a clip
    - `woora trace ... --clip idle` for the path and speed of every point, and `woora shake ...` for all three shakes
-7. `woora video hero/rig.json --clip idle -o idle.mp4` to show the user.
+7. `woora video hero/rig.json --clip idle -o idle.mp4` (or `.gif`) to show the user.
 
 Results are JSON on stdout, and the exit code is not 0 on failure.
 
@@ -42,6 +42,7 @@ Results are JSON on stdout, and the exit code is not 0 on failure.
 
 - `examples/bear/rig.json`: elbows, muscles and a soft belly with helper joints
 - `examples/walker/rig.json`: walking with IK
+- `examples/claude/rig.json`: one picture with a clip for each big feature; start here for a full human figure
 - `examples/robot/rig.json`: clips on lanes, events, drawing order, hit areas and attachment points, outfits with their own bones, stretching arms and shapes
 - `danmu/rig.json`: hair physics, head turns, blinking and outfits
 
