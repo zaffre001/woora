@@ -1,0 +1,46 @@
+---
+name: woora
+description: Rig and animate a layered 2D character (PSD or PNG layers) with a text file and commands, check it in images and numbers, and play it in Unity. Use for 2D skeletal animation, rigging cut-out or Live2D-style art, hair and cloth physics, head turns, blinking, idle loops, walk cycles with IK, outfit changes, or any file that starts with "woora": 1.
+license: MIT
+---
+
+# Rigging with woora
+
+`woora` is the script at the root of the woora repository. In a Claude Code plugin it is `${CLAUDE_PLUGIN_ROOT}/woora`. If it is not on this machine, ask the user before cloning https://github.com/zaffre001/woora. It needs macOS with Unity installed (it uses the compiler inside Unity), and `ffmpeg` for videos.
+
+The full format is in `SPEC.md` at the root of the repository. Read section 2 before writing a rig.
+
+## The loop
+
+1. `woora import art.psd -o hero` (or a folder of PNGs) writes `hero/layers/*.png` and a starter `hero/rig.json`. PNGs that were cropped lose their place on the canvas: set each layer's `at` yourself.
+2. Look at the layers, and read joint positions off the picture in pixels. y grows downward.
+3. Edit `rig.json`. Add one thing at a time: bones, then `bind`, then chains, warps, controls and clips.
+4. `woora check hero/rig.json` after every edit. Each issue has a JSON path, a reason and often a hint. Fix all errors, and read every warning.
+5. Look at the result:
+   - `woora view hero/rig.json --set head.turn=12 --show bones -o view.png` for one pose
+   - `woora range hero/rig.json -o range.png` for every control at its ends
+   - `woora sheet hero/rig.json --clip idle -o sheet.png` for a clip
+6. Measure it: `woora trace ... --clip idle` for speed and loop seams, `woora shake ...` for how hair lags and settles.
+7. `woora video hero/rig.json --clip idle -o idle.mp4` to show the user.
+
+Results are JSON on stdout, and the exit code is not 0 on failure.
+
+## Rules that save time
+
+- Every channel is the original picture at 0. Scale is an increment: `sx: 0.01` is 1% larger.
+- Never write vertices or weights. They come from the alpha and the bones.
+- Unknown keys are errors. Comments (`//`) are allowed.
+- Hair cut into several layers needs the same `bind` and `depth` on each, or the cut opens.
+- For an arm or leg drawn as one picture, use `bind` with `limb`, and a helper with `bend` at the joint.
+- Draw a closed eye with a warp, not a second picture.
+- Do not say a rig works until `check` has no errors and you have looked at `range` and `sheet`.
+
+## Examples to copy from
+
+- `examples/bear/rig.json`: elbows, muscles and a soft belly with helper joints
+- `examples/walker/rig.json`: walking with IK
+- `danmu/rig.json`: hair physics, head turns, blinking and outfits
+
+## Unity
+
+Add `"com.woora.runtime": "file:<repository>/unity"` to `Packages/manifest.json`, copy `rig.json` and its layers into `Assets`, select `rig.json` and choose **Assets > Woora > Make Prefab**. Then call `Play`, `Set` and `Wear` on `Woora.SkelPlayer`.

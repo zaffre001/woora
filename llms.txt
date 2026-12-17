@@ -1,0 +1,22 @@
+# woora
+
+> Open-source (MIT) 2D skeletal animation for AI agents and Unity. An agent rigs a layered PSD or PNG character by writing one text file and running commands, and checks the result in images and numbers. The same C# core draws on the command line and plays in Unity.
+
+Needs macOS with Unity installed. There is no editor for people, and no import or export of Spine or Live2D files.
+
+## Use
+
+- [Rigging guide for agents](https://raw.githubusercontent.com/zaffre001/woora/main/skills/woora/SKILL.md): the steps from a PSD to a checked animation
+- [Specification](https://raw.githubusercontent.com/zaffre001/woora/main/SPEC.md): file format, commands, C# API and Unity
+- [README](https://raw.githubusercontent.com/zaffre001/woora/main/README.md): overview, requirements and licences
+
+## Examples
+
+- [bear](https://raw.githubusercontent.com/zaffre001/woora/main/examples/bear/rig.json): helper joints for elbows, muscles and a soft belly
+- [walker](https://raw.githubusercontent.com/zaffre001/woora/main/examples/walker/rig.json): walking with IK
+- [danmu](https://raw.githubusercontent.com/zaffre001/woora/main/danmu/rig.json): hair physics, head turns, blinking and outfits
+
+## Optional
+
+- [Guide for changing woora itself](https://raw.githubusercontent.com/zaffre001/woora/main/AGENTS.md)
+- [Specification in Korean](https://raw.githubusercontent.com/zaffre001/woora/main/SPEC.ko.md)

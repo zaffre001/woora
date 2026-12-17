@@ -2,7 +2,26 @@
   "name": "com.woora.runtime",
   "version": "0.1.0",
   "displayName": "Woora",
-  "description": "Plays woora rigs (rig.json + atlas). The core is the same C# the woora command line uses.",
+  "description": "2D skeletal animation for characters rigged by AI agents. Plays woora rigs (rig.json + atlas) with hair physics, head turns, IK and outfits. The core is the same C# the woora command line uses.",
   "unity": "2021.3",
-  "dependencies": { "com.unity.modules.imageconversion": "1.0.0", "com.unity.modules.physics2d": "1.0.0" }
+  "keywords": [
+    "2d",
+    "animation",
+    "skeletal animation",
+    "rigging",
+    "character",
+    "hair physics",
+    "ik"
+  ],
+  "author": {
+    "name": "Heejeong Park",
+    "url": "https://github.com/zaffre001"
+  },
+  "license": "MIT",
+  "documentationUrl": "https://github.com/zaffre001/woora/blob/main/SPEC.md",
+  "licensesUrl": "https://github.com/zaffre001/woora/blob/main/LICENSE",
+  "dependencies": {
+    "com.unity.modules.imageconversion": "1.0.0",
+    "com.unity.modules.physics2d": "1.0.0"
+  }
 }
