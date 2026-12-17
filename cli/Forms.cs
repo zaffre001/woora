@@ -8,6 +8,8 @@ namespace Woora.Cli
     static partial class Program
     {
         /// <summary>The values that show one look of a form.</summary>
+        /// <summary>The values that have a look in the rig, without those that an opening puts in between.</summary>
+        static float[] Written(Form f, int axis) { int cols = f.Stops[0].Length; return f.Stops[axis].Where((_, i) => Enumerable.Range(0, f.Nodes.Length).Any(n => (axis == 0 ? n % cols : n / cols) == i && f.Nodes[n] != FormNode.Between)).ToArray(); }
         static (string name, float v)[] At(Form f, int node) => f.By.Select((n, i) => (n, f.Stops[i][i == 0 ? node % f.Stops[0].Length : node / f.Stops[0].Length])).ToArray();
         static string Label(IEnumerable<(string name, float v)> at) => string.Join(", ", at.Select(p => $"{p.name} {p.v:0.##}"));
         static void SetAll(Skel s, IEnumerable<(string name, float v)> at)
@@ -31,7 +33,7 @@ namespace Woora.Cli
 
         static IEnumerable<object> InfoForms() => rig.Forms.Select(f => new
         {
-            name = f.Name, by = f.By, at = f.Stops.Take(f.By.Length), spring = f.Spring == null ? null : new { freq = f.Spring.Freq, damping = f.Spring.Damping }, layers = rig.Layers.Where(l => l.Forms.Any(u => u.Form == f)).Select(l => l.Name), bones = f.Bones.Select(b => rig.Bones[b].Chain?.Name ?? rig.Bones[b].Name), points = f.PointNames
+            name = f.Name, by = f.By, at = f.By.Select((_, i) => Written(f, i)), spring = f.Spring == null ? null : new { freq = f.Spring.Freq, damping = f.Spring.Damping }, layers = rig.Layers.Where(l => l.Forms.Any(u => u.Form == f)).Select(l => l.Name), bones = f.Bones.Select(b => rig.Bones[b].Chain?.Name ?? rig.Bones[b].Name), points = f.PointNames
         });
 
         static List<Chain> Read(Rig r) => r.Forms.SelectMany(f => f.Swings).Where(c => c != null).Distinct().ToList();
@@ -63,13 +65,13 @@ namespace Woora.Cli
                     if (f.Nodes[n] == FormNode.Rest) continue; var at = At(f, n); var away = at.Where(p => p.v != 0).ToList(); if (away.Count == 1 && ends.Contains(away[0])) continue; // the ends of a control are looked at anyway
                     var s = new Skel(rig); SetAll(s, at); s.Settle();
                     foreach (var (l, bad, x, y) in Folded(s)) if (l.Forms.Any(u => u.Form == f))
-                        add("forms." + f.Name, $"layer \"{l.Name}\" folds or tears at {Label(at)}: {bad} triangles, near ({x:0}, {y:0})", f.Nodes[n] == FormNode.Sum ? "this look is the sum of its row and its column; write a key for it" : "move less, or use a larger radius");
+                        add((f.Opening ? "openings." : "forms.") + f.Name, $"layer \"{l.Name}\" folds or tears at {Label(at)}: {bad} triangles, near ({x:0}, {y:0})", f.Nodes[n] == FormNode.Sum ? "this look is the sum of its row and its column; write a key for it" : f.Opening ? "move the lines less, or write a key in between" : "move less, or use a larger radius");
                 }
             var reach = Reach();
             foreach (var f in rig.Forms) for (int i = 0; i < f.By.Length; i++) if (f.Swings[i] != null) foreach (int side in new[] { -1, 1 })
                 {
-                    float far = side < 0 ? reach[f.Swings[i]].lo : reach[f.Swings[i]].hi; var never = f.Stops[i].Where(v => v * side > 0 && far / v < 0.5f).Select(v => $"{v:0.##}").ToList();
-                    if (never.Count > 0) add($"forms.{f.Name}.keys", $"the chain \"{f.Swings[i].Name}\" never swings half way to {string.Join(", ", never)}: it gets to {far:0.#} degrees in the clips and shakes", "write keys for smaller angles, or let the chain swing more");
+                    float far = side < 0 ? reach[f.Swings[i]].lo : reach[f.Swings[i]].hi; var never = Written(f, i).Where(v => v * side > 0 && far / v < 0.5f).Select(v => $"{v:0.##}").ToList();
+                    if (never.Count > 0) add($"{(f.Opening ? "openings" : "forms")}.{f.Name}.keys", $"the chain \"{f.Swings[i].Name}\" never swings half way to {string.Join(", ", never)}: it gets to {far:0.#} degrees in the clips and shakes", "write keys for smaller angles, or let the chain swing more");
                 }
         }
 
@@ -83,7 +85,7 @@ namespace Woora.Cli
                 float x0 = 1e9f, y0 = 1e9f, x1 = -1e9f, y1 = -1e9f; foreach (var l in rig.Layers) foreach (var u in l.Forms) if (forms.Contains(u.Form)) foreach (int i in u.At) { x0 = Math.Min(x0, l.Rest[2 * i]); y0 = Math.Min(y0, l.Rest[2 * i + 1]); x1 = Math.Max(x1, l.Rest[2 * i]); y1 = Math.Max(y1, l.Rest[2 * i + 1]); }
                 if (x1 > x0 && y1 > y0) { float m = 0.2f * Math.Max(x1 - x0, y1 - y0); v.X = Math.Max(0, x0 - m); v.Y = Math.Max(0, y0 - m); v.W = Math.Min(rig.Width, x1 + m) - v.X; v.H = Math.Min(rig.Height, y1 + m) - v.Y; v.Scale = Num("size", 300, 8, 8192) / v.W; }
             }
-            var cells = Together(forms.SelectMany(f => Enumerable.Range(0, f.Nodes.Length).Select(n => (f, n))), q =>
+            var cells = Together(forms.SelectMany(f => Enumerable.Range(0, f.Nodes.Length).Where(n => f.Nodes[n] != FormNode.Between).Select(n => (f, n))), q =>
             {
                 var s = Posed(false); SetAll(s, At(q.f, q.n)); s.Settle(); var p = raster.Draw(s, v, bg); if (show != null) Overlay(p, s, v, show); string kind = q.f.Nodes[q.n] == FormNode.Sum ? " (sum)" : q.f.Nodes[q.n] == FormNode.Mirrored ? " (mirrored)" : "";
                 return (q.f, q.n, cell: (Label(At(q.f, q.n)) + kind, p));
@@ -93,7 +95,7 @@ namespace Woora.Cli
             Out(new
             {
                 image = Save(sheet, "forms.png"), size = new[] { sheet.W, sheet.H }, note = "columns: the first control of a form, rows: the second. mirrored and sum are looks that the rig does not write itself. swings: how far, in degrees, the clips and shakes make each chain swing that a form reads",
-                forms = forms.Select(f => new { name = f.Name, by = f.By, at = f.Stops.Take(f.By.Length), written = f.Nodes.Count(n => n == FormNode.Written), mirrored = f.Nodes.Count(n => n == FormNode.Mirrored), sum = f.Nodes.Count(n => n == FormNode.Sum) }),
+                forms = forms.Select(f => new { name = f.Name, by = f.By, at = f.By.Select((_, i) => Written(f, i)), written = f.Nodes.Count(n => n == FormNode.Written), mirrored = f.Nodes.Count(n => n == FormNode.Mirrored), sum = f.Nodes.Count(n => n == FormNode.Sum) }),
                 swings = reach.Select(p => new { name = p.Key.Name, from = R(p.Value.lo), to = R(p.Value.hi) })
             });
             return 0;

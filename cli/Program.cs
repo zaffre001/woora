@@ -277,12 +277,12 @@ Shared options
         {
             foreach (var l in s.Rig.Layers)
             {
-                if (l.Warps.Count > 0 && !warped) continue; var v = s.Vertices(l); int bad = 0; float wx = 0, wy = 0;
+                if (l.Warps.Count > 0 && !warped) continue; var v = s.Vertices(l); int bad = 0; float wx = 0, wy = 0, least = l.Forms.Any(u => u.Fill) ? -0.5f : 0.15f; // shut, the inside of an opening is flat, and that its lines cross is an error already
                 for (int t = 0; t < l.Tris.Length; t += 3)
                 {
                     int a = l.Tris[t], b = l.Tris[t + 1], c = l.Tris[t + 2];
                     float A(float[] p) => (p[2 * b] - p[2 * a]) * (p[2 * c + 1] - p[2 * a + 1]) - (p[2 * b + 1] - p[2 * a + 1]) * (p[2 * c] - p[2 * a]);
-                    float r = A(v) / A(l.Rest); if (r < 0.15f || r > 4) { bad++; wx = l.Rest[2 * a]; wy = l.Rest[2 * a + 1]; }
+                    float r = A(v) / A(l.Rest); if (r < least || r > 4) { bad++; wx = l.Rest[2 * a]; wy = l.Rest[2 * a + 1]; }
                 }
                 if (bad > 0) yield return (l, bad, wx, wy);
             }

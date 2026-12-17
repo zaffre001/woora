@@ -192,7 +192,7 @@ namespace Woora
         bool Name(string name, Node at)
         {
             if (name.Length == 0 || name.Contains(".")) { at.Error($"name \"{name}\" must not be empty or contain a dot"); return false; }
-            if (names.TryGetValue(name, out var other)) { at.Error($"name \"{name}\" is already used at {other.Path}", "bones, helpers, chains, ik, warps, shapes, forms and controls share one set of names"); return false; }
+            if (names.TryGetValue(name, out var other)) { at.Error($"name \"{name}\" is already used at {other.Path}", "bones, helpers, chains, ik, warps, shapes, forms, openings and controls share one set of names"); return false; }
             names[name] = at; return true;
         }
 
@@ -225,6 +225,8 @@ namespace Woora
             foreach (var k in n["controls"].Fields()) ReadControl(k.Key, k.Value);
             foreach (var k in n["forms"].Fields()) ReadForm(k.Key, k.Value);
             n["forms"].Done();
+            foreach (var k in n["openings"].Fields()) ReadOpening(k.Key, k.Value);
+            n["openings"].Done();
             ReadFaces(n["faces"]);
             foreach (var k in n["clips"].Fields()) ReadClip(k.Key, k.Value);
             n["notes"].Str(); // free text for whoever edits the file

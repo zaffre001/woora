@@ -9,6 +9,8 @@ namespace Woora
     public sealed class Form
     {
         public string Name; public int Index;
+        /// <summary>It comes from openings: Points and Move lead from each picture to the lines of the opening, also at 0.</summary>
+        public bool Opening;
         /// <summary>The one or two controls or channels that choose the look, as names and as numbers of Rig.Targets. A chain that is read by how far it swings is called "swing" and its name.</summary>
         public string[] By; internal int[] Target;
         /// <summary>For each of By the chain whose swing is read, or null. Late: there is one, so the look is known only after the bones are posed.</summary>
@@ -24,12 +26,12 @@ namespace Woora
         public float[][] PointMoves;
         public readonly List<int> Bones = new List<int>();
     }
-    public enum FormNode { Rest, Written, Mirrored, Sum }
+    public enum FormNode { Rest, Written, Mirrored, Sum, /** Half way between others, where the lines of an opening turn too far for straight moves. */ Between }
     /// <summary>Lets the place on the grid lag behind its values and overshoot.</summary>
     public sealed class FormSpring { public float Freq, Damping; }
 
     /// <summary>What one form does to one layer or bone: the numbers of the vertices that move, and how far each goes (x, y pairs) at every node. Null where nothing moves.</summary>
-    public sealed class FormUse { public Form Form; public int[] At; public float[][] Move; }
+    public sealed class FormUse { public Form Form; public int[] At; public float[][] Move; /** Lies between the two lines of an opening, so it has no height left when that is shut. */ public bool Fill; }
 
     public sealed partial class Rig
     {
@@ -41,14 +43,7 @@ namespace Woora
         void ReadForm(string name, Node n)
         {
             if (!Name(name, n)) return; int errors = Issues.Count(i => i.Level == "error");
-            var by = n["by"]; var axes = by.IsArr ? by.Items() : new List<Node> { by }; var form = new Form { Name = name };
-            if (!by.Exists) by.Error("by is required: the control or channel that chooses the look, or two of them", "\"by\": [\"turn\", \"nod\"], or { \"swing\": chain } for how far a chain swings");
-            else if (axes.Count == 0 || axes.Count > 2) by.Error($"expected one or two controls or channels, got {axes.Count}", "looks that a third one changes go in a form of their own: forms add up");
-            form.Swings = new Chain[axes.Count]; form.By = axes.Select((a, i) => ReadBy(a, out form.Swings[i])).ToArray(); form.Late = form.Swings.Any(c => c != null); form.Target = axes.Select((a, i) => form.By[i] == null || a.IsObj ? -1 : Target(form.By[i], a)).ToArray(); int wide = Math.Min(2, axes.Count);
-            if (form.By.Length == 2 && form.By[0] != null && form.By[0] == form.By[1]) axes[1].Error($"\"{form.By[1]}\" is there twice");
-
-            var sp = n["spring"];
-            if (sp.Exists) { if (!sp.IsObj) sp.Error("expected { freq, damping }", "{} takes the defaults"); else { form.Spring = new FormSpring { Freq = sp["freq"].Num(3, 0.25f, 12), Damping = sp["damping"].Num(0.5f, 0, 3) }; sp.Done(); } }
+            var form = new Form { Name = name }; int wide = ReadAxes(n, form);
             if (form.Late && n["bones"].Exists) n["bones"].Error("a form that reads a swing cannot move bones: how far a chain swings is known only after every bone has its place", "list the layers instead, or move the bones with a form of their own that reads a control");
 
             // what moves
@@ -88,8 +83,7 @@ namespace Woora
             var keys = new List<FormKey>(); if (!n["keys"].Exists) n["keys"].Error("keys is required: the looks", "[{ \"at\": [12, 0], \"move\": { \"chin\": [8, 0] } }, ...]"); else if (n["keys"].IsArr && n["keys"].Items().Count == 0) n["keys"].Error("keys is empty");
             foreach (var k in n["keys"].Items())
             {
-                var at = k["at"]; float[] a = null; string what = wide == 2 ? $"[{form.By[0]}, {form.By[1]}]" : $"a value of {form.By.FirstOrDefault()}";
-                if (!at.Exists) at.Error($"at is required: {what}"); else if (wide == 2) a = at.Nums(2, what); else a = at.IsArr ? at.Nums(1, what) : new[] { at.Num(0, -1e6f, 1e6f) };
+                var at = k["at"]; var a = ReadAt(at, form, wide);
                 var key = new FormKey { At = k, Points = p.Select(q => new[] { q[0], q[1], 0f, 0f }).ToList() };
                 if (!k["move"].Exists) k["move"].Error("move is required: { point: [dx, dy] }");
                 foreach (var m in k["move"].Fields())
@@ -99,9 +93,7 @@ namespace Woora
                 }
                 k["move"].Done(); k.Done(); if (a == null) continue; key.A = a[0]; key.B = wide == 2 ? a[1] : 0;
                 if (key.A == 0 && key.B == 0) { at.Error("at 0 is the picture as drawn", "change the picture, or give a value other than 0"); continue; }
-                var twin = keys.Find(o => o.A == key.A && o.B == key.B); if (twin != null) { at.Error($"{twin.At.Path} is for the same values"); continue; } keys.Add(key);
-                for (int i = 0; i < wide; i++) if (form.Target[i] >= ChannelCount) { var c = Controls[form.Target[i] - ChannelCount]; if (a[i] < c.Min || a[i] > c.Max) at.Warn($"\"{form.By[i]}\" never reaches {a[i]:0.##}: its range is {c.Min:0.##} to {c.Max:0.##}"); }
-                    else if (form.Swings[i] != null && Math.Abs(a[i]) > 180) at.Warn($"a chain never swings {a[i]:0.##} degrees: its range is -180 to 180");
+                var twin = keys.Find(o => o.A == key.A && o.B == key.B); if (twin != null) { at.Error($"{twin.At.Path} is for the same values"); continue; } keys.Add(key); InRange(at, a, form, wide);
             }
             n.Done(); if (mirror) foreach (var k in keys.ToList()) if (k.A != 0 && !keys.Any(o => o.A == -k.A && o.B == k.B)) keys.Add(new FormKey { A = -k.A, B = k.B, At = k.At, Points = k.Points, Mirrored = true });
             float[] Stops(Func<FormKey, float> of) => keys.Select(of).Append(0).Distinct().OrderBy(v => v).ToArray();
@@ -158,6 +150,30 @@ namespace Woora
                 if (use == null) (layer ? layers[s].at : bones[s - layers.Count].at).Warn($"the form never moves {(layer ? $"layer \"{layers[s].l.Name}\"" : $"\"{bones[s - layers.Count].at.Str()}\"")}: it is farther than {radius:0.#}px from the points that move, or held still", "check the points, use a larger radius, or leave it out");
                 else if (layer) layers[s].l.Forms.Add(use); else { Bones[bones[s - layers.Count].b].Forms.Add(use); form.Bones.Add(bones[s - layers.Count].b); }
             }
+        }
+        /// <summary>by and spring: what chooses the look. Returns how many values that takes.</summary>
+        int ReadAxes(Node n, Form form)
+        {
+            var by = n["by"]; var axes = by.IsArr ? by.Items() : new List<Node> { by };
+            if (!by.Exists) by.Error("by is required: the control or channel that chooses the look, or two of them", "\"by\": [\"turn\", \"nod\"], or { \"swing\": chain } for how far a chain swings");
+            else if (axes.Count == 0 || axes.Count > 2) by.Error($"expected one or two controls or channels, got {axes.Count}", "looks that a third one changes go in a form of their own: forms add up");
+            form.Swings = new Chain[axes.Count]; form.By = axes.Select((a, i) => ReadBy(a, out form.Swings[i])).ToArray(); form.Late = form.Swings.Any(c => c != null); form.Target = axes.Select((a, i) => form.By[i] == null || a.IsObj ? -1 : Target(form.By[i], a)).ToArray(); 
+            if (form.By.Length == 2 && form.By[0] != null && form.By[0] == form.By[1]) axes[1].Error($"\"{form.By[1]}\" is there twice");
+
+            var sp = n["spring"];
+            if (sp.Exists) { if (!sp.IsObj) sp.Error("expected { freq, damping }", "{} takes the defaults"); else { form.Spring = new FormSpring { Freq = sp["freq"].Num(3, 0.25f, 12), Damping = sp["damping"].Num(0.5f, 0, 3) }; sp.Done(); } }
+            return Math.Min(2, axes.Count);
+        }
+        /// <summary>The values that a look is for, or null.</summary>
+        float[] ReadAt(Node at, Form form, int wide)
+        {
+            float[] a = null; string what = wide == 2 ? $"[{form.By[0]}, {form.By[1]}]" : $"a value of {form.By.FirstOrDefault()}";
+            if (!at.Exists) at.Error($"at is required: {what}"); else if (wide == 2) a = at.Nums(2, what); else a = at.IsArr ? at.Nums(1, what) : new[] { at.Num(0, -1e6f, 1e6f) }; return a;
+        }
+        void InRange(Node at, float[] a, Form form, int wide)
+        {
+            for (int i = 0; i < wide; i++) if (form.Target[i] >= ChannelCount) { var c = Controls[form.Target[i] - ChannelCount]; if (a[i] < c.Min || a[i] > c.Max) at.Warn($"\"{form.By[i]}\" never reaches {a[i]:0.##}: its range is {c.Min:0.##} to {c.Max:0.##}"); }
+                else if (form.Swings[i] != null && Math.Abs(a[i]) > 180) at.Warn($"a chain never swings {a[i]:0.##} degrees: its range is -180 to 180");
         }
         /// <summary>One entry of by: the name of a control or channel, or { swing: chain }.</summary>
         string ReadBy(Node n, out Chain swing)

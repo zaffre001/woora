@@ -24,7 +24,7 @@ A runtime that moves a layered 2D picture with bones. Its purpose is to let **an
   "images": "layers",            // folder, relative to this file
   "bones": {...}, "helpers": {...}, "chains": {...}, "layers": [...],
   "ik": {...}, "skins": {...}, "faces": {...}, "areas": {...}, "points": {...},
-  "warps": {...}, "shapes": {...}, "controls": {...}, "forms": {...}, "clips": {...}
+  "warps": {...}, "shapes": {...}, "controls": {...}, "forms": {...}, "openings": {...}, "clips": {...}
 }
 ```
 
@@ -479,6 +479,44 @@ Physics can move a form too, in two ways.
 - `woora forms` also tells how far the clips and shakes make each such chain swing. Write keys for angles that it reaches. To show a look it bends the chain by `.rot` to that angle.
 
 A face that turns: the far cheek and the features go the same way, the near side gets wider, and the outline must go far enough to keep the far eye inside. Move the chin less than the nose. Let the whole head shift a little too (`"drive": { "head.x": 0.35 }`), so that the hair at the back follows.
+
+### 2.13 openings: mouths and eyes that open and shut
+
+A mouth squashed shut as one picture gets thin lines and a flat tongue. An opening takes it apart, as a Live2D mouth is built: **lines that bend but keep their thickness**, a surface between them, and things inside that are uncovered and not squashed.
+
+```jsonc
+"layers": [
+  ...
+  { "name": "mouth open", "bind": "head", "mesh": 2, "hidden": true, ... },        // the dark inside, without an outline
+  { "name": "tongue", "bind": "head", "clip": "mouth open", "hidden": true, ... },
+  { "name": "lip lower", "image": "mouth.png", "bind": "head", "mesh": 1.5, "hidden": true, ... },
+  { "name": "mouth", "bind": "head", "mesh": 1.5, ... }                             // the line of the shut mouth
+],
+"controls": { "talk": { "range": [0, 1], "drive": { "mouth open.alpha": 20, "tongue.alpha": 20, "lip lower.alpha": 20 } } },
+"openings": {
+  "lips": {
+    "by": "talk",                      // one or two controls or channels, such as ["talk", "happy"]
+    "upper": { "mouth": [[829, 561], [842, 563], [854, 561]] },        // layer: where its line runs in that picture, as drawn
+    "lower": { "lip lower": [[829, 561], [842, 563], [854, 561]] },
+    "fill":  { "mouth open": { "upper": [[825, 556], [842, 553], [858, 556]], "lower": [[825, 556], [842, 568], [858, 556]] } },
+    "inside": { "tongue": "lower" },   // goes along with the middle of this line, in one piece
+    "keys": [
+      { "at": 0, "upper": [[829, 561], [842, 563], [854, 561]] },      // one line alone: shut
+      { "at": 1, "upper": [[825, 556], [842, 553], [858, 556]], "lower": [[825, 556], [842, 568], [858, 556]] }
+    ]
+  }
+}
+```
+
+- Two things are said apart: **where a line runs in its own picture**, and, in `keys`, **where the lines of the opening are** at each value. So a lip that is drawn shut goes together with an inside that is drawn open, and it does not matter at which value a picture was drawn.
+- Lines go from left to right as smooth curves. They may have different numbers of points and different lengths: what is at one share of the way across stays there.
+- A layer of `upper` or `lower` bends along its line and gets longer or shorter, never thinner. Draw it as a line alone. What is drawn together with the outline is squashed with it.
+- A layer of `fill` is stretched between the lines. Let it end under the middle of the lines, so that they cover its edge. Shut, it has no height.
+- A layer of `inside` needs `"clip"` with a layer of `fill`. Teeth of the upper jaw go with `"upper"`.
+- `keys` needs one at 0. With two controls a missing combination is the sum of its row and column, as in forms, added up as lines. Between two keys the lines move evenly and keep their thickness, also where they turn a lot. A key in the middle, such as 0.5, gives a mouth that is half open its own shape.
+- `spring` and a `by` that reads a swing work as in forms (2.12), and other forms, shapes and warps of the same layers add up. `woora forms` and `--show forms` show openings too.
+- An eye is the same: the upper lashes are `upper`, the lower ones `lower`, the white is `fill`, and the iris can stay clipped by the white without being listed, so that it keeps its place.
+- A mesh of 1 to 3 px suits a small mouth. `check` warns when a mesh is too coarse for its line or a line is not in its picture.
 
 ### 2.14 faces: expressions by name
 
