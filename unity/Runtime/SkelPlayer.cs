@@ -51,7 +51,7 @@ namespace Skel2D
 
         Skel skel; Atlas sheet; Mesh mesh; bool stale, arranged; Vector3 last; float angle; int side; // where the object was, and how it was turned, when skel was last told
         bool[] drawable, easy, shown;                          // per layer; easy: clipped in the shader, without the stencil
-        Vertex[] verts; int[] tris; Piece[] pieces; Run[] runs; Material[][] lists; int vertCount, triCount, pieceCount, runCount;
+        Vertex[] verts; int[] tris; Piece[] pieces; Run[] runs; Material[][] lists; int vertCount, triCount, pieceCount, runCount, orderSeen;
         Material[] mats; readonly List<(Shader, Texture2D, Use)> held = new List<(Shader, Texture2D, Use)>();
         static readonly VertexAttributeDescriptor[] Format =
         {
@@ -126,13 +126,14 @@ namespace Skel2D
 
         // ---- the mesh ----
 
-        /// <summary>Lays out the layers that are drawn, back to front. Needed only when that set changes.</summary>
+        /// <summary>Lays out the layers that are drawn, back to front. Needed only when that set or their order changes.
+        /// The buffers hold any order: at worst every clipped layer brings its own mask, which Build counts, and needs three runs.</summary>
         void Arrange()
         {
-            vertCount = triCount = pieceCount = runCount = 0; int mask = -1; Run off = default; arranged = true;
-            foreach (var l in skel.Rig.Layers)
+            vertCount = triCount = pieceCount = runCount = 0; int mask = -1; Run off = default; arranged = true; var order = skel.DrawOrder; orderSeen = skel.OrderVersion;
+            for (int i = 0; i < order.Count; i++)
             {
-                if (!shown[l.Index]) continue; var m = l.Clip < 0 ? null : skel.Rig.Layers[l.Clip];
+                var l = skel.Rig.Layers[order[i]]; if (!shown[l.Index]) continue; var m = l.Clip < 0 ? null : skel.Rig.Layers[l.Clip];
                 // A clipped layer is drawn on the mesh of the layer that clips it, and the shader multiplies the two alphas.
                 // That needs a rigid layer on the same page. Any other gets a stencil mask, with a harder edge and three more draw calls.
                 int want = m == null || easy[l.Index] ? -1 : m.Index;
@@ -195,7 +196,7 @@ namespace Skel2D
         public void Draw()
         {
             foreach (var l in skel.Rig.Layers) { bool on = drawable[l.Index] && skel.Alpha(l) > 0; if (on != shown[l.Index]) { shown[l.Index] = on; arranged = false; } } // alpha is 0 for what is not worn, too
-            if (!arranged) Arrange();
+            if (!arranged || orderSeen != skel.OrderVersion) Arrange();
             float k = 1 / pixelsPerUnit, cx = skel.Rig.Width * 0.5f, h = skel.Rig.Height, x0 = float.MaxValue, y0 = x0, x1 = float.MinValue, y1 = x1;
             for (int i = 0; i < pieceCount; i++)
             {

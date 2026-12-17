@@ -130,7 +130,7 @@ namespace Skel2D
         }
     }
 
-    public sealed class Clip { public string Name; public float Length, WindTravel; public bool Loop; public List<Track> Tracks = new List<Track>(); }
+    public sealed partial class Clip { public string Name; public float Length, WindTravel; public bool Loop; public List<Track> Tracks = new List<Track>(); }
 
     public sealed partial class Rig
     {
