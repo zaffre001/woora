@@ -101,7 +101,7 @@ namespace Woora.Cli
                     if (label == "") Pose("at rest", s => { }, wear);
                     foreach (var (name, x) in Ends(b).Union(Ends(a))) if (a.Controls.Any(c => c.Name == name) && b.Controls.Any(c => c.Name == name)) Pose($"controls.{name} {x:0.##}{label}", s => s.Set(name, x), wear);
                 }
-                foreach (var at in Corners(b).Concat(Corners(a)).GroupBy(Label).Select(g => g.First())) if (at.All(p => a.Targets.ContainsKey(p.name) && b.Targets.ContainsKey(p.name))) Pose(Label(at), s => SetAll(s, at), fits[0].wear);
+                foreach (var at in Corners(b).Concat(Corners(a)).GroupBy(Label).Select(g => g.First())) if (at.All(p => Knows(a, p.name) && Knows(b, p.name))) Pose(Label(at), s => SetAll(s, at), fits[0].wear);
                 foreach (var n in b.Shapes.Where(a.Shapes.Contains)) Pose($"shapes.{n} 1", s => s.Set(n, 1), fits[0].wear);
                 foreach (var g in b.SkinGroups) foreach (var o in g.Options) if (o != Usual(g) && oldSkins.Contains(g.Name + "=" + o.Name)) Pose($"skins.{g.Name}={o.Name}", s => s.Wear(g.Name, o.Name), fits[0].wear);
             }
@@ -143,6 +143,8 @@ namespace Woora.Cli
             string Heard(Clip c) => string.Join("\n", c.Events.Select(e => $"{e.Name} {e.Time:R} {(e.Plain ? "" : e.Text == null ? e.Number.ToString("R") : "\"" + e.Text)}")); var events = clipsInBoth.Where(n => Heard(a.Clips[n]) != Heard(b.Clips[n])).Select(n => new { name = n, events = new[] { InfoEvents(a.Clips[n]), InfoEvents(b.Clips[n]) } }).ToArray();
             var marks = scenes.SelectMany(s => s.Marks.Select(m => (m, s.Name))).GroupBy(x => x.m.name).Select(g => { var w = g.OrderByDescending(x => x.m.px).ThenByDescending(x => x.m.turn).First(); return new { name = g.Key, at = w.Name, px = (float?)R(w.m.px), degrees = R(g.Max(x => x.m.turn)) }; })
                 .Concat(b.Areas.Where(y => a.Areas.Any(x => x.Name == y.Name && x.Count != y.Count)).Select(y => new { name = "areas." + y.Name, at = "at rest", px = (float?)null, degrees = 0f })).ToArray();
+            // a look that follows something else, or with another spring, is the same in every still picture
+            string Follows(Form f) => string.Join(", ", f.By) + (f.Spring == null ? "" : $", spring {f.Spring.Freq:0.###} Hz, damping {f.Spring.Damping:0.###}"); var forms = b.Forms.Select(y => (y, x: a.Forms.Find(x => x.Name == y.Name))).Where(p => p.x != null && Follows(p.x) != Follows(p.y)).Select(p => new { name = p.y.Name, follows = new[] { Follows(p.x), Follows(p.y) } }).ToArray();
             const int Most = 8; string image = null; int[] size = null; var show = changed.Where(s => s.Pixels > 0).Take(Most).ToList();
             if (show.Count > 0)
             {
@@ -151,9 +153,9 @@ namespace Woora.Cli
             int[] Canvas(int[] q) => q?.Select((p, i) => (int)MathF.Round(p / v.Scale + (i % 2 == 0 ? v.X : v.Y))).ToArray();
             Out(new
             {
-                same = changed.Count == 0 && swings.Count == 0 && added.Length + removed.Length + pictures.Length + lengths.Length + events.Length + marks.Length == 0, image, size, units = "canvas px, seconds, percent of the picture",
+                same = changed.Count == 0 && swings.Count == 0 && added.Length + removed.Length + pictures.Length + lengths.Length + events.Length + marks.Length + forms.Length == 0, image, size, units = "canvas px, seconds, percent of the picture",
                 note = $"before -> after. changed: pixels that differ at the worst moment, the box around them [left, top, right, bottom], and the layers that moved, farthest first. Pictures are compared at {v.PxW} px wide; clips at {Moments} moments. The picture shows the first {Most} changes: before, after, difference",
-                added, removed, newPictures = pictures, notComparable = layersInBoth.Except(pairs).ToArray(), clipLengths = lengths, events, areasAndPoints = marks,
+                added, removed, newPictures = pictures, notComparable = layersInBoth.Except(pairs).ToArray(), clipLengths = lengths, events, areasAndPoints = marks, forms,
                 changed = changed.Select(s => new { name = s.Name, at = s.Moment == "" ? null : s.Moment, pixels = MathF.Max(s.Pixels == 0 ? 0 : 0.001f, s.Pixels), box = Canvas(s.Box), moved = s.Layers.Take(5).Select(l => new { layer = l.name, px = R(l.px) }), movedLayers = s.Layers.Count }),
                 unchanged = scenes.Where(s => s.Same).Select(s => s.Name).ToArray(), swings, steadyChains = List("clip") == null ? steady : (int?)null
             });

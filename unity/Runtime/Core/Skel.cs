@@ -88,7 +88,6 @@ namespace Woora
                 if (v != 0) foreach (var (ch, g) in c.Drive) { Channels[ch] += v * g; if (ch == Rig.WindChannel) driven += v * g; }
             }
             if (muted) Mute();
-            if (Rig.Forms.Count > 0) PickForms();
         }
         static float Ease(float u) { u = Math.Min(1, Math.Max(0, u)); return u * u * (3 - 2 * u); }
         void Put(int target, float v) { if (target < Rig.ChannelCount) Channels[target] += v; else controls[target - Rig.ChannelCount] += v; }
@@ -112,7 +111,7 @@ namespace Woora
 
         void Pose(bool simulate, float blend)
         {
-            const float Rad = MathF.PI / 180;
+            const float Rad = MathF.PI / 180; if (Rig.Forms.Count > 0) PickForms(false, simulate, blend);
             foreach (int i in Rig.Order)
             {
                 var b = Rig.Bones[i]; int c = i * Rig.PerBone, p = b.Parent;
@@ -134,7 +133,7 @@ namespace Woora
                     {
                         if (!primed) a = target; else if (turn != 0 && Physics == SkelPhysics.Run) a -= turn; // the figure has already turned on screen
                         // only drawn, so that the springs go on underneath
-                        float mix = Physics == SkelPhysics.Off ? 0 : 1 + Math.Min(0, Math.Max(-1, ChainChannel(b, Rig.ChainMix)));
+                        float mix = MixOf(b);
                         if (mix != 1) { a = rigid[i] + mix * (a - rigid[i]); e *= mix; }
                     }
                     rot[i] = a; float s = MathF.Sin(a), k = MathF.Cos(a);
@@ -172,6 +171,7 @@ namespace Woora
                 m.Tx = gx - m.A * b.X - m.C * b.Y; m.Ty = gy - m.B * b.X - m.D * b.Y;
                 World[i] = m;
             }
+            if (lateForms) PickForms(true, simulate, blend);
         }
 
         /// <summary>Move a picture point as the surface of bone b's volume turns and nods.</summary>

@@ -105,6 +105,8 @@ namespace Woora
         }
 
         float ChainChannel(Bone b, int slot) => Channels[b.Chain.First * Rig.PerBone + slot];
+        /// <summary>How much of a chain's physics is drawn.</summary>
+        float MixOf(Bone b) => Physics == SkelPhysics.Off ? 0 : 1 + Math.Min(0, Math.Max(-1, ChainChannel(b, Rig.ChainMix)));
 
         /// <summary>The way a link's tip moves in the world as its angle grows; the link itself points along (ty, -tx).</summary>
         void Way(float a, float dx, float dy, out float tx, out float ty)

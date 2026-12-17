@@ -217,6 +217,7 @@ Shared options
             {
                 var bound = new HashSet<string>(rig.Layers.SelectMany(Bound));
                 foreach (int b in Carriers(rig)) bound.Add(rig.Bones[b].Chain?.Name ?? rig.Bones[b].Name); // the game uses these
+                foreach (var c in Read(rig)) bound.Add(c.Name); // a form does
                 foreach (var c in rig.Chains) if (!bound.Contains(c.Name)) Add("chains." + c.Name, "no layer, area or point is bound to this chain");
                 CheckHelpers(bound, (a, m, h) => Add(a, m, h));
                 // clips and controls are tried in all clothes that bring something, which is only the default outfit when none do
@@ -238,9 +239,9 @@ Shared options
                 Each(fits.SelectMany(fit => ends.Select(c => (fit, c))), (q, add) => { var s = Dressed(q.fit); s.Set(q.c.name, q.c.v); s.Settle(); Folds(s, $"controls.{q.c.name}", $"at {q.c.v}", add); }, q => By(q.fit));
                 Each(fits.SelectMany(fit => rig.Clips.Values.Select(c => (fit, c))), (q, add) =>
                 {
-                    var c = q.c; var s = Dressed(q.fit); s.Play(c.Name); s.Settle(); var first = Points(s, Tracked(s, null)); int n = 24; bool told = false;
+                    var c = q.c; var s = Dressed(q.fit); s.Play(c.Name); s.Settle(); var first = Points(s, Tracked(s, null)).Concat(Springy(s)).ToArray(); int n = 24; bool told = false;
                     for (int f = 1; f <= n; f++) { for (float left = c.Length / n; left > 0; left -= 0.1f) s.Update(Math.Min(0.1f, left)); if (!told) told = Folds(s, $"clips.{c.Name}", $"at {c.Length * f / n:0.##}s", add); }
-                    if (!c.Loop) return; var last = Points(s, Tracked(s, null)); float worst = 0; for (int i = 0; i < first.Length; i++) worst = Math.Max(worst, Dist(first[i], last[i]));
+                    if (!c.Loop) return; var last = Points(s, Tracked(s, null)).Concat(Springy(s)).ToArray(); float worst = 0; for (int i = 0; i < first.Length; i++) worst = Math.Max(worst, Dist(first[i], last[i]));
                     if (worst > 0.5f) add($"clips.{c.Name}", $"the loop does not close: {worst:0.0}px apart", "springs may need more damping");
                 }, q => By(q.fit));
             }

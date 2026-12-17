@@ -10,12 +10,20 @@ namespace Woora.Cli
         /// <summary>The values that show one look of a form.</summary>
         static (string name, float v)[] At(Form f, int node) => f.By.Select((n, i) => (n, f.Stops[i][i == 0 ? node % f.Stops[0].Length : node / f.Stops[0].Length])).ToArray();
         static string Label(IEnumerable<(string name, float v)> at) => string.Join(", ", at.Select(p => $"{p.name} {p.v:0.##}"));
-        static void SetAll(Skel s, IEnumerable<(string name, float v)> at) { foreach (var (n, v) in at) s.Set(n, v); }
+        static void SetAll(Skel s, IEnumerable<(string name, float v)> at)
+        {
+            foreach (var (n, v) in at) if (SwingOf(s.Rig, n) is Chain c) { s.HoldSwing(c, v); s.Set(c.Name + ".rot", v * 2 * c.Count / (c.Count + 1)); } else s.Set(n, v); // bent so that its links turn this far on average
+        }
+        /// <summary>The chain whose swing a form calls by this name, or null.</summary>
+        static Chain SwingOf(Rig r, string name) => r.Targets.ContainsKey(name) ? null : r.Forms.SelectMany(f => f.By.Zip(f.Swings, (n, c) => (n, c))).FirstOrDefault(p => p.n == name).c;
+        static bool Knows(Rig r, string name) => r.Targets.ContainsKey(name) || SwingOf(r, name) != null;
 
-        /// <summary>The outermost looks where both controls of a form are away from 0, which no single control shows.</summary>
+        /// <summary>The outermost looks that no single control shows: where both controls of a form are away from 0, and those of a swing.</summary>
         internal static IEnumerable<(string name, float v)[]> Corners(Rig r)
         {
             var seen = new HashSet<string>();
+            foreach (var f in r.Forms) for (int i = 0; i < f.By.Length; i++) if (f.Swings[i] != null)
+                foreach (float v in new[] { f.Stops[i][0], f.Stops[i].Last() }) if (v != 0) { var at = new[] { (f.By[i], v) }; if (seen.Add(Label(at))) yield return at; }
             foreach (var f in r.Forms.Where(f => f.By.Length == 2))
                 foreach (float b in new[] { f.Stops[1][0], f.Stops[1].Last() }) foreach (float a in new[] { f.Stops[0][0], f.Stops[0].Last() })
                     if (a != 0 && b != 0) { var at = new[] { (f.By[0], a), (f.By[1], b) }; if (seen.Add(Label(at))) yield return at; }
@@ -23,8 +31,28 @@ namespace Woora.Cli
 
         static IEnumerable<object> InfoForms() => rig.Forms.Select(f => new
         {
-            name = f.Name, by = f.By, at = f.Stops.Take(f.By.Length), layers = rig.Layers.Where(l => l.Forms.Any(u => u.Form == f)).Select(l => l.Name), bones = f.Bones.Select(b => rig.Bones[b].Chain?.Name ?? rig.Bones[b].Name), points = f.PointNames
+            name = f.Name, by = f.By, at = f.Stops.Take(f.By.Length), spring = f.Spring == null ? null : new { freq = f.Spring.Freq, damping = f.Spring.Damping }, layers = rig.Layers.Where(l => l.Forms.Any(u => u.Form == f)).Select(l => l.Name), bones = f.Bones.Select(b => rig.Bones[b].Chain?.Name ?? rig.Bones[b].Name), points = f.PointNames
         });
+
+        static List<Chain> Read(Rig r) => r.Forms.SelectMany(f => f.Swings).Where(c => c != null).Distinct().ToList();
+        /// <summary>How far each chain that a form reads swings to either side, in any clip and in the shakes of a figure at rest, in all clothes worth trying.</summary>
+        static Dictionary<Chain, (float lo, float hi)> Reach()
+        {
+            var chains = Read(rig); var o = chains.ToDictionary(c => c, c => (lo: 0f, hi: 0f)); if (chains.Count == 0) return o;
+            var found = Together(Fittings().SelectMany(fit => rig.Clips.Values.Select(c => (fit, c, p: (Impulse)null)).Concat(Impulses.Select(p => (fit, c: (Clip)null, p)))), q =>
+            {
+                var s = Dressed(q.fit); if (q.c != null) s.Play(q.c.Name); s.Settle(); var far = new (float lo, float hi)[chains.Count];
+                for (int n = 1, all = (int)((q.c != null ? q.c.Length : q.p.Seconds + 2) / Skel.Step); n <= all; n++)
+                {
+                    if (q.c != null) s.Update(Skel.Step); else Push(s, q.p, n);
+                    for (int i = 0; i < far.Length; i++) { float v = s.SwingOf(chains[i]); far[i] = (Math.Min(far[i].lo, v), Math.Max(far[i].hi, v)); }
+                }
+                return far;
+            });
+            for (int i = 0; i < chains.Count; i++) o[chains[i]] = (found.Min(f => f[i].lo), found.Max(f => f[i].hi)); return o;
+        }
+        /// <summary>The points of forms that a spring or a swing moves, which have to close a loop too.</summary>
+        static float[][] Springy(Skel s) => rig.Forms.Where(f => f.Spring != null || f.Late).SelectMany(f => Enumerable.Range(0, f.Points.Length).Select(i => { s.FormPoint(f, i, out var x, out var y); return new[] { x, y }; })).ToArray();
 
         /// <summary>add(path, message, hint)</summary>
         static void CheckForms(Action<string, string, string> add)
@@ -36,6 +64,12 @@ namespace Woora.Cli
                     var s = new Skel(rig); SetAll(s, at); s.Settle();
                     foreach (var (l, bad, x, y) in Folded(s)) if (l.Forms.Any(u => u.Form == f))
                         add("forms." + f.Name, $"layer \"{l.Name}\" folds or tears at {Label(at)}: {bad} triangles, near ({x:0}, {y:0})", f.Nodes[n] == FormNode.Sum ? "this look is the sum of its row and its column; write a key for it" : "move less, or use a larger radius");
+                }
+            var reach = Reach();
+            foreach (var f in rig.Forms) for (int i = 0; i < f.By.Length; i++) if (f.Swings[i] != null) foreach (int side in new[] { -1, 1 })
+                {
+                    float far = side < 0 ? reach[f.Swings[i]].lo : reach[f.Swings[i]].hi; var never = f.Stops[i].Where(v => v * side > 0 && far / v < 0.5f).Select(v => $"{v:0.##}").ToList();
+                    if (never.Count > 0) add($"forms.{f.Name}.keys", $"the chain \"{f.Swings[i].Name}\" never swings half way to {string.Join(", ", never)}: it gets to {far:0.#} degrees in the clips and shakes", "write keys for smaller angles, or let the chain swing more");
                 }
         }
 
@@ -54,11 +88,13 @@ namespace Woora.Cli
                 var s = Posed(false); SetAll(s, At(q.f, q.n)); s.Settle(); var p = raster.Draw(s, v, bg); if (show != null) Overlay(p, s, v, show); string kind = q.f.Nodes[q.n] == FormNode.Sum ? " (sum)" : q.f.Nodes[q.n] == FormNode.Mirrored ? " (mirrored)" : "";
                 return (q.f, q.n, cell: (Label(At(q.f, q.n)) + kind, p));
             });
+            var reach = Reach();
             var sheet = Contact(cells.GroupBy(c => (c.f, c.n / c.f.Stops[0].Length)).Select(g => g.Select(c => c.cell).ToList()).ToList(), v.PxW, v.PxH);
             Out(new
             {
-                image = Save(sheet, "forms.png"), size = new[] { sheet.W, sheet.H }, note = "columns: the first control of a form, rows: the second. mirrored and sum are looks that the rig does not write itself",
-                forms = forms.Select(f => new { name = f.Name, by = f.By, at = f.Stops.Take(f.By.Length), written = f.Nodes.Count(n => n == FormNode.Written), mirrored = f.Nodes.Count(n => n == FormNode.Mirrored), sum = f.Nodes.Count(n => n == FormNode.Sum) })
+                image = Save(sheet, "forms.png"), size = new[] { sheet.W, sheet.H }, note = "columns: the first control of a form, rows: the second. mirrored and sum are looks that the rig does not write itself. swings: how far, in degrees, the clips and shakes make each chain swing that a form reads",
+                forms = forms.Select(f => new { name = f.Name, by = f.By, at = f.Stops.Take(f.By.Length), written = f.Nodes.Count(n => n == FormNode.Written), mirrored = f.Nodes.Count(n => n == FormNode.Mirrored), sum = f.Nodes.Count(n => n == FormNode.Sum) }),
+                swings = reach.Select(p => new { name = p.Key.Name, from = R(p.Value.lo), to = R(p.Value.hi) })
             });
             return 0;
         }

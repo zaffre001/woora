@@ -424,6 +424,25 @@ Writes how the picture looks at chosen values of a control, as with the key form
 - Several forms, shapes and warps that move the same place add up. If the bone has a `volume`, its push is added on top. For full control leave the volume out, or give the layers `"depth": { "offset": 0, "dome": 0 }`.
 - Up to 256 points and 81 looks in one form. `woora forms` draws all looks on their grid, and `view --show forms` the points.
 
+Physics can move a form too, in two ways.
+
+```jsonc
+"bangs look": {
+  "by": [{ "swing": "bangs" }, "nod"],         // how far the chain "bangs" swings. Alone it is "by": { "swing": "bangs" }
+  "spring": { "freq": 3, "damping": 0.5 },     // optional, for any form: lag behind the values of by and overshoot a little
+  "layers": ["hair front"], "points": { "tips": [841, 510] },
+  "keys": [{ "at": [8, 0], "move": { "tips": [-6, 2] } }, { "at": [-8, 0], "move": { "tips": [6, 2] } }]
+}
+```
+
+- **swing** is in degrees, clockwise as for `rot`: a hanging lock whose tip goes left on the screen swings by +. It is the turn of each link away from where the stiff chain would have it, averaged as directions. For a chain drawn straight that is how far the line from root to tip has turned. It is -180 to 180, and past a half turn it comes in from the other side.
+- The stiff chain follows its parent and bends by `.rot`, so neither of these is a swing. Wind, gravity, inertia and `hang` are: a lock that hangs straight down from a head tilted by 10 swings by -10.
+- It is read from the pose after physics, as it is drawn. So `mix` -0.5 halves it, and it is 0 with `mix` -1, with physics Off, and while the chain is off in the current outfit. It is not the channel `bangs.swing`, which makes the chain swing more or less.
+- A form that reads a swing cannot list `bones`, as they are posed before the chain swings.
+- **spring**: `freq` (0.25 to 12 Hz, default 3) and `damping` (0 to 3, default 0.5) mean the same as in chains. Both values of `by` get the spring. Overshoot past the last key keeps the look of that key. Bones in `bones` lag along with the picture.
+- `Settle` and `ResetPhysics` settle it as they do the springs of chains. With physics Hold it stays as far from the value as it is, and with Off it follows at once. Moving or turning the whole figure reaches it only through a chain that it reads, and a change of clothes does not set it off.
+- `woora forms` also tells how far the clips and shakes make each such chain swing. Write keys for angles that it reaches. To show a look it bends the chain by `.rot` to that angle.
+
 A face that turns: the far cheek and the features go the same way, the near side gets wider, and the outline must go far enough to keep the far eye inside. Move the chin less than the nose. Let the whole head shift a little too (`"drive": { "head.x": 0.35 }`), so that the hair at the back follows.
 
 ## 3. Order of computation
@@ -431,12 +450,13 @@ A face that turns: the far cheek and the features go the same way, the near side
 Each step (1/120 s) does the following.
 
 1. Evaluates the clips to get the values of controls and channels. On each lane the clips that are changing over are blended, and the lanes are stacked from the lowest up. Whatever is off in the current outfit loses its channel values.
-2. Finds where each form is on its grid, then computes bone matrices, parents first. A form first moves the pivots it lists. If the parent has a volume, the child's pivot is pushed along with it.
+2. Finds where each form is on its grid, taking one step of its `spring` if it has one, then computes bone matrices, parents first. A form first moves the pivots it lists. If the parent has a volume, the child's pivot is pushed along with it.
    A helper is computed after every bone it follows. The order is: position and scale of `react` → `bend` → `place` → `spring` → `rotate` → `aim` → angle of `react` and its own `rot`.
 3. For an IK limb, computes the target first, then the angles and the lengthening of both bones together when the first bone's turn comes. Children of a lengthened bone inherit its position but not its size.
 4. Integrates the angle and length of every chain bone. The target angle is `(1 − hang) × parent angle − hang × figure angle + rot`, and the pivot's velocity and acceleration, wind and gravity come in as forces. Length is the same spring under the force along the link. Wind and gravity are relative to the screen. Forces are divided by the **length of the whole chain**, not of the link; divided by the link, they would be amplified like a whip toward the tip. Anything too stiff or too strong to follow in one step is weakened while keeping its resting place, so no allowed value diverges.
+5. Takes the step of the springs of forms that read a swing, now that the chains have their place.
 
-When drawing, the position of each vertex is found in the order **warps, shapes and forms → volume push → weighted sum of bones**.
+When drawing, the position of each vertex is found in the order **warps, shapes and forms → volume push → weighted sum of bones**. Springs, also those of forms, are drawn between their last two steps, and a form without a spring reads the swing of the chain as it is drawn.
 
 Chains and soft masses switched on by a change of clothes are placed at rest in that pose before the next step begins.
 
@@ -515,7 +535,7 @@ When the object is moved or turned, hair lags, then hangs toward the bottom of t
 | `woora info rig.json` | summarises names, channels and ranges |
 | `woora view rig.json --set head.turn=12 --show bones,grid` | draws one pose |
 | `woora range rig.json` | draws each control, and each shape that no control moves, at minimum, middle and maximum in one picture |
-| `woora forms rig.json` | draws every look of each form on its grid, and tells which ones are written, mirrored or a sum |
+| `woora forms rig.json` | draws every look of each form on its grid, and tells which ones are written, mirrored or a sum, and how far the chains swing that a form reads |
 | `woora sheet rig.json --clip idle --frames 12` | lays a clip out in one picture |
 | `woora trace rig.json --clip idle` | gives the range, speed and loop seam of bone tips as numbers and a picture of their paths |
 | `woora shake rig.json` | moves the whole figure and gives the response of the hair as numbers and a picture |
@@ -527,13 +547,14 @@ Every command that draws accepts `--wear outfit=casual,hat=none`. `--show ik` ma
 
 Commands that use a clip accept `--over wave,nod:add` for clips on lanes 1, 2 and so on. `view --hit 320,160` names the area at that place. `trace` and `info` give the times of events; `info` also gives the times of `order` keys and the `with` of each option.
 
-`review` is the quickest way to look at a whole rig. Its picture shows the rest pose, every control at both ends, each shape that no control moves, the corners of forms with two controls, the peak of each shake and eight moments of every clip. The report has the issues of `check`, the points that move most in each clip, and for each chain the shake that moves it most. It looks at one outfit: choose it with `--wear`. `notWorn` names chains that move only in other clothes. Narrow it with `--clip idle,wave`. Use the single commands to look closer.
+`review` is the quickest way to look at a whole rig. Its picture shows the rest pose, every control at both ends, each shape that no control moves, the corners of forms with two controls, the outermost looks of a swing, the peak of each shake and eight moments of every clip. The report has the issues of `check`, the points that move most in each clip, and for each chain the shake that moves it most. It looks at one outfit: choose it with `--wear`. `notWorn` names chains that move only in other clothes. Narrow it with `--clip idle,wave`. Use the single commands to look closer.
 
 `diff` compares two rigs with the same canvas at rest, with every control at both ends, in every outfit, and at 24 moments of every clip. Controls, clips and shakes are also tried in the clothes that have a `with`. The same rig always moves the same way, so every difference comes from the edit.
 
 - `changed`: poses and clips that differ, with the worst moment, the share of pixels, the box around them, and the layers that moved and how far (px). `unchanged` lists the rest
 - `swings`: chains that answer a shake differently, as [before, after]
 - `events`, `areasAndPoints`: events, areas and attachment points that differ. The pictures do not show them, so a pose can be under `unchanged` all the same
+- `forms`: forms that now follow something else or have another `spring`, as [before, after]
 - `added`, `removed`, `newPictures`, `clipLengths`: what is in only one of the rigs, layers with another picture, and clips that have another length or loop differently
 - `notComparable`: layers whose mesh changed, so only their pixels are compared
 - A layer counts as moved from 0.05 px, and a pixel as different from 3 steps of 255. Things that happen only between the 24 moments can be missed
@@ -555,7 +576,7 @@ Rigging problems that `check` finds: loops that do not close, layers that fold o
 - `order`: a key with the same order as the one before it, one that is always the original order, and a layer behind the one that cuts it
 - `areas`: areas off the canvas and outlines that cross themselves
 - `shapes`: those that fold at 1, that move nothing, that push farther than their points, and points closer together than the mesh
-- `forms`: looks that fold (also those that are a sum), keys that their control never reaches, layers that the form never moves, and points closer together than the mesh
+- `forms`: looks that fold (also those that are a sum), keys that their control never reaches, keys for a swing that no clip and no shake gets half way to, layers that the form never moves, and points closer together than the mesh
 - `with`: outfits in which a layer shows while the bone that moves it is off. Clips and controls are also tried in the clothes that have a `with`
 
 The examples are `examples/claude` (one clip for each big feature, on one picture), `danmu` (physics, outfits, and helpers for brows, shoulders, collar and sleeves), `examples/walker` (walking with IK), `examples/bear` (helpers) and `examples/robot` (lanes, events, drawing order, areas and points, outfits with bones, arms that lengthen, and shapes).
