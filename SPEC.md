@@ -741,9 +741,9 @@ When the object is moved or turned, hair lags, then hangs toward the bottom of t
 
 ### Godot
 
-`godot/addons/woora` is a GDExtension: the same core, compiled ahead of time to a native library, and a node, `WooraPlayer`. It works in the standard edition of Godot, without .NET. Tested with Godot 4.7.2 on an Apple Silicon Mac, with the Forward+, Mobile and Compatibility renderers; it asks for 4.4 or newer. Exports to the web are not supported, and neither are phones.
+`godot/addons/woora` is a GDExtension: the same core, compiled ahead of time to a native library, and a node, `WooraPlayer`. It works in the standard edition of Godot, without .NET. Tested with Godot 4.7.2 on an Apple Silicon Mac, with the Forward+, Mobile and Compatibility renderers, and on Linux (x64) with Compatibility. It asks for 4.4 or newer; in 4.4.1 the calls were tried, but not the pictures. Exports to the web are not supported, and neither are phones.
 
-1. Run `godot/build.sh`. It needs the .NET 10 SDK and a C toolchain, builds for the computer it runs on, and the first time downloads Microsoft's ahead-of-time compiler from NuGet. Windows, Linux and Intel Macs have not been tested.
+1. Run `godot/build.sh`. It needs the .NET 10 SDK and a C toolchain, builds for the computer it runs on, and the first time downloads Microsoft's ahead-of-time compiler from NuGet. GitHub Actions builds it for Windows and Intel Macs too, but nobody has looked at the pictures there.
 2. Copy `godot/addons/woora` into the `addons` folder of the project, and `rig.json` with the output of `woora atlas rig.json -o <that folder>` beside it. The layer pictures are not needed.
 3. Add a `WooraPlayer` node and choose `rig.json` as its `rig`. `atlas` is needed only when `atlas.json` is somewhere else. For sharp pictures when the figure is drawn small, switch on mipmaps in the import settings of the atlas page.
 

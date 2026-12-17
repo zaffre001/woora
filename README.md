@@ -140,7 +140,7 @@ player.Wear("outfit", "navy");
 
 ## Godot
 
-A GDExtension for the standard edition of Godot, without .NET. It is new, has to be built, and has been tested only with Godot 4.7.2 on an Apple Silicon Mac. It does not export to the web.
+A GDExtension for the standard edition of Godot, without .NET. It is new, has to be built, and has been tested with Godot 4.7.2 on an Apple Silicon Mac and on Linux (x64). It does not export to the web.
 
 1. Run `godot/build.sh`. It needs the [.NET 10 SDK](https://dotnet.microsoft.com/download) and a C toolchain.
 2. Copy `godot/addons/woora` into your project's `addons`, then `rig.json` and the output of `./woora atlas rig.json` into one folder of the project.

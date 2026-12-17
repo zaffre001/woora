@@ -37,7 +37,8 @@ jobs:
         run: |
           for V in $GODOT_VERSION $GODOT_OLDEST; do
             curl -fsSL -o godot.zip "https://github.com/godotengine/godot-builds/releases/download/$V-stable/Godot_v$V-stable_${{ matrix.godot }}.zip"
-            mkdir -p "$RUNNER_TEMP/godot-$V"; unzip -q godot.zip -d "$RUNNER_TEMP/godot-$V"; rm godot.zip
+            to="$RUNNER_TEMP/godot-$V"; mkdir -p "$to"
+            if command -v unzip >/dev/null; then unzip -q godot.zip -d "$to"; else 7z x -y -o"$to" godot.zip >/dev/null; fi; rm godot.zip # Windows has only 7z
             echo "GODOT_$([ $V = $GODOT_VERSION ] && echo NEW || echo OLD)=$RUNNER_TEMP/godot-$V/${{ matrix.exe }}" >> "$GITHUB_ENV"
           done
       - name: Try the calls
