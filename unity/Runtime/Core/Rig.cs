@@ -197,7 +197,7 @@ namespace Skel2D
             FitBends(); ReadSkins(n["skins"]);
             var warps = n["warps"].Fields().ToList();
             foreach (var w in warps) if (Name(w.Key, w.Value)) Warps.Add(w.Key);
-            BuildTargets();
+            NameShapes(n); BuildTargets(); ReadShapes(n); ReadAreas(n);
             foreach (var w in warps) if (Warps.Contains(w.Key)) ReadWarp(w.Key, w.Value);
             foreach (var k in n["controls"].Fields()) ReadControl(k.Key, k.Value);
             foreach (var k in n["clips"].Fields()) ReadClip(k.Key, k.Value);
@@ -422,6 +422,7 @@ namespace Skel2D
             foreach (var h in Helpers) foreach (string c in HelperChannels(h).Skip(5)) Targets[Bones[h.Bone].Name + "." + c] = h.Bone * PerBone + (c == "mix" ? HelperMix : HelperSwing);
             int at = Bones.Count * PerBone;
             foreach (var w in Warps) Targets[w] = at++;
+            foreach (var w in Shapes) Targets[w] = at++;
             foreach (var l in Layers) { l.AlphaChannel = at; Targets[l.Name + ".alpha"] = at++; }
             foreach (var k in Iks) { k.MixChannel = at; Targets[k.Name + ".mix"] = at++; }
             WindChannel = at; Targets["wind"] = at++; GravityChannel = at; Targets["gravity"] = at++;
@@ -525,7 +526,7 @@ namespace Skel2D
                 int t = Target(f.Key, f.Value); var tr = new Track { Name = f.Key, Target = t };
                 ReadTrack(tr, f.Value, c); if (t >= 0) c.Tracks.Add(tr);
             }
-            n.Done(); Clips[name] = c;
+            ReadEvents(c, n); ReadOrder(c, n); n.Done(); Clips[name] = c;
         }
 
         static void ReadTrack(Track t, Node n, Clip c)

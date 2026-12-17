@@ -27,8 +27,6 @@ namespace Skel2D
         readonly float[][] verts; readonly bool[] dirty;
         bool primed; float carry, driven;                      // driven: wind coming from controls
 
-        Clip clip, from; float time, fromTime, fade, fadeLength;
-
         public Skel(Rig rig)
         {
             if (!rig.Ok) throw new InvalidOperationException("the rig has errors:\n" + string.Join("\n", rig.Issues));
@@ -37,21 +35,10 @@ namespace Skel2D
             manual = new float[rig.ChannelCount + rig.Controls.Count];
             rot = new float[n];
             sinT = new float[n]; cosT = new float[n]; sinN = new float[n]; cosN = new float[n];
-            StartPhysics(); StartIk(); StartHelpers(); StartSkins();
+            StartPhysics(); StartIk(); StartHelpers(); StartSkins(); StartOrder(); StartAreas();
             verts = new float[rig.Layers.Count][]; dirty = new bool[verts.Length];
             for (int i = 0; i < verts.Length; i++) verts[i] = new float[2 * rig.Layers[i].Count];
             Refresh();
-        }
-
-        public string Playing => clip?.Name;
-        public float Time => time;
-
-        /// <summary>Start a clip, blending from the current one over fadeSeconds.</summary>
-        public void Play(string name, float fadeSeconds = 0)
-        {
-            if (!Rig.Clips.TryGetValue(name, out var c)) throw new ArgumentException($"no clip named \"{name}\". {Names.Hint(name, Rig.Clips.Keys)}");
-            if (clip != null && fadeSeconds > 0) { from = clip; fromTime = time; fade = fadeLength = fadeSeconds; } else { from = null; fade = 0; }
-            clip = c; time = 0;
         }
 
         /// <summary>Hold a control or channel at a value, added on top of the clip. 0 releases it.</summary>
@@ -66,10 +53,11 @@ namespace Skel2D
         public void Settle(float at = 0, float seconds = 0)
         {
             Land(); primed = false; carry = 0; Array.Clear(angle, 0, angle.Length); Array.Clear(speed, 0, speed.Length);
-            if (seconds <= 0) seconds = clip == null ? 6 : clip.Loop ? clip.Length * MathF.Ceiling(Math.Max(8, 2 * clip.Length) / clip.Length) : 4;
+            var lead = Lead; if (lead != null) { lead.Fade = 0; voices.RemoveRange(1, voices.Count - 1); } // a jump does not stop half way between two clips
+            bool loop = lead != null && lead.Clip.Loop; if (seconds <= 0) seconds = lead == null ? 6 : loop ? lead.Clip.Length * MathF.Ceiling(Math.Max(8, 2 * lead.Clip.Length) / lead.Clip.Length) : 4;
             int n = (int)MathF.Round(seconds / Step);
-            var was = Release(); for (int i = n; i > 0; i--) { time = clip != null && clip.Loop ? at - (i - 1) * Step : at; Simulate(); } Physics = was;
-            time = at; Refresh();
+            var was = Release(); for (int i = n; i > 0; i--) { if (lead != null) lead.Time = loop ? at - (i - 1) * Step : at; Simulate(); } Physics = was;
+            if (lead != null) lead.Time = at; Refresh();
         }
 
         public void Update(float dt)
@@ -79,12 +67,11 @@ namespace Skel2D
             for (int left = (int)((carry + 1e-6f) / Step); left > 0; left--)
             {
                 originX += pushX / left; originY += pushY / left; pushX -= pushX / left; pushY -= pushY / left;
-                StepTurn(); carry -= Step; time += Step;
-                if (from != null) { fromTime += Step; fade -= Step; if (fade <= 0) from = null; }
+                StepTurn(); carry -= Step; StepVoices();
                 Simulate();
             }
             if (carry < 0) carry = 0;
-            if (clip != null && clip.Loop && time >= clip.Length && from == null) time -= clip.Length * MathF.Floor(time / clip.Length);
+            foreach (var v in voices) if (v.Clip.Loop && v.Time >= v.Clip.Length) v.Time -= v.Clip.Length * MathF.Floor(v.Time / v.Clip.Length);
             Refresh();
         }
 
@@ -93,9 +80,7 @@ namespace Skel2D
         void Evaluate(float ahead)
         {
             Array.Clear(Channels, 0, Channels.Length); Array.Clear(controls, 0, controls.Length);
-            float w = from == null ? 1 : 1 - Ease(Math.Max(0, fade - ahead) / fadeLength);
-            if (clip != null) Mix(clip, time + ahead, w);
-            if (from != null) Mix(from, fromTime + ahead, 1 - w);
+            MixVoices(ahead);
             for (int i = 0; i < manual.Length; i++) if (manual[i] != 0) Put(i, manual[i]);
             driven = 0;
             for (int i = 0; i < controls.Length; i++)
@@ -105,22 +90,12 @@ namespace Skel2D
             }
         }
         static float Ease(float u) { u = Math.Min(1, Math.Max(0, u)); return u * u * (3 - 2 * u); }
-        void Mix(Clip c, float t, float w) { foreach (var tr in c.Tracks) Put(tr.Target, w * tr.Eval(t, c.Length, c.Loop)); }
         void Put(int target, float v) { if (target < Rig.ChannelCount) Channels[target] += v; else controls[target - Rig.ChannelCount] += v; }
 
         /// <summary>Wind at a place: the same gust arrives later further to the right and nearer the tip.</summary>
         float Wind(float x, float lag)
         {
-            float v = manual[Rig.WindChannel] + driven; if (clip == null) return v;
-            float w = from == null ? 1 : 1 - Ease(fade / fadeLength);
-            v += w * WindOf(clip, time, x, lag); if (from != null) v += (1 - w) * WindOf(from, fromTime, x, lag);
-            return v;
-        }
-        float WindOf(Clip c, float t, float x, float lag)
-        {
-            float v = 0; t -= c.WindTravel * (x / Rig.Width - 0.5f) + lag;
-            foreach (var tr in c.Tracks) if (tr.Target == Rig.WindChannel) v += tr.Eval(t, c.Length, c.Loop);
-            return v;
+            return manual[Rig.WindChannel] + driven + WindOfVoices(x, lag);
         }
 
         void Simulate() { Array.Copy(angle, prevAngle, angle.Length); Array.Copy(stretch, prevStretch, stretch.Length); Array.Copy(softX, prevSoftX, softX.Length); Array.Copy(softY, prevSoftY, softY.Length); Evaluate(0); Pose(true, 1); primed = true; }
@@ -129,7 +104,7 @@ namespace Skel2D
         void Refresh()
         {
             Evaluate(carry); Pose(false, primed ? carry / Step : 1);
-            for (int i = 0; i < dirty.Length; i++) dirty[i] = true;
+            for (int i = 0; i < dirty.Length; i++) dirty[i] = true; PickOrder();
         }
 
         void Pose(bool simulate, float blend)
