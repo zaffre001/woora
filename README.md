@@ -126,7 +126,7 @@ A rig looks like this:
 1. Add this line to the `dependencies` in `Packages/manifest.json`. Unity needs [git](https://git-scm.com) on the computer to fetch it.
 
    ```json
-   "com.woora.runtime": "https://github.com/zaffre001/woora.git?path=/unity#v0.1.1",
+   "com.woora.runtime": "https://github.com/zaffre001/woora.git?path=/unity#v0.2.0",
    ```
 
 2. Copy `rig.json` and its layer folder into `Assets`.
@@ -173,7 +173,7 @@ In the demo that follows your face, the video stays in the page. The face tracke
 
 It fits if an agent does your rigging, you want rigs you can read and diff, and you ship to Unity, Godot or the web.
 
-Look elsewhere if you want to animate by hand in an editor, need to open or export Spine or Live2D files (woora does neither), or play animations in another engine. [Rigby2D](https://github.com/jaisurya-dev-art/rigby2d), [Rev2D](https://github.com/RevStudio/Rev2D), [Iki](https://github.com/zeikar/iki) and [Inochi2D](https://github.com/Inochi2D/inochi2d) are open-source projects that cover those cases.
+Look elsewhere if you want to animate by hand in an editor, need to export Spine files or open Live2D ones (woora only reads Spine exports, once, to turn them into rigs), or play animations in another engine. [Rigby2D](https://github.com/jaisurya-dev-art/rigby2d), [Rev2D](https://github.com/RevStudio/Rev2D), [Iki](https://github.com/zeikar/iki) and [Inochi2D](https://github.com/Inochi2D/inochi2d) are open-source projects that cover those cases.
 
 ## Status
 
