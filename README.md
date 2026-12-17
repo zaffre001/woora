@@ -7,6 +7,8 @@ Rig and animate a layered 2D character (PSD or PNG) with Claude Code, Codex or a
 The agent writes one text file, runs commands and checks the result in images and numbers.
 There is no editor for people. The same C# core draws on the command line and plays in Unity.
 
+**[Try it in the browser](https://zaffre001.github.io/woora/demo/)**, or let the figure [follow your face](https://zaffre001.github.io/woora/demo/face.html) with the webcam. The video stays in the page.
+
 *Woora is from 裏 (ura), the lining hidden inside a garment that gives it its shape.*
 
 ## What it does
@@ -136,6 +138,7 @@ player.Wear("outfit", "navy");
 ```bash
 web/build.sh             # needs the .NET 10 SDK and `dotnet workload install wasm-tools`
 python3 web/serve.py     # shows the demo to this computer and, over https, to phones in the same network
+web/publish.sh           # puts the demo on the GitHub Pages of your own copy
 ```
 
 ```js
