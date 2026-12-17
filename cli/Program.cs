@@ -6,6 +6,7 @@ using System.Globalization;
 using System.IO;
 using System.Linq;
 using System.Text;
+using System.Threading.Tasks;
 
 namespace Woora.Cli
 {
@@ -16,6 +17,9 @@ namespace Woora.Cli
         const string Help = @"woora <command> <rig.json> [options]
 
   import <file.psd | folder of PNGs> -o <folder>   write layer PNGs and a starter rig
+  review <rig>  [--clip a,b]                       check, range, sheet, trace and shake in one go: one report, one
+                                                   picture -> review.png
+  diff   <before> <after>  [--clip a,b]            what looks or moves differently, and what does not -> diff.png
   check  <rig>                                     format errors and rigging problems
   info   <rig>                                     names, channels, ranges
   view   <rig>  [--set a=1,b=2] [--clip c --t s]   one pose            -> view.png
@@ -32,7 +36,7 @@ namespace Woora.Cli
 Shared options
   -o <path>            output file
   --crop x,y,w,h       part of the canvas, in picture pixels
-  --size <px>          output width (per cell for range, sheet, shake and looks)
+  --size <px>          output width (per cell for review, diff, range, sheet, shake and looks)
   --bg <rrggbb|none>   background, default ffffff
   --layers a,b         draw only these layers      --hide a,b   leave these out
   --wear outfit=casual,hat=none                    what to wear
@@ -74,7 +78,9 @@ Shared options
                     case "video": return Video(pos[1]);
                     case "looks": return Looks(pos[1]);
                     case "atlas": return AtlasCmd(pos[1]);
-                    default: throw new Fail($"unknown command \"{pos[0]}\". {Names.Hint(pos[0], new[] { "import", "check", "info", "view", "range", "sheet", "trace", "shake", "video", "looks", "atlas" })}");
+                    case "review": return Review(pos[1]);
+                    case "diff": if (pos.Count < 3) throw new Fail("diff needs two rigs: the one before and the one after"); return Diff(pos[1], pos[2]);
+                    default: throw new Fail($"unknown command \"{pos[0]}\". {Names.Hint(pos[0], new[] { "import", "check", "info", "view", "range", "sheet", "trace", "shake", "video", "looks", "atlas", "review", "diff" })}");
                 }
             }
             catch (Exception e) when (e is Fail || e is ArgumentException || e is IOException || e is InvalidDataException || e is UnauthorizedAccessException) { Out(new { error = e.Message }); return 1; }
@@ -93,7 +99,12 @@ Shared options
         // ---- loading ----
         static string file; static Dictionary<string, Picture> pics = new Dictionary<string, Picture>();
         static Rig rig; static Raster raster;
-        static Picture Pic(string image) { if (!pics.TryGetValue(image, out var p)) pics[image] = p = Png.Read(Path.Combine(Path.GetDirectoryName(Path.GetFullPath(file)), imagesDir, image)); return p; }
+        static string Lend; // a folder whose pictures stand in for those missing next to the rig
+        static Picture Pic(string image)
+        {
+            if (pics.TryGetValue(image, out var p)) return p; string at = Path.Combine(Path.GetDirectoryName(Path.GetFullPath(file)), imagesDir, image);
+            if (Lend != null && !File.Exists(at)) at = Path.Combine(Lend, imagesDir, image); return pics[image] = Png.Read(at);
+        }
         static string imagesDir = "";
         static void Load(string path, bool strict = true)
         {
@@ -185,8 +196,20 @@ Shared options
 
         static int Check(string path)
         {
-            Load(path, false); var issues = rig.Issues.ToList();
-            void Add(string at, string m, string hint = null) => issues.Add(new Issue { Level = "warning", Path = at, Message = m, Hint = hint });
+            Load(path, false); var issues = Problems();
+            Out(new { ok = rig.Ok, errors = issues.Count(i => i.Level == "error"), warnings = issues.Count(i => i.Level != "error"), issues = issues.Select(Show) });
+            return rig.Ok ? 0 : 1;
+        }
+        /// <summary>The issues of the loaded rig, and if it has no errors, whatever looks wrong when it moves.</summary>
+        static List<Issue> Problems()
+        {
+            var issues = rig.Issues.ToList(); void Add(string at, string m, string hint = null) => issues.Add(new Issue { Level = "warning", Path = at, Message = m, Hint = hint });
+            // looks at all of them at once, and then tells what was found one after another, as if they had been looked at in turn
+            void Each<T>(IEnumerable<T> all, Action<T, Action<string, string, string>> look, Func<T, Action<string, string, string>> tell)
+            {
+                var items = all.ToList(); var found = Together(items, x => { var l = new List<(string at, string m, string hint)>(); look(x, (at, m, hint) => l.Add((at, m, hint))); return l; });
+                for (int i = 0; i < items.Count; i++) { var t = tell(items[i]); foreach (var (at, m, hint) in found[i]) t(at, m, hint); }
+            }
             if (rig.Ok)
             {
                 var bound = new HashSet<string>(rig.Layers.SelectMany(Bound));
@@ -208,22 +231,27 @@ Shared options
                     var e = new List<string>(); if (L > 8) e.Add($"left (x={l.X})"); if (R > 8) e.Add($"right (x={l.X + p.W})"); if (T > 8) e.Add($"top (y={l.Y})"); if (B > 8) e.Add($"bottom (y={l.Y + p.H})");
                     if (e.Count > 0) Add("layers." + l.Name, "the picture is cut off straight at its " + string.Join(", ", e), "keep these edges outside the frame, or they show when the layer moves");
                 }
-                foreach (var fit in Fittings()) foreach (var c in rig.Controls.Where(c => !c.Name.Contains('.')))
-                    foreach (var v in new[] { c.Min, c.Max })
-                    {
-                        if (v == 0) continue; var s = Dressed(fit); s.Set(c.Name, v); s.Settle(); Folds(s, $"controls.{c.Name}", $"at {v}", By(fit));
-                    }
-                foreach (var fit in Fittings()) foreach (var c in rig.Clips.Values)
+                var fits = Fittings(); var ends = Ends(rig).ToList();
+                Each(fits.SelectMany(fit => ends.Select(c => (fit, c))), (q, add) => { var s = Dressed(q.fit); s.Set(q.c.name, q.c.v); s.Settle(); Folds(s, $"controls.{q.c.name}", $"at {q.c.v}", add); }, q => By(q.fit));
+                Each(fits.SelectMany(fit => rig.Clips.Values.Select(c => (fit, c))), (q, add) =>
                 {
-                    var s = Dressed(fit); s.Play(c.Name); s.Settle(); var first = Points(s, Tracked(s, null)); int n = 24; bool told = false;
-                    for (int f = 1; f <= n; f++) { for (float left = c.Length / n; left > 0; left -= 0.1f) s.Update(Math.Min(0.1f, left)); if (!told) told = Folds(s, $"clips.{c.Name}", $"at {c.Length * f / n:0.##}s", By(fit)); }
-                    if (!c.Loop) continue; var last = Points(s, Tracked(s, null)); float worst = 0; for (int i = 0; i < first.Length; i++) worst = Math.Max(worst, Dist(first[i], last[i]));
-                    if (worst > 0.5f) By(fit)($"clips.{c.Name}", $"the loop does not close: {worst:0.0}px apart", "springs may need more damping");
-                }
+                    var c = q.c; var s = Dressed(q.fit); s.Play(c.Name); s.Settle(); var first = Points(s, Tracked(s, null)); int n = 24; bool told = false;
+                    for (int f = 1; f <= n; f++) { for (float left = c.Length / n; left > 0; left -= 0.1f) s.Update(Math.Min(0.1f, left)); if (!told) told = Folds(s, $"clips.{c.Name}", $"at {c.Length * f / n:0.##}s", add); }
+                    if (!c.Loop) return; var last = Points(s, Tracked(s, null)); float worst = 0; for (int i = 0; i < first.Length; i++) worst = Math.Max(worst, Dist(first[i], last[i]));
+                    if (worst > 0.5f) add($"clips.{c.Name}", $"the loop does not close: {worst:0.0}px apart", "springs may need more damping");
+                }, q => By(q.fit));
             }
-            Out(new { ok = rig.Ok, errors = issues.Count(i => i.Level == "error"), warnings = issues.Count(i => i.Level != "error"), issues = issues.Select(Show) });
-            return rig.Ok ? 0 : 1;
+            return issues;
         }
+        /// <summary>Works on everything at once; the results come in the order of the questions. A rig is only read, so every Skel may have its own thread.</summary>
+        internal static R[] Together<T, R>(IEnumerable<T> all, Func<T, R> work)
+        {
+            var a = all.ToArray(); var o = new R[a.Length];
+            try { Parallel.For(0, a.Length, i => { CultureInfo.CurrentCulture = CultureInfo.InvariantCulture; o[i] = work(a[i]); }); } catch (AggregateException e) { System.Runtime.ExceptionServices.ExceptionDispatchInfo.Capture(e.InnerExceptions[0]).Throw(); }
+            return o;
+        }
+        /// <summary>Every control at both ends, leaving out 0, which is the picture as drawn.</summary>
+        internal static IEnumerable<(string name, float v)> Ends(Rig r) => r.Controls.Where(c => !c.Name.Contains('.')).SelectMany(c => new[] { (c.Name, c.Min), (c.Name, c.Max) }).Where(p => p.Item2 != 0);
         static bool Folds(Skel s, string at, string when, Action<string, string, string> add)
         {
             bool any = false; foreach (var (l, bad, x, y) in Folded(s)) { any = true; add(at, $"layer \"{l.Name}\" folds or tears {when}: {bad} triangles, near ({x:0}, {y:0})", "use a wider fade, smaller angles or fewer chain bones"); }
@@ -340,21 +368,34 @@ Shared options
         static float[][] Points(Skel s, List<(string name, int bone, float x, float y)> t) => t.Select(q => { s.BonePoint(q.bone, q.x, q.y, out var x, out var y); return new[] { x, y }; }).ToArray();
         static float Dist(float[] a, float[] b) => MathF.Sqrt((a[0] - b[0]) * (a[0] - b[0]) + (a[1] - b[1]) * (a[1] - b[1]));
 
+        internal sealed class Moved { public string Name; public float X, Y, Speed, Accel, Seam; }
+        /// <summary>How far and how fast each point goes. P holds the points at every moment, dt apart.</summary>
+        static List<Moved> Motion(List<(string name, int bone, float x, float y)> pts, List<float[][]> P, float dt)
+        {
+            var o = new List<Moved>(); int n = P.Count - 1;
+            for (int i = 0; i < pts.Count; i++)
+            {
+                var xs = P.Select(p => p[i][0]).ToArray(); var ys = P.Select(p => p[i][1]).ToArray(); float sp = 0, ac = 0;
+                for (int f = 1; f <= n; f++) { sp = Math.Max(sp, Dist(P[f][i], P[f - 1][i]) / dt); if (f < n) { float ax = (xs[f + 1] - 2 * xs[f] + xs[f - 1]) / dt / dt, ay = (ys[f + 1] - 2 * ys[f] + ys[f - 1]) / dt / dt; ac = Math.Max(ac, MathF.Sqrt(ax * ax + ay * ay)); } }
+                o.Add(new Moved { Name = pts[i].name, X = xs.Max() - xs.Min(), Y = ys.Max() - ys.Min(), Speed = sp, Accel = ac, Seam = Dist(P[0][i], P[n][i]) });
+            }
+            return o;
+        }
+
         static int Trace(string path)
         {
             Load(path); var s = Posed(true); var c = rig.Clips[s.Playing]; var pts = Tracked(s, List("points")); int n = Math.Max(2, (int)MathF.Round(c.Length * 60)); float gain = Num("gain", 4, 0.1f, 100), dt = c.Length / n;
             s.Settle(); var events = Hear(s, c); var v = Frame(720); var still = raster.Draw(s, v, Bg()); var P = new List<float[][]> { Points(s, pts) }; for (int f = 0; f < n; f++) { s.Update(dt); P.Add(Points(s, pts)); }
             int w = still.W, gh = 46; var o = new Picture(w, still.H + pts.Count * gh); var pen = new Pen(o); pen.Fill(0xFFFFFF); pen.Paste(still, 0, 0); for (int y = 0; y < still.H; y++) for (int x = 0; x < w; x++) { int q = 4 * (y * w + x); for (int k = 0; k < 3; k++) o.Px[q + k] = (byte)(255 - (255 - o.Px[q + k]) / 3); }
-            var rows = new List<object>(); var ch = new Dictionary<string, float[]>();
+            var rows = new List<object>(); var moved = Motion(pts, P, dt);
             for (int i = 0; i < pts.Count; i++)
             {
-                uint col = Hue[i % Hue.Length]; var xs = P.Select(p => p[i][0]).ToArray(); var ys = P.Select(p => p[i][1]).ToArray(); float mx = xs.Average(), my = ys.Average(), sp = 0, ac = 0;
-                for (int f = 1; f <= n; f++) { sp = Math.Max(sp, Dist(P[f][i], P[f - 1][i]) / dt); if (f < n) { float ax = (xs[f + 1] - 2 * xs[f] + xs[f - 1]) / dt / dt, ay = (ys[f + 1] - 2 * ys[f] + ys[f - 1]) / dt / dt; ac = Math.Max(ac, MathF.Sqrt(ax * ax + ay * ay)); } }
+                uint col = Hue[i % Hue.Length]; var xs = P.Select(p => p[i][0]).ToArray(); var ys = P.Select(p => p[i][1]).ToArray(); float mx = xs.Average(), my = ys.Average(); var m = moved[i];
                 for (int f = 1; f <= n; f++) pen.Line((mx + gain * (xs[f - 1] - mx) - v.X) * v.Scale, (my + gain * (ys[f - 1] - my) - v.Y) * v.Scale, (mx + gain * (xs[f] - mx) - v.X) * v.Scale, (my + gain * (ys[f] - my) - v.Y) * v.Scale, col, 2);
                 float y0 = still.H + i * gh + gh / 2f, amp = Math.Max(1, Math.Max(xs.Max() - xs.Min(), ys.Max() - ys.Min())) / 2; pen.Line(0, still.H + i * gh, w, still.H + i * gh, 0xCCCCCC, 1);
                 float cx = (xs.Max() + xs.Min()) / 2, cy = (ys.Max() + ys.Min()) / 2; for (int f = 1; f <= n; f++) { float a = 150 + (w - 155f) * (f - 1) / n, b = 150 + (w - 155f) * f / n; pen.Line(a, y0 + (ys[f - 1] - cy) / amp * 18, b, y0 + (ys[f] - cy) / amp * 18, 0xB0B0B0, 1.5f); pen.Line(a, y0 + (xs[f - 1] - cx) / amp * 18, b, y0 + (xs[f] - cx) / amp * 18, col, 2); }
                 pen.Text(4, y0 - 14, pts[i].name, col, 2, 0xFFFFFF); pen.Text(4, y0 + 6, $"x {xs.Max() - xs.Min():0.0}  y {ys.Max() - ys.Min():0.0} px", 0x555555, 1, 0xFFFFFF);
-                rows.Add(new { name = pts[i].name, moveX = R(xs.Max() - xs.Min()), moveY = R(ys.Max() - ys.Min()), peakSpeed = R(sp), peakAccel = R(ac), seam = c.Loop ? R(Dist(P[0][i], P[n][i])) : (float?)null });
+                rows.Add(new { name = m.Name, moveX = R(m.X), moveY = R(m.Y), peakSpeed = R(m.Speed), peakAccel = R(m.Accel), seam = c.Loop ? R(m.Seam) : (float?)null });
             }
             Out(new { clip = c.Name, length = c.Length, units = "canvas px, seconds", note = $"paths are drawn {gain}x larger; graphs: colour = x, grey = y, each scaled to fit", image = Save(o, "trace.png"), events, points = rows }); return 0;
         }

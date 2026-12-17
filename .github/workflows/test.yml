@@ -37,6 +37,12 @@ jobs:
           ./woora sheet danmu/rig.json --clip idle --frames 8 -o renders/danmu.png
           ./woora sheet examples/bear/rig.json --clip flex --frames 8 -o renders/bear.png
           ./woora sheet examples/walker/rig.json --clip step --frames 8 -o renders/walker.png
+          ./woora review danmu/rig.json -o renders/review.png
+      - name: A rig does not differ from itself
+        run: |
+          cp danmu/rig.json before.json
+          ./woora diff before.json danmu/rig.json | tee diff.json
+          grep -q '"same": true' diff.json
       - name: Run from cmd
         if: runner.os == 'Windows'
         shell: cmd

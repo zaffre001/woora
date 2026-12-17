@@ -466,6 +466,8 @@ skel.Point("hand", out x, out y, out angle)       // 부착 점의 자리와 방
 | 명령 | 하는 일 |
 |---|---|
 | `woora import 그림.psd -o 폴더` | 레이어를 PNG로 꺼내고 시작용 리그를 쓴다 |
+| `woora review rig.json` | `check`, `range`, `sheet`, `trace`, `shake`를 한 번에 한다. 보고서 하나와 그림 한 장이 나온다 |
+| `woora diff 이전.json 이후.json` | 고친 뒤 모양이나 움직임이 달라진 것과 그대로인 것을 알려 준다 |
 | `woora check rig.json` | 형식 오류와 리깅 문제를 JSON으로 알려 준다 |
 | `woora info rig.json` | 이름, 채널, 범위를 요약한다 |
 | `woora view rig.json --set head.turn=12 --show bones,grid` | 자세 한 장을 그린다 |
@@ -480,6 +482,18 @@ skel.Point("hand", out x, out y, out angle)       // 부착 점의 자리와 방
 그리는 명령에는 모두 `--wear outfit=casual,hat=none`을 줄 수 있다. `--show ik`는 팔다리와 목표를, `--show helpers`는 보조 관절과 그것이 따라가는 뼈, `--show areas`는 영역과 점, `--show vertices`는 메시 정점을 표시한다. 지금 의상에서 꺼진 것은 그리지 않는다.
 
 동작을 쓰는 명령에는 `--over wave,nod:add`로 레인 1, 2, …의 동작을 겹친다. `view --hit 320,160`은 그 자리의 영역을 알려 준다. `trace`와 `info`는 이벤트의 시각을, `info`는 `order` 키의 시각과 옵션의 `with`도 낸다.
+
+`review`는 리그 전체를 가장 빨리 훑는 방법이다. 그림에는 기본 자세, 모든 컨트롤의 양 끝, 흔들기마다 가장 크게 벌어진 순간, 동작마다 여덟 순간이 나온다. 보고서에는 `check`의 문제, 동작마다 가장 많이 움직이는 점, 사슬마다 가장 크게 흔들린 흔들기가 나온다. `--clip idle,wave`로 좁힐 수 있다. 자세히 볼 때는 각 명령을 쓴다.
+
+`diff`는 캔버스가 같은 두 리그를 기본 자세, 모든 컨트롤의 양 끝, 모든 의상, 모든 동작의 24개 순간에서 비교한다. 같은 리그는 언제나 똑같이 움직이므로 차이는 모두 고친 것에서 나온다.
+
+- `changed`: 달라진 자세와 동작. 가장 많이 다른 순간, 다른 픽셀의 비율과 그 둘레 상자, 움직인 레이어와 거리(px)가 나온다. 나머지는 `unchanged`에 나온다
+- `swings`: 흔들었을 때 반응이 달라진 사슬. [이전, 이후]다
+- `added`, `removed`, `newPictures`, `clipLengths`: 한쪽에만 있는 것, 그림이 바뀐 레이어, 길이가 바뀐 동작
+- `notComparable`: 메시가 달라져 픽셀로만 비교한 레이어
+- 레이어는 0.05px, 픽셀은 255단계 중 3단계부터 다르다고 본다. 24개 순간 사이에서만 생기는 일은 놓칠 수 있다
+
+한쪽 리그 옆에 그림이 없으면 다른 쪽 그림을 쓴다. 그래서 고치기 전 리그는 파일 하나면 된다. `git show HEAD:hero/rig.json > before.json` 다음에 `woora diff before.json hero/rig.json`을 쓴다.
 
 `shake`는 멈춘 자세에서 세 가지를 해 본다. `step`은 옆으로 빠르게 한 걸음, `hop`은 뛰었다가 착지, `tilt`는 발을 중심으로 15도 기울였다 되돌리기다. `--clip`을 주면 동작 중에 한다. 그림에서 카메라는 캐릭터를 따라가되 기울지는 않는다. 사슬과 `spring`이 있는 보조 관절마다 나오는 값은 다음과 같다.
 

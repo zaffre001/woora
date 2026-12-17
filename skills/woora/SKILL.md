@@ -15,12 +15,13 @@ The full format is in `SPEC.md` at the root of the repository. Read section 2 be
 1. `woora import art.psd -o hero` (or a folder of PNGs) writes `hero/layers/*.png` and a starter `hero/rig.json`. PNGs that were cropped lose their place on the canvas: set each layer's `at` yourself.
 2. Look at the layers, and read joint positions off the picture in pixels. y grows downward.
 3. Edit `rig.json`. Add one thing at a time: bones, then `bind`, then chains, warps, controls and clips.
-4. `woora check hero/rig.json` after every edit. Each issue has a JSON path, a reason and often a hint. Fix all errors, and read every warning.
-5. Look at the result:
+4. `woora review hero/rig.json -o review.png` after an edit. One call checks the format, draws every control and clip in one picture, and measures clips and hair. Fix all errors, and read every warning.
+5. Before editing a rig that already works, copy it: `cp hero/rig.json before.json`. Afterwards `woora diff before.json hero/rig.json -o diff.png` tells which poses, clips and layers changed and which did not. If something you did not mean to touch is under `changed`, fix it.
+6. Look closer where it matters:
    - `woora view hero/rig.json --set head.turn=12 --show bones -o view.png` for one pose
    - `woora range hero/rig.json -o range.png` for every control at its ends
    - `woora sheet hero/rig.json --clip idle -o sheet.png` for a clip
-6. Measure it: `woora trace ... --clip idle` for speed and loop seams, `woora shake ...` for how hair lags and settles.
+   - `woora trace ... --clip idle` for the path and speed of every point, and `woora shake ...` for all three shakes
 7. `woora video hero/rig.json --clip idle -o idle.mp4` to show the user.
 
 Results are JSON on stdout, and the exit code is not 0 on failure.
@@ -33,7 +34,7 @@ Results are JSON on stdout, and the exit code is not 0 on failure.
 - Hair cut into several layers needs the same `bind` and `depth` on each, or the cut opens.
 - For an arm or leg drawn as one picture, use `bind` with `limb`, and a helper with `bend` at the joint.
 - Draw a closed eye with a warp, not a second picture.
-- Do not say a rig works until `check` has no errors and you have looked at `range` and `sheet`.
+- Do not say a rig works until `check` has no errors and you have looked at the picture from `review`.
 
 ## Examples to copy from
 

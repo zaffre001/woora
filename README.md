@@ -17,6 +17,7 @@ There is no editor for people. The same C# core draws on the command line and pl
 - **Joints that fix themselves.** Helper joints keep elbows from thinning, swell muscles and let soft parts wobble.
 - **IK, eyelid warps, outfits and texture atlases.**
 - **Deterministic.** Physics runs at a fixed 120 Hz; the same input gives the same output.
+- **Made for an agent's loop.** `review` checks, draws and measures a whole rig in one call, in about half a second for the figure above on an 18-core Mac. `diff` tells exactly what an edit changed.
 - **Errors meant to be acted on.** Each names its place in the file, the reason and similar names.
 
 <img src="docs/bear.gif" width="280" alt="A bear folding its arms; the elbows stay thick"> <img src="docs/walker.gif" width="200" alt="A figure walking on the spot, its legs driven by IK">
@@ -43,8 +44,8 @@ With any other agent, clone this repository and point the agent at [AGENTS.md](A
 
 ```bash
 git clone https://github.com/zaffre001/woora && cd woora
-./woora check examples/bear/rig.json
-./woora sheet examples/bear/rig.json --clip flex -o sheet.png
+./woora review examples/bear/rig.json -o review.png    # every control, clip and shake in one report and one picture
+./woora diff before.json after.json -o diff.png        # what an edit changed, and what it left alone
 ./woora view danmu/rig.json --set head.turn=12 --show bones -o view.png
 ```
 

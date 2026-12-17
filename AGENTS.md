@@ -21,7 +21,7 @@ woora rigs and animates layered 2D characters from a text file and plays them in
 
 1. `./woora test` passes.
 2. `./woora check` finds no errors in `danmu/rig.json`, `examples/bear/rig.json` and `examples/walker/rig.json`.
-3. If drawing or motion changed, compare `view` or `sheet` from before and after.
+3. If drawing or motion could have changed, compare the output of `view`, `sheet` and `shake` from the old and the new build. (`woora diff` compares two rigs, not two builds.)
 4. If the format, a command or the API changed, update both `SPEC.md` and `SPEC.ko.md`, and `skills/woora/SKILL.md` if it mentions it.
 
 GitHub Actions runs 1 and 2 on Linux, Windows and macOS. The code is C# 9 with no packages, and must also build with the .NET 6 inside Unity. Keep every `.meta` file next to its asset.

@@ -299,6 +299,8 @@ When the object is moved or turned, hair lags, then hangs toward the bottom of t
 | Command | What it does |
 |---|---|
 | `woora import picture.psd -o folder` | writes the layers as PNG and a starter rig |
+| `woora review rig.json` | `check`, `range`, `sheet`, `trace` and `shake` in one go: one report and one picture |
+| `woora diff before.json after.json` | tells what looks or moves differently after an edit, and what does not |
 | `woora check rig.json` | reports format errors and rigging problems as JSON |
 | `woora info rig.json` | summarises names, channels and ranges |
 | `woora view rig.json --set head.turn=12 --show bones,grid` | draws one pose |
@@ -311,6 +313,18 @@ When the object is moved or turned, hair lags, then hangs toward the bottom of t
 | `woora atlas rig.json` | packs the layers into an atlas |
 
 Every command that draws accepts `--wear outfit=casual,hat=none`. `--show ik` marks limbs and targets, `--show helpers` the helper joints and the bones they follow.
+
+`review` is the quickest way to look at a whole rig. Its picture shows the rest pose, every control at both ends, the peak of each shake and eight moments of every clip. The report has the issues of `check`, the points that move most in each clip, and for each chain the shake that moves it most. Narrow it with `--clip idle,wave`. Use the single commands to look closer.
+
+`diff` compares two rigs with the same canvas at rest, with every control at both ends, in every outfit, and at 24 moments of every clip. The same rig always moves the same way, so every difference comes from the edit.
+
+- `changed`: poses and clips that differ, with the worst moment, the share of pixels, the box around them, and the layers that moved and how far (px). `unchanged` lists the rest
+- `swings`: chains that answer a shake differently, as [before, after]
+- `added`, `removed`, `newPictures`, `clipLengths`: what is in only one of the rigs, layers with another picture, and clips of another length
+- `notComparable`: layers whose mesh changed, so only their pixels are compared
+- A layer counts as moved from 0.05 px, and a pixel as different from 3 steps of 255. Things that happen only between the 24 moments can be missed
+
+Pictures missing next to one rig are taken from the other, so the version before an edit can be a lone file: `git show HEAD:hero/rig.json > before.json`, then `woora diff before.json hero/rig.json`.
 
 `shake` tries three things from a resting pose. `step` is a quick step sideways, `hop` a jump and landing, and `tilt` a lean of 15 degrees about the feet and back. With `--clip` it does them during the clip. In the picture the camera follows the figure but does not tilt. For each chain and each helper with a `spring` it gives:
 
