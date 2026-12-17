@@ -2,13 +2,13 @@
 # Makes the GIFs of the feature table in README.md from examples/claude and examples/robot. Needs ffmpeg.
 cd "$(dirname "$0")/../.." || exit 1
 rig=examples/claude/rig.json out=docs/features
-full=200,230,1280,1850 bust=520,270,640,640 half=190,170,1300,1150
+full=200,230,1280,1850 bust=520,270,640,640 head=650,300,380,380 half=190,170,1300,1150
 gif() { name=$1; shift; ./woora video $rig --size 260 -o $out/$name.gif "$@" >/dev/null && echo $name; }
 gif physics  --clip hop    --crop $full --fps 15
 gif wind     --clip breeze --crop $full --fps 15
 gif gravity  --clip float  --crop 200,60,1280,2020 --fps 12
 gif turn     --clip look   --crop $bust --fps 12
-gif face     --clip smile  --crop $bust --fps 15
+gif face     --clip smile  --crop $head --fps 15
 gif arm      --clip idle   --crop $half --over wave --fps 12
 gif feet     --clip sway   --crop $full --fps 15
 # a person's arm does not lengthen, so the robot shows this one
