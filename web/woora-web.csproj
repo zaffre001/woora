@@ -1,0 +1,26 @@
+<!-- The core as WebAssembly. Needs the .NET 10 SDK and `dotnet workload install wasm-tools`. Build with web/build.sh. -->
+<Project Sdk="Microsoft.NET.Sdk.WebAssembly">
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <OutputType>Exe</OutputType>
+    <AssemblyName>WooraWeb</AssemblyName>
+    <RootNamespace>Woora.Web</RootNamespace>
+    <LangVersion>latest</LangVersion>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <EnableDefaultItems>false</EnableDefaultItems>
+    <InvariantGlobalization>true</InvariantGlobalization>
+    <InvariantTimezone>true</InvariantTimezone>
+    <UseSystemResourceKeys>true</UseSystemResourceKeys>
+    <EventSourceSupport>false</EventSourceSupport>
+    <PublishTrimmed>true</PublishTrimmed>
+    <TrimMode>full</TrimMode>
+    <OverrideHtmlAssetPlaceholders>false</OverrideHtmlAssetPlaceholders>
+    <WasmFingerprintAssets>false</WasmFingerprintAssets>
+    <WasmEmitSymbolMap>false</WasmEmitSymbolMap>
+    <RunAOTCompilation Condition="'$(Aot)' == 'true'">true</RunAOTCompilation>
+    <WasmStripILAfterAOT Condition="'$(Aot)' == 'true'">true</WasmStripILAfterAOT>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="Bridge.cs;../unity/Runtime/Core/*.cs" />
+  </ItemGroup>
+</Project>

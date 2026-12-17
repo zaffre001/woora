@@ -1,0 +1,7 @@
+<!-- Each kind of build has its own folder: one with AOT strips the code the other needs. Stops the search, so that the settings of the command line tool do not apply here. -->
+<Project>
+  <PropertyGroup>
+    <BaseIntermediateOutputPath>$(MSBuildThisFileDirectory)../.build/obj/web-$(Aot)/</BaseIntermediateOutputPath>
+    <BaseOutputPath>$(MSBuildThisFileDirectory)../.build/bin/web-$(Aot)/</BaseOutputPath>
+  </PropertyGroup>
+</Project>

@@ -1,0 +1,79 @@
+// The core for JavaScript: fills one vertex buffer per frame, which woora.js hands to WebGL.
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Runtime.InteropServices.JavaScript;
+
+namespace Woora.Web
+{
+    [System.Runtime.Versioning.SupportedOSPlatform("browser")]
+    static partial class Bridge
+    {
+        /// <summary>One figure. Vertices are x, y (canvas pixels), u, v (atlas page), alpha. They and the triangles stay at one place in memory, so that JavaScript can read them without a copy.</summary>
+        sealed class Figure
+        {
+            public const int Floats = 5;
+            public Skel Skel; public Atlas Atlas; public float[] Verts; public int[] Tris, First; public float[] Runs; public string Told = "";
+            public Figure(Skel s, Atlas a)
+            {
+                Skel = s; Atlas = a; var ls = s.Rig.Layers; int nv = ls.Sum(l => l.Count), nt = ls.Sum(l => l.Tris.Length), v = 0, t = 0;
+                Verts = GC.AllocateArray<float>(Math.Max(1, nv * Floats), true); Tris = GC.AllocateArray<int>(Math.Max(1, nt), true); First = new int[ls.Count]; Runs = GC.AllocateArray<float>(Math.Max(1, 6 * ls.Count), true);
+                foreach (var l in ls)
+                {
+                    First[l.Index] = t; foreach (int i in l.Tris) Tris[t++] = v + i; if (l.Count == 0) continue; var e = a.Images[l.Image]; var p = a.Pages[e.Page];
+                    for (int i = 0; i < l.Count; i++, v++) { Verts[Floats * v + 2] = (e.X + l.Uv[2 * i]) / p.W; Verts[Floats * v + 3] = (e.Y + l.Uv[2 * i + 1]) / p.H; }
+                }
+                s.Event += e => Told += "\n" + e.Name;
+            }
+            /// <summary>Back to front, for each layer that is seen: its number, first index, index count, atlas page, the layer that clips it or -1, its blend mode. Returns how many there are.</summary>
+            public int Fill()
+            {
+                int v = 0, n = 0;
+                foreach (var l in Skel.Rig.Layers)
+                {
+                    float a = Skel.Alpha(l); if (a > 0 || l.Count > 0 && IsMask(l)) { var p = Skel.Vertices(l); for (int i = 0, k = Floats * v; i < l.Count; i++, k += Floats) { Verts[k] = p[2 * i]; Verts[k + 1] = p[2 * i + 1]; Verts[k + 4] = a; } }
+                    v += l.Count;
+                }
+                var order = Skel.DrawOrder;
+                for (int i = 0; i < order.Count; i++)
+                {
+                    var l = Skel.Rig.Layers[order[i]]; if (l.Count == 0 || Skel.Alpha(l) <= 0) continue;
+                    Runs[n++] = l.Index; Runs[n++] = First[l.Index]; Runs[n++] = l.Tris.Length; Runs[n++] = Atlas.Images[l.Image].Page; Runs[n++] = l.Clip; Runs[n++] = (int)l.Blend;
+                }
+                return n / 6;
+            }
+            bool IsMask(Layer l) { foreach (var o in Skel.Rig.Layers) if (o.Clip == l.Index) return true; return false; }
+        }
+        static readonly List<Figure> figures = new List<Figure>();
+
+        static void Main() { }
+
+        /// <summary>The number of a new figure. Throws with every problem of the rig.</summary>
+        [JSExport] internal static int Load(string rig, string atlas)
+        {
+            var a = Atlas.Load(atlas); var r = a.LoadRig(rig); if (!r.Ok) throw new ArgumentException(string.Join("\n", r.Issues.Where(i => i.Level == "error")));
+            figures.Add(new Figure(new Skel(r), a)); return figures.Count - 1;
+        }
+        [JSExport] internal static void Free(int f) => figures[f] = null;
+        /// <summary>Canvas width and height, then for every layer its first index and index count, for masks.</summary>
+        [JSExport] internal static int[] Sizes(int f) { var r = figures[f].Skel.Rig; return new[] { r.Width, r.Height }.Concat(r.Layers.SelectMany(l => new[] { figures[f].First[l.Index], l.Tris.Length, l.Count == 0 ? 0 : figures[f].Atlas.Images[l.Image].Page })).ToArray(); }
+        [JSExport] internal static string[] Pages(int f) => figures[f].Atlas.Pages.Select(p => p.Image).ToArray();
+        [JSExport] internal static string[] Clips(int f) => figures[f].Skel.Rig.Clips.Keys.ToArray();
+        /// <summary>name, min, max for each control.</summary>
+        [JSExport] internal static string[] Controls(int f) => figures[f].Skel.Rig.Controls.Where(c => !c.Name.Contains('.')).SelectMany(c => new[] { c.Name, c.Min.ToString("R"), c.Max.ToString("R") }).ToArray();
+        /// <summary>group=option for everything that can be worn.</summary>
+        [JSExport] internal static string[] Outfits(int f) => figures[f].Skel.Rig.SkinGroups.SelectMany(g => g.Options.Select(o => g.Name + "=" + o.Name)).ToArray();
+        /// <summary>Addresses of the vertices, triangles and runs, and the lengths of the first two.</summary>
+        [JSExport] internal static unsafe int[] Memory(int f) { var g = figures[f]; fixed (float* v = g.Verts, r = g.Runs) fixed (int* t = g.Tris) return new[] { (int)v, (int)t, (int)r, g.Verts.Length, g.Tris.Length }; }
+
+        [JSExport] internal static int Frame(int f, float dt) { var g = figures[f]; g.Skel.Update(dt); return g.Fill(); }
+        [JSExport] internal static string Told(int f) { var t = figures[f].Told; figures[f].Told = ""; return t; }
+        [JSExport] internal static void Play(int f, string clip, float fade, int lane, bool add) => figures[f].Skel.Play(clip, fade, lane, add);
+        [JSExport] internal static void Stop(int f, int lane, float fade) => figures[f].Skel.Stop(lane, fade);
+        [JSExport] internal static void Set(int f, string name, float value) => figures[f].Skel.Set(name, value);
+        [JSExport] internal static void Wear(int f, string group, string option) => figures[f].Skel.Wear(group, option);
+        [JSExport] internal static void Moved(int f, float dx, float dy) => figures[f].Skel.Moved(dx, dy);
+        [JSExport] internal static void Settle(int f, float at) => figures[f].Skel.Settle(at);
+        [JSExport] internal static string Hit(int f, float x, float y) => figures[f].Skel.Hit(x, y);
+    }
+}
