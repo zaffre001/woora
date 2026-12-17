@@ -9,6 +9,7 @@ namespace Skel2D.Cli
     public struct View
     {
         public float X, Y, W, H, Scale;
+        public float Turn; // the figure is drawn turned by this, radians clockwise about the middle of the view
         public int PxW => Math.Max(1, (int)MathF.Round(W * Scale)); public int PxH => Math.Max(1, (int)MathF.Round(H * Scale));
     }
 
@@ -67,7 +68,12 @@ namespace Skel2D.Cli
         {
             // corners snap to 1/256 pixel, so triangles that share an edge never overlap or leave a gap
             const int F = 256; int n = l.Count; var X = new long[n]; var Y = new long[n]; var t = tex[l.Index];
-            for (int i = 0; i < n; i++) { X[i] = (long)MathF.Round((vs[2 * i] - v.X) * s * F); Y[i] = (long)MathF.Round((vs[2 * i + 1] - v.Y) * s * F); }
+            float sin = MathF.Sin(v.Turn), cos = MathF.Cos(v.Turn), mx = v.X + v.W * 0.5f, my = v.Y + v.H * 0.5f;
+            for (int i = 0; i < n; i++)
+            {
+                float x = vs[2 * i], y = vs[2 * i + 1]; if (v.Turn != 0) { x -= mx; y -= my; (x, y) = (cos * x - sin * y + mx, sin * x + cos * y + my); }
+                X[i] = (long)MathF.Round((x - v.X) * s * F); Y[i] = (long)MathF.Round((y - v.Y) * s * F);
+            }
             const int Band = 48;
             Parallel.For(0, (H + Band - 1) / Band, band =>
             {

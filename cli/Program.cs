@@ -22,6 +22,8 @@ namespace Skel2D.Cli
   range  <rig>  [--only a,b]                       each control at min, half and max -> range.png
   sheet  <rig>  --clip c [--frames 12]             a clip laid out     -> sheet.png
   trace  <rig>  --clip c [--points a,b] [--gain 4] paths, speeds, loop seam -> trace.png
+  shake  <rig>  [--frames 6] [--clip c --t s]      step, hop and tilt the whole figure: how far hair lags, stretches,
+                                                   how often it swings back, how soon it rests -> shake.png
   video  <rig>  --clip c [--fps 30] [--loops 1]    .mp4, .webm (transparent) or folder/ of PNGs
   looks  <rig>                                     every outfit side by side -> looks.png
   atlas  <rig>  [-o folder] [--max 4096] [--pad 4] all layers on as few pages as possible; --pot 0 packs tighter,
@@ -30,7 +32,7 @@ namespace Skel2D.Cli
 Shared options
   -o <path>            output file
   --crop x,y,w,h       part of the canvas, in picture pixels
-  --size <px>          output width (per cell for range and sheet)
+  --size <px>          output width (per cell for range, sheet, shake and looks)
   --bg <rrggbb|none>   background, default ffffff
   --layers a,b         draw only these layers      --hide a,b   leave these out
   --wear outfit=casual,hat=none                    what to wear
@@ -66,10 +68,11 @@ Shared options
                     case "range": return Range(pos[1]);
                     case "sheet": return Sheet(pos[1]);
                     case "trace": return Trace(pos[1]);
+                    case "shake": return ShakeCmd(pos[1]);
                     case "video": return Video(pos[1]);
                     case "looks": return Looks(pos[1]);
                     case "atlas": return AtlasCmd(pos[1]);
-                    default: throw new Fail($"unknown command \"{pos[0]}\". {Names.Hint(pos[0], new[] { "import", "check", "info", "view", "range", "sheet", "trace", "video", "looks", "atlas" })}");
+                    default: throw new Fail($"unknown command \"{pos[0]}\". {Names.Hint(pos[0], new[] { "import", "check", "info", "view", "range", "sheet", "trace", "shake", "video", "looks", "atlas" })}");
                 }
             }
             catch (Exception e) when (e is Fail || e is ArgumentException || e is IOException || e is InvalidDataException || e is UnauthorizedAccessException) { Out(new { error = e.Message }); return 1; }
@@ -161,10 +164,11 @@ Shared options
             {
                 canvas = new[] { rig.Width, rig.Height },
                 bones = rig.Bones.Where(b => b.Chain == null).Select(b => new { name = b.Name, parent = b.Parent < 0 ? null : rig.Bones[b.Parent].Name, channels = string.Join(" ", Rig.BoneChannels.Take(b.Volume == null ? 5 : 7)) }),
-                chains = rig.Chains.Select(c => new { name = c.Name, parent = rig.Bones[rig.Bones[c.First].Parent].Name, bones = c.Count, length = MathF.Round(c.Length), channels = "rot" }),
+                chains = rig.Chains.Select(c => new { name = c.Name, parent = rig.Bones[rig.Bones[c.First].Parent].Name, bones = c.Count, length = MathF.Round(c.Length), channels = string.Join(" ", Rig.ChainChannels) }),
                 layers = rig.Layers.Select(l => new { name = l.Name, at = new[] { l.X, l.Y }, size = new[] { l.W, l.H }, vertices = l.Count, boundTo = string.Join(" ", Bound(l)), clip = l.Clip < 0 ? null : rig.Layers[l.Clip].Name }),
                 ik = InfoIk(),
                 skins = InfoSkins(),
+                everywhere = "wind gravity",
                 warps = rig.Warps,
                 controls = rig.Controls.Where(c => !c.Name.Contains('.')).Select(c => new { name = c.Name, range = new[] { c.Min, c.Max } }),
                 clips = rig.Clips.Values.Select(c => new { name = c.Name, length = c.Length, loop = c.Loop, tracks = string.Join(" ", c.Tracks.Select(t => t.Name)) })
@@ -210,8 +214,13 @@ Shared options
         }
         static bool Folds(Skel s, string at, string when, Action<string, string, string> add)
         {
-            bool any = false;
-            foreach (var l in rig.Layers)
+            bool any = false; foreach (var (l, bad, x, y) in Folded(s)) { any = true; add(at, $"layer \"{l.Name}\" folds or tears {when}: {bad} triangles, near ({x:0}, {y:0})", "use a wider fade, smaller angles or fewer chain bones"); }
+            return any;
+        }
+        /// <summary>Layers with triangles that are turned over or badly squashed or drawn out, and where.</summary>
+        internal static IEnumerable<(Layer l, int bad, float x, float y)> Folded(Skel s)
+        {
+            foreach (var l in s.Rig.Layers)
             {
                 if (l.Warps.Count > 0) continue; var v = s.Vertices(l); int bad = 0; float wx = 0, wy = 0;
                 for (int t = 0; t < l.Tris.Length; t += 3)
@@ -220,9 +229,8 @@ Shared options
                     float A(float[] p) => (p[2 * b] - p[2 * a]) * (p[2 * c + 1] - p[2 * a + 1]) - (p[2 * b + 1] - p[2 * a + 1]) * (p[2 * c] - p[2 * a]);
                     float r = A(v) / A(l.Rest); if (r < 0.15f || r > 4) { bad++; wx = l.Rest[2 * a]; wy = l.Rest[2 * a + 1]; }
                 }
-                if (bad == 0) continue; any = true; add(at, $"layer \"{l.Name}\" folds or tears {when}: {bad} triangles, near ({wx:0}, {wy:0})", "use a wider fade, smaller angles or fewer chain bones");
+                if (bad > 0) yield return (l, bad, wx, wy);
             }
-            return any;
         }
 
         static int ViewCmd(string path)
@@ -268,14 +276,27 @@ Shared options
             var rows = new List<(string n, float[] v)>();
             foreach (var n in names)
             {
-                if (!rig.Targets.TryGetValue(n, out int t)) throw new Fail($"nothing named \"{n}\". {Names.Hint(n, rig.Targets.Keys)}");
-                float lo = -10, hi = 10; if (t >= rig.ChannelCount && !n.Contains('.')) { var c = rig.Controls[t - rig.ChannelCount]; lo = c.Min; hi = c.Max; } else if (rig.Warps.Contains(n)) { lo = 0; hi = 1; } else if (n.EndsWith(".sx") || n.EndsWith(".sy")) { lo = -0.1f; hi = 0.1f; } else if (n.EndsWith(".alpha")) { lo = -1; hi = 0; } else if (n == "wind") { lo = -1; hi = 1; }
+                if (!rig.Targets.ContainsKey(n)) throw new Fail($"nothing named \"{n}\". {Names.Hint(n, rig.Targets.Keys)}");
+                var (lo, hi) = Span(rig, n);
                 rows.Add((n, lo < 0 && hi > 0 ? new[] { lo, lo / 2, 0, hi / 2, hi } : new[] { lo, lo + (hi - lo) * .25f, (lo + hi) / 2, lo + (hi - lo) * .75f, hi }));
             }
             var v = Frame(300); int w = v.PxW, h = v.PxH; var sheet = new Picture(w * 5 + 24, (h + 24) * rows.Count); var pen = new Pen(sheet); pen.Fill(0x303030);
             for (int r = 0; r < rows.Count; r++) for (int i = 0; i < 5; i++)
                 { var s = Posed(false); s.Set(rows[r].n, rows[r].v[i]); s.Settle(); pen.Paste(raster.Draw(s, v, Bg()), i * (w + 6), r * (h + 24) + 20); pen.Text(i * (w + 6) + 4, r * (h + 24) + 4, $"{rows[r].n} = {rows[r].v[i]:0.##}", 0xFFFFFF, 2); }
             Out(new { image = Save(sheet, "range.png"), size = new[] { sheet.W, sheet.H }, rows = rows.Select(r => new { name = r.n, values = r.v }) }); return 0;
+        }
+
+        /// <summary>How far a control or channel is worth trying.</summary>
+        internal static (float lo, float hi) Span(Rig rig, string n)
+        {
+            int t = rig.Targets[n]; if (t >= rig.ChannelCount && !n.Contains('.')) { var c = rig.Controls[t - rig.ChannelCount]; return (c.Min, c.Max); }
+            if (rig.Warps.Contains(n)) return (0, 1); if (n == "wind" || n == "gravity") return (-1, 1); if (n.EndsWith(".sx") || n.EndsWith(".sy")) return (-0.1f, 0.1f); if (n.EndsWith(".alpha")) return (-1, 0);
+            if (rig.Iks.Find(k => n == k.Name + ".mix") is Ik ik) return (-ik.Mix, 1 - ik.Mix);
+            if (rig.Chains.Any(c => n.StartsWith(c.Name + ".")))
+            {
+                if (n.EndsWith(".mix")) return (-1, 0); if (n.EndsWith(".damping")) return (-0.3f, 0.3f); if (!n.EndsWith(".rot")) return (-1, 1); // shares of the rig's value
+            }
+            return (-10, 10);
         }
 
         static int Sheet(string path)

@@ -26,7 +26,7 @@ namespace Skel2D
         public float At(Volume v, float x, float y) => Offset + (Dome == 0 ? 0 : Dome * v.Z(x, y));
     }
 
-    public sealed class Spring { public float Freq, Soft, Damping, Hang, Swing, Wind; }
+    public sealed class Spring { public float Freq, Soft, Damping, Hang, Swing, Wind, Stretch, Limit, Gravity; }
 
     public sealed class Bone
     {
@@ -35,7 +35,7 @@ namespace Skel2D
         public Volume Volume; public Depth Depth; public float DepthInParent;
         // set only for chain bones
         public Chain Chain; public int Link;
-        public float Omega, Damp, WindRad, WindDelay;
+        public float Omega, Damp, WindRad, WindDelay, GravityRad;
         /// <summary>Set on the first bone of an IK limb.</summary>
         public Ik Ik;
     }
@@ -133,6 +133,9 @@ namespace Skel2D
     {
         public const int PerBone = 7; // rot x y sx sy turn nod
         public static readonly string[] BoneChannels = { "rot", "x", "y", "sx", "sy", "turn", "nod" };
+        /// <summary>Channels of a whole chain. All but rot sit in the slots its first bone has no use for.</summary>
+        public static readonly string[] ChainChannels = { "rot", "mix", "freq", "damping", "swing", "wind" };
+        internal const int ChainMix = 1, ChainFreq = 2, ChainDamping = 3, ChainSwing = 4, ChainWind = 5;
 
         public int Width, Height; public string Images = "";
         public readonly List<Bone> Bones = new List<Bone>();
@@ -144,7 +147,7 @@ namespace Skel2D
         public readonly List<Issue> Issues = new List<Issue>();
         /// <summary>Everything a track or Set() can name. Channels come first, then controls.</summary>
         public readonly Dictionary<string, int> Targets = new Dictionary<string, int>();
-        public int ChannelCount, WindChannel;
+        public int ChannelCount, WindChannel, GravityChannel;
         /// <summary>The order bones are posed in: parents first, and IK targets before the limbs that reach for them.</summary>
         public int[] Order = new int[0];
         public bool Ok => Issues.All(i => i.Level != "error");
@@ -172,7 +175,7 @@ namespace Skel2D
         {
             if (!n.IsObj) { n.Error("the document must be an object"); return; }
             if (n["skel2d"].Num(0) != 1) n["skel2d"].Error("format version must be 1");
-            names["wind"] = new Node(null, "the built-in wind channel", Issues);
+            names["wind"] = new Node(null, "the built-in wind channel", Issues); names["gravity"] = new Node(null, "the built-in gravity channel", Issues);
             var c = n["canvas"].Nums(2, "[width, height]");
             if (c == null) { if (!n["canvas"].Exists) n["canvas"].Error("canvas [width, height] is required"); c = new float[] { 1, 1 }; }
             Width = (int)c[0]; Height = (int)c[1]; Images = n["images"].Str("");
@@ -260,7 +263,8 @@ namespace Skel2D
                 ch.Spring = new Spring
                 {
                     Freq = s["freq"].Num(1.2f, 0.05f, 12), Soft = s["soft"].Num(0.6f, 0.05f, 2), Damping = s["damping"].Num(0.35f, 0, 3),
-                    Hang = s["hang"].Num(0.5f, 0, 1), Swing = s["swing"].Num(1, 0, 20), Wind = s["wind"].Num(4, -90, 90)
+                    Hang = s["hang"].Num(0.5f, 0, 1), Swing = s["swing"].Num(1, 0, 20), Wind = s["wind"].Num(4, -90, 90),
+                    Stretch = s["stretch"].Num(0, 0, 1), Limit = s["limit"].Num(0, 0, 1e6f), Gravity = s["gravity"].Num(0, -90, 90)
                 };
                 s.Done(); n.Done();
                 if (ch.Path.Count < 2) continue;
@@ -276,7 +280,7 @@ namespace Skel2D
                     {
                         Name = $"{f.Key}_{i + 1}", X = a[0], Y = a[1], TipX = b[0], TipY = b[1], Chain = ch, Link = i, Depth = depth,
                         Omega = 2 * MathF.PI * ch.Spring.Freq * (1 + (ch.Spring.Soft - 1) * u), Damp = ch.Spring.Damping,
-                        WindRad = ch.Spring.Wind * MathF.PI / 180 * tip, WindDelay = 0.25f * u
+                        WindRad = ch.Spring.Wind * MathF.PI / 180 * tip, WindDelay = 0.25f * u, GravityRad = ch.Spring.Gravity * MathF.PI / 180 * tip
                     };
                     if (names.ContainsKey(bone.Name)) n.Error($"chain bone \"{bone.Name}\" collides with another name");
                     names[bone.Name] = n;
@@ -412,13 +416,14 @@ namespace Skel2D
             foreach (var w in Warps) Targets[w] = at++;
             foreach (var l in Layers) { l.AlphaChannel = at; Targets[l.Name + ".alpha"] = at++; }
             foreach (var k in Iks) { k.MixChannel = at; Targets[k.Name + ".mix"] = at++; }
-            WindChannel = at; Targets["wind"] = at++;
+            WindChannel = at; Targets["wind"] = at++; GravityChannel = at; Targets["gravity"] = at++;
             ChannelCount = at;
             foreach (var ch in Chains)
             {
                 var c = new Control { Name = ch.Name + ".rot", Min = float.MinValue, Max = float.MaxValue };
                 for (int i = 0; i < ch.Count; i++) c.Drive.Add(((ch.First + i) * PerBone, 1f / ch.Count));
                 Targets[c.Name] = ChannelCount + Controls.Count; Controls.Add(c);
+                for (int i = 1; i < ChainChannels.Length; i++) Targets[ch.Name + "." + ChainChannels[i]] = ch.First * PerBone + i;
             }
         }
         int Target(string name, Node where, bool channelOnly = false)
@@ -428,7 +433,8 @@ namespace Skel2D
             if (dot > 0)
             {
                 var b = Bones.Find(x => x.Name == name.Substring(0, dot)); string ch = name.Substring(dot + 1);
-                if (b != null && b.Chain != null) why = "chain bones only have .rot";
+                if (Chains.Any(x => x.Name == name.Substring(0, dot))) why = "chain channels: " + string.Join(", ", ChainChannels);
+                else if (b != null && b.Chain != null) why = "chain bones only have .rot";
                 else if (b != null && (ch == "turn" || ch == "nod")) why = $"bone \"{b.Name}\" has no volume";
                 else if (b != null) why = "bone channels: " + string.Join(", ", BoneChannels);
             }

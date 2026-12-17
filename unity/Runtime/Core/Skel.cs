@@ -22,10 +22,8 @@ namespace Skel2D
         public readonly float[] Channels;
 
         readonly float[] manual, controls;                     // Set() values, control sums
-        readonly float[] angle, speed, prevAngle;              // chain bones
         readonly float[] rot;                                  // turned angle of each bone, radians
         readonly float[] sinT, cosT, sinN, cosN;               // turn and nod
-        readonly float[] px, py, vx, vy, ax, ay;               // motion of each chain bone's pivot
         readonly float[][] verts; readonly bool[] dirty;
         bool primed; float carry, driven;                      // driven: wind coming from controls
 
@@ -37,10 +35,9 @@ namespace Skel2D
             Rig = rig; int n = rig.Bones.Count;
             World = new Mat[n]; Channels = new float[rig.ChannelCount]; controls = new float[rig.Controls.Count];
             manual = new float[rig.ChannelCount + rig.Controls.Count];
-            angle = new float[n]; speed = new float[n]; prevAngle = new float[n]; rot = new float[n];
+            rot = new float[n];
             sinT = new float[n]; cosT = new float[n]; sinN = new float[n]; cosN = new float[n];
-            px = new float[n]; py = new float[n]; vx = new float[n]; vy = new float[n]; ax = new float[n]; ay = new float[n];
-            StartIk(); StartSkins();
+            StartPhysics(); StartIk(); StartSkins();
             verts = new float[rig.Layers.Count][]; dirty = new bool[verts.Length];
             for (int i = 0; i < verts.Length; i++) verts[i] = new float[2 * rig.Layers[i].Count];
             Refresh();
@@ -68,25 +65,21 @@ namespace Skel2D
         /// <summary>Jump to a time with the springs already settled into the clip's rhythm.</summary>
         public void Settle(float at = 0, float seconds = 0)
         {
-            primed = false; carry = 0; Array.Clear(angle, 0, angle.Length); Array.Clear(speed, 0, speed.Length);
+            Land(); primed = false; carry = 0; Array.Clear(angle, 0, angle.Length); Array.Clear(speed, 0, speed.Length);
             if (seconds <= 0) seconds = clip == null ? 6 : clip.Loop ? clip.Length * MathF.Ceiling(Math.Max(8, 2 * clip.Length) / clip.Length) : 4;
             int n = (int)MathF.Round(seconds / Step);
-            for (int i = n; i > 0; i--) { time = clip != null && clip.Loop ? at - (i - 1) * Step : at; Simulate(); }
+            var was = Release(); for (int i = n; i > 0; i--) { time = clip != null && clip.Loop ? at - (i - 1) * Step : at; Simulate(); } Physics = was;
             time = at; Refresh();
         }
-
-        /// <summary>The whole figure moved by this many canvas pixels since the last Update, so hair and cloth trail behind.</summary>
-        public void Moved(float dx, float dy) { pushX += dx; pushY += dy; }
-        float pushX, pushY, originX, originY;
 
         public void Update(float dt)
         {
             carry += Math.Min(dt, 0.25f);
-            if (pushX * pushX + pushY * pushY > 250000) { originX += pushX; originY += pushY; for (int i = 0; i < px.Length; i++) { px[i] += pushX; py[i] += pushY; } pushX = pushY = 0; } // a jump, not a movement
+            if (pushX * pushX + pushY * pushY > 250000 || Math.Abs(turn) > 1.571f) Jump();
             for (int left = (int)((carry + 1e-6f) / Step); left > 0; left--)
             {
                 originX += pushX / left; originY += pushY / left; pushX -= pushX / left; pushY -= pushY / left;
-                carry -= Step; time += Step;
+                StepTurn(); carry -= Step; time += Step;
                 if (from != null) { fromTime += Step; fade -= Step; if (fade <= 0) from = null; }
                 Simulate();
             }
@@ -130,7 +123,7 @@ namespace Skel2D
             return v;
         }
 
-        void Simulate() { Array.Copy(angle, prevAngle, angle.Length); Evaluate(0); Pose(true, 1); primed = true; }
+        void Simulate() { Array.Copy(angle, prevAngle, angle.Length); Array.Copy(stretch, prevStretch, stretch.Length); Evaluate(0); Pose(true, 1); primed = true; }
 
         /// <summary>Pose for drawing: clip at the exact time, springs between their last two steps.</summary>
         void Refresh()
@@ -153,13 +146,25 @@ namespace Skel2D
                 float r = Channels[c] * Rad;
                 if (b.Chain != null)
                 {
-                    float target = (1 - b.Chain.Spring.Hang) * parentRot + r;
+                    rigid[i] = (b.Link == 0 ? parentRot : rigid[p]) + r;
+                    float target = (1 - b.Chain.Spring.Hang) * parentRot + r; if (figure != 0) target -= b.Chain.Spring.Hang * figure;
                     if (simulate) Swing(b, i, gx, gy, target);
                     // drawn a little behind the last step, so that uneven frame times stay smooth
-                    float a = simulate ? angle[i] : prevAngle[i] + (angle[i] - prevAngle[i]) * blend;
-                    if (!primed && !simulate) a = target;
+                    float a = simulate ? angle[i] : prevAngle[i] + (angle[i] - prevAngle[i]) * blend, e = simulate ? stretch[i] : prevStretch[i] + (stretch[i] - prevStretch[i]) * blend;
+                    if (!simulate)
+                    {
+                        if (!primed) a = target; else if (turn != 0 && Physics == SkelPhysics.Run) a -= turn; // the figure has already turned on screen
+                        // only drawn, so that the springs go on underneath
+                        float mix = Physics == SkelPhysics.Off ? 0 : 1 + Math.Min(0, Math.Max(-1, ChainChannel(b, Rig.ChainMix)));
+                        if (mix != 1) { a = rigid[i] + mix * (a - rigid[i]); e *= mix; }
+                    }
                     rot[i] = a; float s = MathF.Sin(a), k = MathF.Cos(a);
                     m.A = k; m.B = s; m.C = -s; m.D = k;
+                    if (e != 0)
+                    {
+                        float dx = (b.TipX - b.X) / b.Length, dy = (b.TipY - b.Y) / b.Length, ux = e * (k * dx - s * dy), uy = e * (s * dx + k * dy);
+                        m.A += ux * dx; m.B += uy * dx; m.C += ux * dy; m.D += uy * dy;
+                    }
                 }
                 else
                 {
@@ -189,26 +194,6 @@ namespace Skel2D
             var v = Rig.Bones[b].Volume; float dx = x - v.Cx, dy = y - v.Cy;
             float nx = dx * cosT[b] + z * sinT[b], nz = z * cosT[b] - dx * sinT[b];
             ox += nx - dx; oy += dy * cosN[b] + nz * sinN[b] - dy;
-        }
-
-        void Swing(Bone b, int i, float gx, float gy, float target)
-        {
-            float wx = gx; gx += originX; gy += originY;
-            if (!primed) { px[i] = gx; py[i] = gy; vx[i] = vy[i] = ax[i] = ay[i] = 0; angle[i] = prevAngle[i] = target; speed[i] = 0; return; }
-            float nvx = (gx - px[i]) / Step, nvy = (gy - py[i]) / Step;
-            ax[i] += 0.25f * ((nvx - vx[i]) / Step - ax[i]); ay[i] += 0.25f * ((nvy - vy[i]) / Step - ay[i]);
-            px[i] = gx; py[i] = gy; vx[i] = nvx; vy[i] = nvy;
-            float s = MathF.Sin(angle[i]), c = MathF.Cos(angle[i]), dx = (b.TipX - b.X) / b.Length, dy = (b.TipY - b.Y) / b.Length;
-            float tx = -(dx * s + dy * c), ty = dx * c - dy * s;    // the way the tip moves as the angle grows
-            // the whole chain's length, not the link's: short links would pass on more swing than they got, and whip
-            float L = Math.Max(30, b.Chain.Length), w = b.Omega, drag = 2 * b.Damp * w, g = b.Chain.Spring.Swing;
-            float force = w * w * (target - angle[i]) - drag * speed[i]
-                        - g * (drag * (nvx * tx + nvy * ty) + ax[i] * tx + ay[i] * ty) / L
-                        + w * w * b.WindRad * Wind(wx, b.WindDelay) * tx;
-            speed[i] = Math.Min(40, Math.Max(-40, speed[i] + force * Step));
-            angle[i] += speed[i] * Step;
-            float lim = target + 1.4f; if (angle[i] > lim) { angle[i] = lim; speed[i] = 0; }
-            lim = target - 1.4f; if (angle[i] < lim) { angle[i] = lim; speed[i] = 0; }
         }
 
         // ---- output ----
