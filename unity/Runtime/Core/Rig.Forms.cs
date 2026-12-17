@@ -11,6 +11,8 @@ namespace Woora
         public string Name; public int Index;
         /// <summary>It comes from openings: Points and Move lead from each picture to the lines of the opening, also at 0.</summary>
         public bool Opening;
+        /// <summary>The lattice whose handles it moves, or null.</summary>
+        public Lattice Lattice;
         /// <summary>The one or two controls or channels that choose the look, as names and as numbers of Rig.Targets. A chain that is read by how far it swings is called "swing" and its name.</summary>
         public string[] By; internal int[] Target;
         /// <summary>For each of By the chain whose swing is read, or null. Late: there is one, so the look is known only after the bones are posed.</summary>
@@ -48,24 +50,10 @@ namespace Woora
 
             // what moves
             var layers = new List<(Layer l, Node at)>(); var bones = new List<(int b, Node at)>();
-            foreach (var item in n["layers"].Items())
-            {
-                string s = item.Str(); if (s == null && item.Exists) continue; var l = ShapeLayer(s, item); if (l == null) continue;
-                if (layers.Any(x => x.l == l)) item.Error($"layer \"{s}\" is listed twice"); else layers.Add((l, item));
-            }
-            foreach (var item in n["bones"].Items())
-            {
-                string s = item.Str(); if (s == null) { if (!item.Exists) item.Error("a bone or chain name is required"); continue; }
-                var ch = Chains.Find(c => c.Name == s); int b = ch != null ? ch.First : Bones.FindIndex(x => x.Name == s && x.Chain == null);
-                if (b < 0) { item.Error($"no bone or chain named \"{s}\"", Names.Hint(s, Bones.Where(x => x.Chain == null && x.Helper == null).Select(x => x.Name).Concat(Chains.Select(c => c.Name)))); continue; }
-                if (Bones[b].Helper != null) item.Error($"\"{s}\" is a helper, which finds its own place", "list the bones that it follows");
-                else if (Iks.Any(k => k.First == b || k.Second == b)) item.Error($"\"{s}\" is part of an IK limb, whose bones must keep their length", "list the bone that the limb hangs from, or the target");
-                else if (bones.Any(x => x.b == b)) item.Error($"\"{s}\" is listed twice"); else bones.Add((b, item));
-            }
+            ReadMoved(n, layers, bones);
             if (!n["layers"].Exists && !n["bones"].Exists) n["layers"].Error("layers is required: the layers that change", "bones: [...] also carries the bones and chains that hang there");
             else if (layers.Count + bones.Count == 0 && n["layers"].Items().Count + n["bones"].Items().Count == 0) n["layers"].Error("layers is empty");
-            foreach (var (l, at) in layers) foreach (var (b, _) in bones)
-                if (Enumerable.Range(0, 4 * l.Count).Any(i => l.Weight[i] > 0 && Under(l.BoneIx[i], b))) { at.Error($"layer \"{l.Name}\" hangs from \"{Bones[b].Chain?.Name ?? Bones[b].Name}\", which this form moves too, so it would move twice", "list only one of them"); break; }
+            NotTwice(layers, bones, "form");
 
             // the places, each with a name
             var places = n["points"]; var names = new List<string>(); var p = new List<float[]>();
@@ -150,6 +138,29 @@ namespace Woora
                 if (use == null) (layer ? layers[s].at : bones[s - layers.Count].at).Warn($"the form never moves {(layer ? $"layer \"{layers[s].l.Name}\"" : $"\"{bones[s - layers.Count].at.Str()}\"")}: it is farther than {radius:0.#}px from the points that move, or held still", "check the points, use a larger radius, or leave it out");
                 else if (layer) layers[s].l.Forms.Add(use); else { Bones[bones[s - layers.Count].b].Forms.Add(use); form.Bones.Add(bones[s - layers.Count].b); }
             }
+        }
+        /// <summary>layers and bones of a form or lattice.</summary>
+        void ReadMoved(Node n, List<(Layer l, Node at)> layers, List<(int b, Node at)> bones)
+        {
+            foreach (var item in n["layers"].Items())
+            {
+                string s = item.Str(); if (s == null && item.Exists) continue; var l = ShapeLayer(s, item); if (l == null) continue;
+                if (layers.Any(x => x.l == l)) item.Error($"layer \"{s}\" is listed twice"); else layers.Add((l, item));
+            }
+            foreach (var item in n["bones"].Items())
+            {
+                string s = item.Str(); if (s == null) { if (!item.Exists) item.Error("a bone or chain name is required"); continue; }
+                var ch = Chains.Find(c => c.Name == s); int b = ch != null ? ch.First : Bones.FindIndex(x => x.Name == s && x.Chain == null);
+                if (b < 0) { item.Error($"no bone or chain named \"{s}\"", Names.Hint(s, Bones.Where(x => x.Chain == null && x.Helper == null).Select(x => x.Name).Concat(Chains.Select(c => c.Name)))); continue; }
+                if (Bones[b].Helper != null) item.Error($"\"{s}\" is a helper, which finds its own place", "list the bones that it follows");
+                else if (Iks.Any(k => k.First == b || k.Second == b)) item.Error($"\"{s}\" is part of an IK limb, whose bones must keep their length", "list the bone that the limb hangs from, or the target");
+                else if (bones.Any(x => x.b == b)) item.Error($"\"{s}\" is listed twice"); else bones.Add((b, item));
+            }
+        }
+        void NotTwice(List<(Layer l, Node at)> layers, List<(int b, Node at)> bones, string what)
+        {
+            foreach (var (l, at) in layers) foreach (var (b, _) in bones)
+                if (Enumerable.Range(0, 4 * l.Count).Any(i => l.Weight[i] > 0 && Under(l.BoneIx[i], b))) { at.Error($"layer \"{l.Name}\" hangs from \"{Bones[b].Chain?.Name ?? Bones[b].Name}\", which this {what} moves too, so it would move twice", "list only one of them"); break; }
         }
         /// <summary>by and spring: what chooses the look. Returns how many values that takes.</summary>
         int ReadAxes(Node n, Form form)

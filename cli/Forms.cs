@@ -10,6 +10,9 @@ namespace Woora.Cli
         /// <summary>The values that show one look of a form.</summary>
         /// <summary>The values that have a look in the rig, without those that an opening puts in between.</summary>
         static float[] Written(Form f, int axis) { int cols = f.Stops[0].Length; return f.Stops[axis].Where((_, i) => Enumerable.Range(0, f.Nodes.Length).Any(n => (axis == 0 ? n % cols : n / cols) == i && f.Nodes[n] != FormNode.Between)).ToArray(); }
+        static string Kind(Form f) => f.Opening ? "openings" : f.Lattice != null ? "lattices" : "forms";
+        /// <summary>Whether a form changes a layer, also through lattices around the one it is in.</summary>
+        static bool Bends(Form f, Layer l) { if (f.Lattice == null) return l.Forms.Any(u => u.Form == f); for (var g = l.Lattice; g != null; g = g.In) if (g == f.Lattice) return true; return false; }
         static (string name, float v)[] At(Form f, int node) => f.By.Select((n, i) => (n, f.Stops[i][i == 0 ? node % f.Stops[0].Length : node / f.Stops[0].Length])).ToArray();
         static string Label(IEnumerable<(string name, float v)> at) => string.Join(", ", at.Select(p => $"{p.name} {p.v:0.##}"));
         static void SetAll(Skel s, IEnumerable<(string name, float v)> at)
@@ -33,7 +36,8 @@ namespace Woora.Cli
 
         static IEnumerable<object> InfoForms() => rig.Forms.Select(f => new
         {
-            name = f.Name, by = f.By, at = f.By.Select((_, i) => Written(f, i)), spring = f.Spring == null ? null : new { freq = f.Spring.Freq, damping = f.Spring.Damping }, layers = rig.Layers.Where(l => l.Forms.Any(u => u.Form == f)).Select(l => l.Name), bones = f.Bones.Select(b => rig.Bones[b].Chain?.Name ?? rig.Bones[b].Name), points = f.PointNames
+            name = f.Name, by = f.By, at = f.By.Select((_, i) => Written(f, i)), spring = f.Spring == null ? null : new { freq = f.Spring.Freq, damping = f.Spring.Damping }, layers = rig.Layers.Where(l => Bends(f, l)).Select(l => l.Name), bones = f.Lattice != null ? rig.Bones.Where(b => b.Lattice == f.Lattice).Select(b => b.Chain?.Name ?? b.Name) : f.Bones.Select(b => rig.Bones[b].Chain?.Name ?? rig.Bones[b].Name),
+            points = f.Lattice != null ? null : f.PointNames, lattice = f.Lattice == null ? null : new { box = new[] { f.Lattice.X, f.Lattice.Y, f.Lattice.W, f.Lattice.H }, size = new[] { f.Lattice.Cols, f.Lattice.Rows }, inside = f.Lattice.In?.Name }
         });
 
         static List<Chain> Read(Rig r) => r.Forms.SelectMany(f => f.Swings).Where(c => c != null).Distinct().ToList();
@@ -64,14 +68,14 @@ namespace Woora.Cli
                 {
                     if (f.Nodes[n] == FormNode.Rest) continue; var at = At(f, n); var away = at.Where(p => p.v != 0).ToList(); if (away.Count == 1 && ends.Contains(away[0])) continue; // the ends of a control are looked at anyway
                     var s = new Skel(rig); SetAll(s, at); s.Settle();
-                    foreach (var (l, bad, x, y) in Folded(s)) if (l.Forms.Any(u => u.Form == f))
-                        add((f.Opening ? "openings." : "forms.") + f.Name, $"layer \"{l.Name}\" folds or tears at {Label(at)}: {bad} triangles, near ({x:0}, {y:0})", f.Nodes[n] == FormNode.Sum ? "this look is the sum of its row and its column; write a key for it" : f.Opening ? "move the lines less, or write a key in between" : "move less, or use a larger radius");
+                    foreach (var (l, bad, x, y) in Folded(s)) if (Bends(f, l))
+                        add(Kind(f) + "." + f.Name, $"layer \"{l.Name}\" folds or tears at {Label(at)}: {bad} triangles, near ({x:0}, {y:0})", f.Nodes[n] == FormNode.Sum ? "this look is the sum of its row and its column; write a key for it" : f.Opening ? "move the lines less, or write a key in between" : f.Lattice != null ? "move neighbouring handles less differently" : "move less, or use a larger radius");
                 }
             var reach = Reach();
             foreach (var f in rig.Forms) for (int i = 0; i < f.By.Length; i++) if (f.Swings[i] != null) foreach (int side in new[] { -1, 1 })
                 {
                     float far = side < 0 ? reach[f.Swings[i]].lo : reach[f.Swings[i]].hi; var never = Written(f, i).Where(v => v * side > 0 && far / v < 0.5f).Select(v => $"{v:0.##}").ToList();
-                    if (never.Count > 0) add($"{(f.Opening ? "openings" : "forms")}.{f.Name}.keys", $"the chain \"{f.Swings[i].Name}\" never swings half way to {string.Join(", ", never)}: it gets to {far:0.#} degrees in the clips and shakes", "write keys for smaller angles, or let the chain swing more");
+                    if (never.Count > 0) add($"{Kind(f)}.{f.Name}.keys", $"the chain \"{f.Swings[i].Name}\" never swings half way to {string.Join(", ", never)}: it gets to {far:0.#} degrees in the clips and shakes", "write keys for smaller angles, or let the chain swing more");
                 }
         }
 
@@ -82,7 +86,7 @@ namespace Woora.Cli
             var forms = rig.Forms.Where(f => only == null || only.Contains(f.Name)).ToList(); var v = Frame(300); var bg = Bg(); var show = List("show");
             if (Opt("crop") == null) // where something changes, with some room
             {
-                float x0 = 1e9f, y0 = 1e9f, x1 = -1e9f, y1 = -1e9f; foreach (var l in rig.Layers) foreach (var u in l.Forms) if (forms.Contains(u.Form)) foreach (int i in u.At) { x0 = Math.Min(x0, l.Rest[2 * i]); y0 = Math.Min(y0, l.Rest[2 * i + 1]); x1 = Math.Max(x1, l.Rest[2 * i]); y1 = Math.Max(y1, l.Rest[2 * i + 1]); }
+                float x0 = 1e9f, y0 = 1e9f, x1 = -1e9f, y1 = -1e9f; foreach (var g in forms.Where(f => f.Lattice != null).Select(f => f.Lattice)) { x0 = Math.Min(x0, g.X); y0 = Math.Min(y0, g.Y); x1 = Math.Max(x1, g.X + g.W); y1 = Math.Max(y1, g.Y + g.H); } foreach (var l in rig.Layers) foreach (var u in l.Forms) if (forms.Contains(u.Form)) foreach (int i in u.At) { x0 = Math.Min(x0, l.Rest[2 * i]); y0 = Math.Min(y0, l.Rest[2 * i + 1]); x1 = Math.Max(x1, l.Rest[2 * i]); y1 = Math.Max(y1, l.Rest[2 * i + 1]); }
                 if (x1 > x0 && y1 > y0) { float m = 0.2f * Math.Max(x1 - x0, y1 - y0); v.X = Math.Max(0, x0 - m); v.Y = Math.Max(0, y0 - m); v.W = Math.Min(rig.Width, x1 + m) - v.X; v.H = Math.Min(rig.Height, y1 + m) - v.Y; v.Scale = Num("size", 300, 8, 8192) / v.W; }
             }
             var cells = Together(forms.SelectMany(f => Enumerable.Range(0, f.Nodes.Length).Where(n => f.Nodes[n] != FormNode.Between).Select(n => (f, n))), q =>
@@ -107,12 +111,24 @@ namespace Woora.Cli
             int hue = 0;
             foreach (var f in rig.Forms)
             {
-                uint c = Hue[hue++ % Hue.Length]; var on = rig.Layers.Where(l => s.Alpha(l) > 0 && l.Forms.Any(u => u.Form == f)).ToList();
+                uint c = Hue[hue++ % Hue.Length]; var on = rig.Layers.Where(l => s.Alpha(l) > 0 && Bends(f, l)).ToList();
+                if (f.Lattice != null) { OverlayLattice(pen, s, f.Lattice, on, c, X, Y); continue; }
                 for (int i = 0; i < f.Points.Length; i++)
                 {
                     float x = f.Points[i][0], y = f.Points[i][1]; s.FormPoint(f, i, out float dx, out float dy); float ox = x + dx, oy = y + dy; foreach (var l in on) if (Carried(l, s.Vertices(l), x, y, ref ox, ref oy)) break;
                     if (dx * dx + dy * dy > 0.25f) pen.Line(X(ox - dx), Y(oy - dy), X(ox), Y(oy), c, 1.5f); pen.Circle(X(ox), Y(oy), 4, 0xFFFFFF); pen.Circle(X(ox), Y(oy), 2.8f, c); pen.Text(X(ox) + 6, Y(oy) - 3, f.PointNames[i], c, 1, 0xFFFFFF);
                 }
+            }
+        }
+        /// <summary>The bent grid, on the bone that its layers mostly hang from.</summary>
+        static void OverlayLattice(Pen pen, Skel s, Lattice g, List<Layer> on, uint c, Func<float, float> X, Func<float, float> Y)
+        {
+            var by = on.SelectMany(l => Enumerable.Range(0, 4 * l.Count).Select(i => (b: l.BoneIx[i], w: l.Weight[i]))).Where(p => p.w > 0).GroupBy(p => p.b).OrderByDescending(q => q.Sum(p => p.w)).Select(q => q.Key).Cast<int?>().FirstOrDefault(); int across = g.Cols + 1;
+            var at = g.Form.Points.Select((_, i) => { s.LatticePoint(g, i, out float x, out float y); if (by != null) s.BonePoint(by.Value, x, y, out x, out y); return (x: X(x), y: Y(y)); }).ToArray();
+            for (int i = 0; i < at.Length; i++)
+            {
+                if (i % across < g.Cols) pen.Line(at[i].x, at[i].y, at[i + 1].x, at[i + 1].y, c, 1.2f); if (i / across < g.Rows) pen.Line(at[i].x, at[i].y, at[i + across].x, at[i + across].y, c, 1.2f);
+                pen.Circle(at[i].x, at[i].y, 3.2f, 0xFFFFFF); pen.Circle(at[i].x, at[i].y, 2.2f, c); pen.Text(at[i].x + 5, at[i].y - 3, g.Form.PointNames[i], c, 1, 0xFFFFFF);
             }
         }
         /// <summary>Where the mesh of a layer carries a place of the picture. False when the layer is not there.</summary>

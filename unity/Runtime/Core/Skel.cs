@@ -35,7 +35,7 @@ namespace Woora
             manual = new float[rig.ChannelCount + rig.Controls.Count];
             rot = new float[n]; StartPlay();
             sinT = new float[n]; cosT = new float[n]; sinN = new float[n]; cosN = new float[n];
-            StartPhysics(); StartIk(); StartHelpers(); StartSkins(); StartOrder(); StartAreas(); StartForms();
+            StartPhysics(); StartIk(); StartHelpers(); StartSkins(); StartOrder(); StartAreas(); StartForms(); StartLattices();
             verts = new float[rig.Layers.Count][]; dirty = new bool[verts.Length];
             for (int i = 0; i < verts.Length; i++) verts[i] = new float[2 * rig.Layers[i].Count];
             Refresh();
@@ -111,12 +111,13 @@ namespace Woora
 
         void Pose(bool simulate, float blend)
         {
-            const float Rad = MathF.PI / 180; if (Rig.Forms.Count > 0) PickForms(false, simulate, blend);
+            const float Rad = MathF.PI / 180; if (Rig.Forms.Count > 0) { PickForms(false, simulate, blend); BendLattices(false, simulate); }
             foreach (int i in Rig.Order)
             {
                 var b = Rig.Bones[i]; int c = i * Rig.PerBone, p = b.Parent;
                 float lx = b.X, ly = b.Y; // pivot in the parent's picture space
                 for (int k = 0; k < b.Forms.Count; k++) AddForm(b.Forms[k], ref lx, ref ly);
+                if (b.Lattice != null) Bend(b.Lattice, ref lx, ref ly);
                 if (p >= 0 && Rig.Bones[p].Volume != null) Shift(p, lx, ly, b.DepthInParent, ref lx, ref ly);
                 if (b.Chain == null) { lx += Channels[c + 1]; ly += Channels[c + 2]; }
                 float gx = lx, gy = ly, parentRot = 0; Mat m;
@@ -171,7 +172,7 @@ namespace Woora
                 m.Tx = gx - m.A * b.X - m.C * b.Y; m.Ty = gy - m.B * b.X - m.D * b.Y;
                 World[i] = m;
             }
-            if (lateForms) PickForms(true, simulate, blend);
+            if (lateForms) { PickForms(true, simulate, blend); BendLattices(true, simulate); }
         }
 
         /// <summary>Move a picture point as the surface of bone b's volume turns and nods.</summary>
@@ -205,10 +206,12 @@ namespace Woora
                 foreach (var s in l.Shapes) { float v = Channels[s.Channel]; if (v != 0) for (int k = 0; k < s.At.Length; k++) { o[2 * s.At[k]] += v * s.Dx[k]; o[2 * s.At[k] + 1] += v * s.Dy[k]; } }
                 foreach (var f in l.Forms) AddForm(f, o);
             }
+            var lattice = l.Lattice != null && Any(l.Lattice, bent) ? l.Lattice : null;
             for (int i = 0; i < l.Count; i++)
             {
                 float x = rest[2 * i], y = rest[2 * i + 1], ox = 0, oy = 0;
                 for (int w = 0; w < l.Warps.Count; w++) { float v = Channels[l.Warps[w].Channel]; if (v != 0) y += v * l.Warps[w].Dy[i]; }
+                if (lattice != null) Bend(lattice, ref x, ref y);
                 for (int k = 4 * i; k < 4 * i + 4; k++)
                 {
                     float w = l.Weight[k]; if (w == 0) break;
