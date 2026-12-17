@@ -23,7 +23,7 @@ woora rigs and animates layered 2D characters from a text file and plays them in
 1. `./woora test` passes.
 2. `./woora check` finds no errors in `danmu/rig.json` and in the `rig.json` of `examples/bear`, `examples/walker`, `examples/robot`, `examples/claude` and `examples/snake`.
 3. If drawing or motion could have changed, compare the output of `view`, `sheet` and `shake` from the old and the new build. (`woora diff` compares two rigs, not two builds.)
-4. If the core's API or anything in `godot/` changed, run `godot/build.sh` and `godot/test.sh`. GitHub Actions does so on every system, but compares the pictures only on Linux.
+4. If the core's API or anything in `godot/` changed, run `godot/build.sh` and `godot/test.sh`. GitHub Actions does so on Linux, Windows and Intel Macs, but compares the pictures only on Linux.
 5. If the format, a command or the API changed, update both `SPEC.md` and `SPEC.ko.md`, and `skills/woora/SKILL.md` if it mentions it.
 
-GitHub Actions runs 1 and 2 on Linux, Windows and macOS. The code is C# 9 with no packages, and must also build with the .NET 6 inside Unity. Keep every `.meta` file next to its asset.
+GitHub Actions runs 1 and 2 on Linux and Windows. The code is C# 9 with no packages, and must also build with the .NET 6 inside Unity. Keep every `.meta` file next to its asset.
