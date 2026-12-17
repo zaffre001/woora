@@ -1,9 +1,9 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
-using Skel2D.Cli;
+using Woora.Cli;
 
-namespace Skel2D.Tests
+namespace Woora.Tests
 {
     static partial class Tests
     {
@@ -19,7 +19,7 @@ namespace Skel2D.Tests
             p.Px[0] = p.Px[1] = p.Px[2] = p.Px[3] = 255; return p;
         }
         static string Row(string name, string image, string more = "") => $"{{\"name\":\"{name}\",\"image\":\"{image}\",\"at\":[10,20],\"bind\":\"a\"{more}}}";
-        static string Figure(IEnumerable<string> rows) => "{\"skel2d\":1,\"canvas\":[400,400]," + Bones + ",\"layers\":[" + string.Join(",", rows) + "]}";
+        static string Figure(IEnumerable<string> rows) => "{\"woora\":1,\"canvas\":[400,400]," + Bones + ",\"layers\":[" + string.Join(",", rows) + "]}";
         static string Says(Action a) { try { a(); return "nothing"; } catch (Exception e) when (e is ArgumentException || e is FormatException) { return e.Message; } }
         static bool SameMesh(Layer a, Layer b) => a.Name == b.Name && a.W == b.W && a.H == b.H && a.GridX == b.GridX && a.GridY == b.GridY && a.Rest.SequenceEqual(b.Rest) && a.Uv.SequenceEqual(b.Uv) && a.Tris.SequenceEqual(b.Tris) && a.BoneIx.SequenceEqual(b.BoneIx) && a.Weight.SequenceEqual(b.Weight) && a.Filled.SequenceEqual(b.Filled);
 

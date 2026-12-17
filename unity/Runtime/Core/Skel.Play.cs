@@ -2,7 +2,7 @@
 using System;
 using System.Collections.Generic;
 
-namespace Skel2D
+namespace Woora
 {
     /// <summary>A moment written in a clip that is playing has come.</summary>
     public readonly struct SkelEvent
@@ -26,6 +26,7 @@ namespace Skel2D
         {
             public Clip Clip; public int Lane; public bool Add; public float Time;
             public float Fade, FadeLength;                     // seconds left until this one has fully come in, and how long that takes
+            public Easing Curve;                               // how it comes in; null is smooth
             public float Weight;                               // share of its lane, set by Weigh
             public Track Wind;                                 // the one that blows, if the clip has any
             public int Next, Pass;                             // what to tell next: an event of the clip, so many loops from now
@@ -62,19 +63,23 @@ namespace Skel2D
         public string PlayingOn(int lane) => On(Checked(lane))?.Clip.Name;
 
         /// <summary>Start a clip, blending over fade seconds from what its lane is playing. A lane above 0 covers the channels that its clip has tracks for
-        /// and leaves the rest to the lanes below; with add it adds to them instead.</summary>
-        public void Play(string name, float fade = 0, int lane = 0, bool add = false)
+        /// and leaves the rest to the lanes below; with add it adds to them instead. ease: how the fade runs, by a name that keys use.</summary>
+        public void Play(string name, float fade = 0, int lane = 0, bool add = false, string ease = null)
         {
             if (!Rig.Clips.TryGetValue(name, out var c)) throw new ArgumentException($"no clip named \"{name}\". {Names.Hint(name, Rig.Clips.Keys)}");
-            Enter(new Voice { Clip = c, Lane = Checked(lane), Add = add, Wind = c.Tracks.Find(t => t.Target == Rig.WindChannel) }, fade);
+            Enter(new Voice { Clip = c, Lane = Checked(lane), Add = add, Curve = FadeCurve(ease), Wind = c.Tracks.Find(t => t.Target == Rig.WindChannel) }, fade);
         }
 
         /// <summary>Take a lane's clip away, over fade seconds. What is below comes back, and under lane 0 that is the original picture.</summary>
-        public void Stop(int lane = 0, float fade = 0)
+        public void Stop(int lane = 0, float fade = 0, string ease = null)
         {
-            var v = Newest(Checked(lane));
+            var v = Newest(Checked(lane)); var curve = FadeCurve(ease);
             if (fade > 0 && (v == null || v.Clip == Silence && v.Fade <= fade)) return; // nothing there, or gone sooner already
-            Enter(new Voice { Clip = Silence, Lane = lane }, fade);
+            Enter(new Voice { Clip = Silence, Lane = lane, Curve = curve }, fade);
+        }
+        static Easing FadeCurve(string ease)
+        {
+            if (ease == null) return null; var e = Easing.Find(ease) ?? throw new ArgumentException($"unknown ease \"{ease}\". {Easing.Hint(ease)}"); return e == Easing.Smooth ? null : e;
         }
 
         /// <summary>How much a whole lane counts, 0..1. It stays until it is changed, whatever the lane plays.</summary>
@@ -135,7 +140,8 @@ namespace Skel2D
             foreach (var v in voices)
             {
                 if (v.Lane != lane) { lane = v.Lane; rest = 1; }
-                float w = v.Fade <= 0 ? 1 : 1 - Ease(Math.Max(0, v.Fade - ahead) / v.FadeLength); v.Weight = rest * w; rest -= v.Weight;
+                float left = v.Fade <= 0 ? 0 : Math.Max(0, v.Fade - ahead) / v.FadeLength, w = v.Curve == null ? 1 - Ease(left) : Math.Min(1, Math.Max(0, v.Curve.At(1 - left))); // a share stays in 0..1, whatever the ease
+                v.Weight = rest * w; rest -= v.Weight;
             }
         }
 

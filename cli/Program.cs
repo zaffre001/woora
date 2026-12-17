@@ -1,4 +1,4 @@
-// skel: make, check and draw skel2d rigs from the command line. Results are JSON on stdout.
+// woora: make, check and draw woora rigs from the command line. Results are JSON on stdout.
 using System;
 using System.Collections.Generic;
 using System.Diagnostics;
@@ -6,44 +6,50 @@ using System.Globalization;
 using System.IO;
 using System.Linq;
 using System.Text;
+using System.Threading.Tasks;
 
-namespace Skel2D.Cli
+namespace Woora.Cli
 {
     sealed class Fail : Exception { public Fail(string m) : base(m) { } }
 
     static partial class Program
     {
-        const string Help = @"skel <command> <rig.json> [options]
+        const string Help = @"woora <command> <rig.json> [options]
 
   import <file.psd | folder of PNGs> -o <folder>   write layer PNGs and a starter rig
+  review <rig>  [--clip a,b]                       check, range, sheet, trace and shake in one go: one report, one
+                                                   picture -> review.png
+  diff   <before> <after>  [--clip a,b]            what looks or moves differently, and what does not -> diff.png
   check  <rig>                                     format errors and rigging problems
   info   <rig>                                     names, channels, ranges
   view   <rig>  [--set a=1,b=2] [--clip c --t s]   one pose            -> view.png
   range  <rig>  [--only a,b]                       each control, and each shape without one, at min, half and max -> range.png
+  forms  <rig>  [--only a,b]                       every look of each form on its grid -> forms.png
   sheet  <rig>  --clip c [--frames 12]             a clip laid out     -> sheet.png
   trace  <rig>  --clip c [--points a,b] [--gain 4] paths, speeds, loop seam -> trace.png
   shake  <rig>  [--frames 6] [--clip c --t s]      step, hop and tilt the whole figure: how far hair lags, stretches,
                                                    how often it swings back, how soon it rests -> shake.png
-  video  <rig>  --clip c [--fps 30] [--loops 1]    .mp4, .webm (transparent) or folder/ of PNGs
-  looks  <rig>                                     every outfit side by side -> looks.png
+  video  <rig>  --clip c [--fps 30] [--loops 1]    .mp4, .gif, .webm (transparent) or folder/ of PNGs
+  looks  <rig>                                     every outfit and every face side by side -> looks.png
   atlas  <rig>  [-o folder] [--max 4096] [--pad 4] all layers on as few pages as possible; --pot 0 packs tighter,
                                                    but Unity then leaves the page uncompressed
 
 Shared options
   -o <path>            output file
   --crop x,y,w,h       part of the canvas, in picture pixels
-  --size <px>          output width (per cell for range, sheet, shake and looks)
+  --size <px>          output width (per cell for review, diff, range, forms, sheet, shake and looks)
   --bg <rrggbb|none>   background, default ffffff
   --layers a,b         draw only these layers      --hide a,b   leave these out
   --wear outfit=casual,hat=none                    what to wear
+  --face smile         the expression, or one for each group: eyes=wink,mouth=smile
   --over wave,nod:add  clips on the lanes above --clip, lowest first; :add adds to what is below instead of covering it
-  --show bones,names,grid,mesh,volume,ik,helpers,areas,vertices   overlays (view)
+  --show bones,names,grid,mesh,volume,ik,helpers,areas,vertices,forms   overlays (view, video)
   --hit x,y            name the area at this place of the canvas (view)";
 
         static Dictionary<string, string> opt = new Dictionary<string, string>();
-        static readonly string[] Known = { "o", "set", "clip", "t", "only", "frames", "points", "gain", "fps", "loops", "crop", "size", "bg", "layers", "hide", "show", "wear", "max", "pad", "pot", "over", "hit" };
+        static readonly string[] Known = { "o", "set", "clip", "t", "only", "frames", "points", "gain", "fps", "loops", "crop", "size", "bg", "layers", "hide", "show", "wear", "face", "max", "pad", "pot", "over", "hit" };
 
-        static int Main(string[] argv)
+        internal static int Main(string[] argv)
         {
             CultureInfo.DefaultThreadCurrentCulture = CultureInfo.CurrentCulture = CultureInfo.InvariantCulture;
             Console.OutputEncoding = new UTF8Encoding(false);
@@ -68,13 +74,16 @@ Shared options
                     case "info": return Info(pos[1]);
                     case "view": return ViewCmd(pos[1]);
                     case "range": return Range(pos[1]);
+                    case "forms": return FormsCmd(pos[1]);
                     case "sheet": return Sheet(pos[1]);
                     case "trace": return Trace(pos[1]);
                     case "shake": return ShakeCmd(pos[1]);
                     case "video": return Video(pos[1]);
                     case "looks": return Looks(pos[1]);
                     case "atlas": return AtlasCmd(pos[1]);
-                    default: throw new Fail($"unknown command \"{pos[0]}\". {Names.Hint(pos[0], new[] { "import", "check", "info", "view", "range", "sheet", "trace", "shake", "video", "looks", "atlas" })}");
+                    case "review": return Review(pos[1]);
+                    case "diff": if (pos.Count < 3) throw new Fail("diff needs two rigs: the one before and the one after"); return Diff(pos[1], pos[2]);
+                    default: throw new Fail($"unknown command \"{pos[0]}\". {Names.Hint(pos[0], new[] { "import", "check", "info", "view", "range", "forms", "sheet", "trace", "shake", "video", "looks", "atlas", "review", "diff" })}");
                 }
             }
             catch (Exception e) when (e is Fail || e is ArgumentException || e is IOException || e is InvalidDataException || e is UnauthorizedAccessException) { Out(new { error = e.Message }); return 1; }
@@ -93,7 +102,12 @@ Shared options
         // ---- loading ----
         static string file; static Dictionary<string, Picture> pics = new Dictionary<string, Picture>();
         static Rig rig; static Raster raster;
-        static Picture Pic(string image) { if (!pics.TryGetValue(image, out var p)) pics[image] = p = Png.Read(Path.Combine(Path.GetDirectoryName(Path.GetFullPath(file)), imagesDir, image)); return p; }
+        static string Lend; // a folder whose pictures stand in for those missing next to the rig
+        static Picture Pic(string image)
+        {
+            if (pics.TryGetValue(image, out var p)) return p; string at = Path.Combine(Path.GetDirectoryName(Path.GetFullPath(file)), imagesDir, image);
+            if (Lend != null && !File.Exists(at)) at = Path.Combine(Lend, imagesDir, image); return pics[image] = Png.Read(at);
+        }
         static string imagesDir = "";
         static void Load(string path, bool strict = true)
         {
@@ -103,6 +117,7 @@ Shared options
             rig = Rig.Load(text, i => Pic(i).Alpha());
             if (strict && !rig.Ok) { Out(new { ok = false, issues = rig.Issues.Select(Show) }); Environment.Exit(1); }
             if (!rig.Ok) return;
+            foreach (var l in rig.Layers) if (l.Cell != null && !pics.ContainsKey(l.Image)) pics[l.Image] = Pic(l.File).Cut(l.Cell.X, l.Cell.Y, l.Cell.W, l.Cell.H);
             raster = new Raster(rig, Pic);
             foreach (var k in new[] { "layers", "hide" })
             {
@@ -126,7 +141,7 @@ Shared options
         static Skel Posed(bool needClip)
         {
             var s = new Skel(rig); var set = List("set");
-            if (set != null) foreach (var p in set) { var kv = p.Split('='); if (kv.Length != 2 || !float.TryParse(kv[1], out var v)) throw new Fail($"--set expects name=value, got \"{p}\""); s.Set(kv[0].Trim(), v); }
+            if (set != null) foreach (var p in set) { var kv = p.Split('='); if (kv.Length == 2 && rig.ColorTarget(kv[0].Trim()) >= 0) { try { s.Set(kv[0].Trim(), kv[1].Trim()); } catch (ArgumentException e) { throw new Fail("--set: " + e.Message); } continue; } if (kv.Length != 2 || !float.TryParse(kv[1], out var v)) throw new Fail($"--set expects name=value, got \"{p}\""); s.Set(kv[0].Trim(), v); }
             WearOption(s);
             if (needClip || Opt("clip") != null) s.Play(ClipName());
             PlayOver(s, needClip ? 0 : Num("t", 0, 0, 3600)); return s;
@@ -136,68 +151,98 @@ Shared options
         // ---- commands ----
         static int Import(string src)
         {
-            string dir = Opt("o") ?? throw new Fail("import needs -o <folder>"); var layers = new List<PsdLayer>(); int W, H;
+            string dir = Opt("o") ?? throw new Fail("import needs -o <folder>"); var layers = new List<PsdLayer>(); var folders = new List<PsdLayer>(); int W, H;
             if (Directory.Exists(src))
             {
                 W = H = 0;
                 foreach (var f in Directory.GetFiles(src, "*.png").OrderBy(x => x, StringComparer.Ordinal)) { var p = Png.Read(f); W = Math.Max(W, p.W); H = Math.Max(H, p.H); layers.Add(new PsdLayer { Name = Path.GetFileNameWithoutExtension(f), Image = p }); }
                 if (layers.Count == 0) throw new Fail("the folder has no PNG files");
             }
-            else if (File.Exists(src)) layers = Psd.Read(src, out W, out H); else throw new Fail($"no file or folder at {src}");
+            else if (File.Exists(src)) layers = Psd.Read(src, out W, out H, folders); else throw new Fail($"no file or folder at {src}");
             string rigPath = Path.Combine(dir, "rig.json"); bool keep = File.Exists(rigPath);
-            Directory.CreateDirectory(Path.Combine(dir, "layers")); var used = new HashSet<string>(); var rows = new List<string>(); var list = new List<object>(); var empty = new List<string>();
+            Directory.CreateDirectory(Path.Combine(dir, "layers")); var used = new HashSet<string>(); var rows = new List<string>(); var list = new List<object>(); var empty = new List<string>(); var lost = new List<string>();
             foreach (var l in layers)
             {
                 string name = l.Name.Replace('.', '_').Trim(); if (name.Length == 0) name = "layer"; string u = name; for (int k = 2; !used.Add(u); k++) u = $"{name} {k}";
                 var b = l.Image.Bounds(); if (b == null) { empty.Add(u); continue; }
-                string png = string.Concat(u.Select(c => Path.GetInvalidFileNameChars().Contains(c) || c == ' ' || c == '/' ? '_' : c)) + ".png";
+                string png = string.Concat(u.Select(c => c < 32 || " <>:\"/\\|?*".IndexOf(c) >= 0 ? '_' : c)) + ".png";
                 Png.Write(Path.Combine(dir, "layers", png), l.Image.Cut(b[0], b[1], b[2], b[3])); int x = l.X + b[0], y = l.Y + b[1];
-                rows.Add($"    {{ \"name\": {Quote(u)}, \"image\": {Quote(png)}, \"at\": [{x}, {y}], \"bind\": \"root\" }}"); list.Add(new { name = u, image = png, at = new[] { x, y }, size = new[] { b[2], b[3] }, hidden = l.Hidden });
+                string blend = Psd.Blend(l.Mode, out string mode); if (blend == null) { blend = "normal"; lost.Add($"layer \"{u}\": {mode}"); }
+                rows.Add($"    {{ \"name\": {Quote(u)}, \"image\": {Quote(png)}, \"at\": [{x}, {y}], \"bind\": \"root\"{(blend == "normal" ? "" : $", \"blend\": \"{blend}\"")} }}");
+                if (blend == "normal") list.Add(new { name = u, image = png, at = new[] { x, y }, size = new[] { b[2], b[3] }, hidden = l.Hidden }); else list.Add(new { name = u, image = png, at = new[] { x, y }, size = new[] { b[2], b[3] }, hidden = l.Hidden, blend });
             }
-            if (!keep) File.WriteAllText(rigPath, $"{{\n  \"skel2d\": 1,\n  \"canvas\": [{W}, {H}],\n  \"images\": \"layers\",\n  \"bones\": {{\n    \"root\": {{ \"at\": [{W / 2}, {H}] }}\n  }},\n  \"layers\": [\n{string.Join(",\n", rows)}\n  ]\n}}\n");
-            Out(new { rig = rigPath, rigWritten = !keep, canvas = new[] { W, H }, emptyLayersSkipped = empty, layersBackToFront = list }); return 0;
+            if (!keep) File.WriteAllText(rigPath, $"{{\n  \"woora\": 1,\n  \"canvas\": [{W}, {H}],\n  \"images\": \"layers\",\n  \"bones\": {{\n    \"root\": {{ \"at\": [{W / 2}, {H}] }}\n  }},\n  \"layers\": [\n{string.Join(",\n", rows)}\n  ]\n}}\n");
+            foreach (var f in folders) if (Psd.Blend(f.Mode, out string mode) != "normal") lost.Add($"folder \"{f.Name}\": {mode}");
+            if (lost.Count == 0) Out(new { rig = rigPath, rigWritten = !keep, canvas = new[] { W, H }, emptyLayersSkipped = empty, layersBackToFront = list });
+            else Out(new { rig = rigPath, rigWritten = !keep, canvas = new[] { W, H }, emptyLayersSkipped = empty, blendModesLost = lost, note = "a rig has no such blend modes, and folders have none, so these are drawn as normal. Choose multiply, add or screen for a layer, or paint the effect into the picture", layersBackToFront = list }); return 0;
         }
         static string Quote(string s) { var b = new StringBuilder(); Write(b, s, 0); return b.ToString(); }
 
         static int Info(string path)
         {
             Load(path);
-            Out(new
+            Out(new Both { B = InfoFaces(), A = new
             {
                 canvas = new[] { rig.Width, rig.Height },
                 bones = rig.Bones.Where(b => b.Chain == null && b.Helper == null).Select(b => new { name = b.Name, parent = b.Parent < 0 ? null : rig.Bones[b.Parent].Name, channels = string.Join(" ", Rig.BoneChannels.Take(b.Volume == null ? 5 : 7)) }),
                 chains = rig.Chains.Select(c => new { name = c.Name, parent = rig.Bones[rig.Bones[c.First].Parent].Name, bones = c.Count, length = MathF.Round(c.Length), channels = string.Join(" ", Rig.ChainChannels) }),
-                layers = rig.Layers.Select(l => new { name = l.Name, at = new[] { l.X, l.Y }, size = new[] { l.W, l.H }, vertices = l.Count, boundTo = string.Join(" ", Bound(l)), clip = l.Clip < 0 ? null : rig.Layers[l.Clip].Name }),
+                hair = rig.Hair.Count == 0 ? null : rig.Hair.Select(InfoMass),
+                layers = rig.Layers.Select(InfoLayer),
                 ik = InfoIk(),
                 helpers = InfoHelpers(),
                 skins = InfoSkins(),
                 everywhere = "wind gravity",
                 warps = rig.Warps,
                 shapes = rig.Shapes,
+                forms = InfoForms(),
                 areas = InfoAreas(),
                 points = InfoPoints(),
                 controls = rig.Controls.Where(c => !c.Name.Contains('.')).Select(c => new { name = c.Name, range = new[] { c.Min, c.Max } }),
                 clips = rig.Clips.Values.Select(c => new { name = c.Name, length = c.Length, loop = c.Loop, tracks = string.Join(" ", c.Tracks.Select(t => t.Name)), events = InfoEvents(c), order = InfoOrder(c) })
-            });
+            } });
             return 0;
+        }
+        /// <summary>The numbers that the words of a mass came to.</summary>
+        static object InfoMass(Mass m)
+        {
+            float R2(float v) => MathF.Round(v * 100) / 100; const float Deg = 180 / MathF.PI;
+            return new { name = m.Name, chains = string.Join(" ", m.Chains.Select(c => c.Name)), freq = R2(m.Freq), damping = R2(m.Damping), swing = R2(m.Swing), hang = R2(m.Hang), together = R2(m.Together), open = R2(m.Open), reach = R2(m.Reach * Deg), wind = R2(m.Wind * Deg), air = R2(m.Air), avoid = m.Avoid.Count };
+        }
+        static object InfoLayer(Layer l)
+        {
+            var at = new[] { l.X, l.Y }; var size = new[] { l.W, l.H }; string boundTo = string.Join(" ", Bound(l)), clip = l.Clip < 0 ? null : rig.Layers[l.Clip].Name;
+            return l.Blend == Blend.Normal ? new { name = l.Name, at, size, vertices = l.Count, boundTo, clip } : (object)new { name = l.Name, at, size, vertices = l.Count, boundTo, clip, blend = l.Blend.ToString().ToLowerInvariant() };
         }
         static IEnumerable<string> Bound(Layer l) { var s = new List<string>(); for (int i = 0; i < 4 * l.Count; i++) if (l.Weight[i] > 0.001f) { var b = rig.Bones[l.BoneIx[i]]; string n = b.Chain?.Name ?? b.Name; if (!s.Contains(n)) s.Add(n); } return s; }
 
         static int Check(string path)
         {
-            Load(path, false); var issues = rig.Issues.ToList();
-            void Add(string at, string m, string hint = null) => issues.Add(new Issue { Level = "warning", Path = at, Message = m, Hint = hint });
+            Load(path, false); var issues = Problems();
+            Out(new { ok = rig.Ok, errors = issues.Count(i => i.Level == "error"), warnings = issues.Count(i => i.Level != "error"), issues = issues.Select(Show) });
+            return rig.Ok ? 0 : 1;
+        }
+        /// <summary>The issues of the loaded rig, and if it has no errors, whatever looks wrong when it moves.</summary>
+        static List<Issue> Problems()
+        {
+            var issues = rig.Issues.ToList(); void Add(string at, string m, string hint = null) => issues.Add(new Issue { Level = "warning", Path = at, Message = m, Hint = hint });
+            // looks at all of them at once, and then tells what was found one after another, as if they had been looked at in turn
+            void Each<T>(IEnumerable<T> all, Action<T, Action<string, string, string>> look, Func<T, Action<string, string, string>> tell)
+            {
+                var items = all.ToList(); var found = Together(items, x => { var l = new List<(string at, string m, string hint)>(); look(x, (at, m, hint) => l.Add((at, m, hint))); return l; });
+                for (int i = 0; i < items.Count; i++) { var t = tell(items[i]); foreach (var (at, m, hint) in found[i]) t(at, m, hint); }
+            }
             if (rig.Ok)
             {
                 var bound = new HashSet<string>(rig.Layers.SelectMany(Bound));
                 foreach (int b in Carriers(rig)) bound.Add(rig.Bones[b].Chain?.Name ?? rig.Bones[b].Name); // the game uses these
+                foreach (var c in Read(rig)) bound.Add(c.Name); // a form does
                 foreach (var c in rig.Chains) if (!bound.Contains(c.Name)) Add("chains." + c.Name, "no layer, area or point is bound to this chain");
                 CheckHelpers(bound, (a, m, h) => Add(a, m, h));
                 // clips and controls are tried in all clothes that bring something, which is only the default outfit when none do
                 var said = new HashSet<string>(); Action<string, string, string> By(Skin[] fit) => In(fit, said, (a, m, h) => Add(a, m, h));
                 foreach (var fit in Fittings()) CheckIk(By(fit), fit);
                 CheckSkins((a, m, h) => Add(a, m, h));
-                CheckPlay((a, m, h) => Add(a, m, h)); CheckOrder((a, m, h) => Add(a, m, h)); CheckAreas((a, m, h) => Add(a, m, h)); CheckShapes((a, m, h) => Add(a, m, h));
+                CheckPlay((a, m, h) => Add(a, m, h)); CheckOrder((a, m, h) => Add(a, m, h)); CheckAreas((a, m, h) => Add(a, m, h)); CheckShapes((a, m, h) => Add(a, m, h)); CheckForms((a, m, h) => Add(a, m, h)); CheckFaces((a, m, h) => Add(a, m, h));
                 foreach (var l in rig.Layers)
                 {
                     var p = Pic(l.Image); int L = 0, R = 0, T = 0, B = 0;
@@ -208,22 +253,27 @@ Shared options
                     var e = new List<string>(); if (L > 8) e.Add($"left (x={l.X})"); if (R > 8) e.Add($"right (x={l.X + p.W})"); if (T > 8) e.Add($"top (y={l.Y})"); if (B > 8) e.Add($"bottom (y={l.Y + p.H})");
                     if (e.Count > 0) Add("layers." + l.Name, "the picture is cut off straight at its " + string.Join(", ", e), "keep these edges outside the frame, or they show when the layer moves");
                 }
-                foreach (var fit in Fittings()) foreach (var c in rig.Controls.Where(c => !c.Name.Contains('.')))
-                    foreach (var v in new[] { c.Min, c.Max })
-                    {
-                        if (v == 0) continue; var s = Dressed(fit); s.Set(c.Name, v); s.Settle(); Folds(s, $"controls.{c.Name}", $"at {v}", By(fit));
-                    }
-                foreach (var fit in Fittings()) foreach (var c in rig.Clips.Values)
+                var fits = Fittings(); var ends = Ends(rig).ToList();
+                Each(fits.SelectMany(fit => ends.Select(c => (fit, c))), (q, add) => { var s = Dressed(q.fit); s.Set(q.c.name, q.c.v); s.Settle(); Folds(s, $"controls.{q.c.name}", $"at {q.c.v}", add); }, q => By(q.fit));
+                Each(fits.SelectMany(fit => rig.Clips.Values.Select(c => (fit, c))), (q, add) =>
                 {
-                    var s = Dressed(fit); s.Play(c.Name); s.Settle(); var first = Points(s, Tracked(s, null)); int n = 24; bool told = false;
-                    for (int f = 1; f <= n; f++) { for (float left = c.Length / n; left > 0; left -= 0.1f) s.Update(Math.Min(0.1f, left)); if (!told) told = Folds(s, $"clips.{c.Name}", $"at {c.Length * f / n:0.##}s", By(fit)); }
-                    if (!c.Loop) continue; var last = Points(s, Tracked(s, null)); float worst = 0; for (int i = 0; i < first.Length; i++) worst = Math.Max(worst, Dist(first[i], last[i]));
-                    if (worst > 0.5f) By(fit)($"clips.{c.Name}", $"the loop does not close: {worst:0.0}px apart", "springs may need more damping");
-                }
+                    var c = q.c; var s = Dressed(q.fit); s.Play(c.Name); s.Settle(); var first = Points(s, Tracked(s, null)).Concat(Springy(s)).ToArray(); int n = 24; bool told = false;
+                    for (int f = 1; f <= n; f++) { for (float left = c.Length / n; left > 0; left -= 0.1f) s.Update(Math.Min(0.1f, left)); if (!told) told = Folds(s, $"clips.{c.Name}", $"at {c.Length * f / n:0.##}s", add); }
+                    if (!c.Loop) return; var last = Points(s, Tracked(s, null)).Concat(Springy(s)).ToArray(); float worst = 0; for (int i = 0; i < first.Length; i++) worst = Math.Max(worst, Dist(first[i], last[i]));
+                    if (worst > 0.5f) add($"clips.{c.Name}", $"the loop does not close: {worst:0.0}px apart", "springs may need more damping");
+                }, q => By(q.fit));
             }
-            Out(new { ok = rig.Ok, errors = issues.Count(i => i.Level == "error"), warnings = issues.Count(i => i.Level != "error"), issues = issues.Select(Show) });
-            return rig.Ok ? 0 : 1;
+            return issues;
         }
+        /// <summary>Works on everything at once; the results come in the order of the questions. A rig is only read, so every Skel may have its own thread.</summary>
+        internal static R[] Together<T, R>(IEnumerable<T> all, Func<T, R> work)
+        {
+            var a = all.ToArray(); var o = new R[a.Length];
+            try { Parallel.For(0, a.Length, i => { CultureInfo.CurrentCulture = CultureInfo.InvariantCulture; o[i] = work(a[i]); }); } catch (AggregateException e) { System.Runtime.ExceptionServices.ExceptionDispatchInfo.Capture(e.InnerExceptions[0]).Throw(); }
+            return o;
+        }
+        /// <summary>Every control at both ends, leaving out 0, which is the picture as drawn.</summary>
+        internal static IEnumerable<(string name, float v)> Ends(Rig r) => r.Controls.Where(c => !c.Name.Contains('.')).SelectMany(c => new[] { (c.Name, c.Min), (c.Name, c.Max) }).Where(p => p.Item2 != 0);
         static bool Folds(Skel s, string at, string when, Action<string, string, string> add)
         {
             bool any = false; foreach (var (l, bad, x, y) in Folded(s)) { any = true; add(at, $"layer \"{l.Name}\" folds or tears {when}: {bad} triangles, near ({x:0}, {y:0})", "use a wider fade, smaller angles or fewer chain bones"); }
@@ -234,12 +284,13 @@ Shared options
         {
             foreach (var l in s.Rig.Layers)
             {
-                if (l.Warps.Count > 0 && !warped) continue; var v = s.Vertices(l); int bad = 0; float wx = 0, wy = 0;
+                if (l.Warps.Count > 0 && !warped) continue; var v = s.Vertices(l); float size = 1; if (s.Motion(l, out var own)) { size = own.A * own.D - own.B * own.C; if (Math.Abs(size) < 0.01f) continue; } int bad = 0; // made larger or turned over as a whole is no fold
+                float wx = 0, wy = 0, least = l.Forms.Any(u => u.Fill) ? -0.5f : 0.15f; // shut, the inside of an opening is flat, and that its lines cross is an error already
                 for (int t = 0; t < l.Tris.Length; t += 3)
                 {
                     int a = l.Tris[t], b = l.Tris[t + 1], c = l.Tris[t + 2];
                     float A(float[] p) => (p[2 * b] - p[2 * a]) * (p[2 * c + 1] - p[2 * a + 1]) - (p[2 * b + 1] - p[2 * a + 1]) * (p[2 * c] - p[2 * a]);
-                    float r = A(v) / A(l.Rest); if (r < 0.15f || r > 4) { bad++; wx = l.Rest[2 * a]; wy = l.Rest[2 * a + 1]; }
+                    float r = A(v) / A(l.Rest) / size; if (r < least || r > 4) { bad++; wx = l.Rest[2 * a]; wy = l.Rest[2 * a + 1]; }
                 }
                 if (bad > 0) yield return (l, bad, wx, wy);
             }
@@ -255,7 +306,7 @@ Shared options
         static readonly uint[] Hue = { 0xE6194B, 0x3CB44B, 0x0082C8, 0xF58231, 0x911EB4, 0x008080, 0xF032E6, 0x808000, 0x9A6324, 0x000080 };
         static void Overlay(Picture p, Skel s, View v, string[] show)
         {
-            foreach (var x in show) if (!new[] { "bones", "names", "grid", "mesh", "volume", "ik", "helpers", "areas", "vertices" }.Contains(x)) throw new Fail($"--show: unknown overlay \"{x}\". use bones, names, grid, mesh, volume, ik, helpers, areas, vertices");
+            foreach (var x in show) if (!new[] { "bones", "names", "grid", "mesh", "volume", "ik", "helpers", "areas", "vertices", "forms" }.Contains(x)) throw new Fail($"--show: unknown overlay \"{x}\". use bones, names, grid, mesh, volume, ik, helpers, areas, vertices, forms");
             var pen = new Pen(p); float X(float x) => (x - v.X) * v.Scale; float Y(float y) => (y - v.Y) * v.Scale;
             if (show.Contains("grid"))
             {
@@ -272,6 +323,7 @@ Shared options
             if (show.Contains("ik")) OverlayIk(pen, s, X, Y);
             if (show.Contains("helpers")) OverlayHelpers(pen, s, X, Y);
             if (show.Contains("areas")) OverlayAreas(pen, s, X, Y);
+            if (show.Contains("forms")) OverlayForms(pen, s, X, Y);
             if (show.Contains("vertices")) OverlayVertices(pen, s, X, Y);
             if (show.Contains("bones") || show.Contains("names"))
             {
@@ -307,7 +359,7 @@ Shared options
         internal static (float lo, float hi) Span(Rig rig, string n)
         {
             int t = rig.Targets[n]; if (t >= rig.ChannelCount && !n.Contains('.')) { var c = rig.Controls[t - rig.ChannelCount]; return (c.Min, c.Max); }
-            if (rig.Warps.Contains(n) || rig.Shapes.Contains(n)) return (0, 1); if (n == "wind" || n == "gravity") return (-1, 1); if (n.EndsWith(".sx") || n.EndsWith(".sy")) return (-0.1f, 0.1f); if (n.EndsWith(".alpha")) return (-1, 0);
+            if (rig.Warps.Contains(n) || rig.Shapes.Contains(n)) return (0, 1); if (n == "wind" || n == "gravity") return (-1, 1); if (n.EndsWith(".sx") || n.EndsWith(".sy")) return (-0.1f, 0.1f); if (n.EndsWith(".moveX") || n.EndsWith(".moveY") || n.EndsWith(".spin") || n.EndsWith(".skew")) return (-20, 20); if (n.EndsWith(".scaleX") || n.EndsWith(".scaleY")) return (-0.5f, 0.5f); if (n.EndsWith(".r") || n.EndsWith(".g") || n.EndsWith(".b")) return (-1, 0); if (n.EndsWith(".glowR") || n.EndsWith(".glowG") || n.EndsWith(".glowB")) return (0, 1); if (n.EndsWith(".alpha")) return rig.Layers.Any(l => l.Hidden && n == l.Name + ".alpha") ? (0, 1) : (-1, 0);
             if (rig.Iks.Find(k => n == k.Name + ".mix") is Ik ik) return (-ik.Mix, 1 - ik.Mix);
             if (rig.Helpers.Any(h => n == rig.Bones[h.Bone].Name + ".mix")) return (-1, 0); if (n.EndsWith(".swing")) return (-1, 1);
             if (rig.Chains.Any(c => n.StartsWith(c.Name + ".")))
@@ -340,21 +392,34 @@ Shared options
         static float[][] Points(Skel s, List<(string name, int bone, float x, float y)> t) => t.Select(q => { s.BonePoint(q.bone, q.x, q.y, out var x, out var y); return new[] { x, y }; }).ToArray();
         static float Dist(float[] a, float[] b) => MathF.Sqrt((a[0] - b[0]) * (a[0] - b[0]) + (a[1] - b[1]) * (a[1] - b[1]));
 
+        internal sealed class Moved { public string Name; public float X, Y, Speed, Accel, Seam; }
+        /// <summary>How far and how fast each point goes. P holds the points at every moment, dt apart.</summary>
+        static List<Moved> Motion(List<(string name, int bone, float x, float y)> pts, List<float[][]> P, float dt)
+        {
+            var o = new List<Moved>(); int n = P.Count - 1;
+            for (int i = 0; i < pts.Count; i++)
+            {
+                var xs = P.Select(p => p[i][0]).ToArray(); var ys = P.Select(p => p[i][1]).ToArray(); float sp = 0, ac = 0;
+                for (int f = 1; f <= n; f++) { sp = Math.Max(sp, Dist(P[f][i], P[f - 1][i]) / dt); if (f < n) { float ax = (xs[f + 1] - 2 * xs[f] + xs[f - 1]) / dt / dt, ay = (ys[f + 1] - 2 * ys[f] + ys[f - 1]) / dt / dt; ac = Math.Max(ac, MathF.Sqrt(ax * ax + ay * ay)); } }
+                o.Add(new Moved { Name = pts[i].name, X = xs.Max() - xs.Min(), Y = ys.Max() - ys.Min(), Speed = sp, Accel = ac, Seam = Dist(P[0][i], P[n][i]) });
+            }
+            return o;
+        }
+
         static int Trace(string path)
         {
             Load(path); var s = Posed(true); var c = rig.Clips[s.Playing]; var pts = Tracked(s, List("points")); int n = Math.Max(2, (int)MathF.Round(c.Length * 60)); float gain = Num("gain", 4, 0.1f, 100), dt = c.Length / n;
             s.Settle(); var events = Hear(s, c); var v = Frame(720); var still = raster.Draw(s, v, Bg()); var P = new List<float[][]> { Points(s, pts) }; for (int f = 0; f < n; f++) { s.Update(dt); P.Add(Points(s, pts)); }
             int w = still.W, gh = 46; var o = new Picture(w, still.H + pts.Count * gh); var pen = new Pen(o); pen.Fill(0xFFFFFF); pen.Paste(still, 0, 0); for (int y = 0; y < still.H; y++) for (int x = 0; x < w; x++) { int q = 4 * (y * w + x); for (int k = 0; k < 3; k++) o.Px[q + k] = (byte)(255 - (255 - o.Px[q + k]) / 3); }
-            var rows = new List<object>(); var ch = new Dictionary<string, float[]>();
+            var rows = new List<object>(); var moved = Motion(pts, P, dt);
             for (int i = 0; i < pts.Count; i++)
             {
-                uint col = Hue[i % Hue.Length]; var xs = P.Select(p => p[i][0]).ToArray(); var ys = P.Select(p => p[i][1]).ToArray(); float mx = xs.Average(), my = ys.Average(), sp = 0, ac = 0;
-                for (int f = 1; f <= n; f++) { sp = Math.Max(sp, Dist(P[f][i], P[f - 1][i]) / dt); if (f < n) { float ax = (xs[f + 1] - 2 * xs[f] + xs[f - 1]) / dt / dt, ay = (ys[f + 1] - 2 * ys[f] + ys[f - 1]) / dt / dt; ac = Math.Max(ac, MathF.Sqrt(ax * ax + ay * ay)); } }
+                uint col = Hue[i % Hue.Length]; var xs = P.Select(p => p[i][0]).ToArray(); var ys = P.Select(p => p[i][1]).ToArray(); float mx = xs.Average(), my = ys.Average(); var m = moved[i];
                 for (int f = 1; f <= n; f++) pen.Line((mx + gain * (xs[f - 1] - mx) - v.X) * v.Scale, (my + gain * (ys[f - 1] - my) - v.Y) * v.Scale, (mx + gain * (xs[f] - mx) - v.X) * v.Scale, (my + gain * (ys[f] - my) - v.Y) * v.Scale, col, 2);
                 float y0 = still.H + i * gh + gh / 2f, amp = Math.Max(1, Math.Max(xs.Max() - xs.Min(), ys.Max() - ys.Min())) / 2; pen.Line(0, still.H + i * gh, w, still.H + i * gh, 0xCCCCCC, 1);
                 float cx = (xs.Max() + xs.Min()) / 2, cy = (ys.Max() + ys.Min()) / 2; for (int f = 1; f <= n; f++) { float a = 150 + (w - 155f) * (f - 1) / n, b = 150 + (w - 155f) * f / n; pen.Line(a, y0 + (ys[f - 1] - cy) / amp * 18, b, y0 + (ys[f] - cy) / amp * 18, 0xB0B0B0, 1.5f); pen.Line(a, y0 + (xs[f - 1] - cx) / amp * 18, b, y0 + (xs[f] - cx) / amp * 18, col, 2); }
                 pen.Text(4, y0 - 14, pts[i].name, col, 2, 0xFFFFFF); pen.Text(4, y0 + 6, $"x {xs.Max() - xs.Min():0.0}  y {ys.Max() - ys.Min():0.0} px", 0x555555, 1, 0xFFFFFF);
-                rows.Add(new { name = pts[i].name, moveX = R(xs.Max() - xs.Min()), moveY = R(ys.Max() - ys.Min()), peakSpeed = R(sp), peakAccel = R(ac), seam = c.Loop ? R(Dist(P[0][i], P[n][i])) : (float?)null });
+                rows.Add(new { name = m.Name, moveX = R(m.X), moveY = R(m.Y), peakSpeed = R(m.Speed), peakAccel = R(m.Accel), seam = c.Loop ? R(m.Seam) : (float?)null });
             }
             Out(new { clip = c.Name, length = c.Length, units = "canvas px, seconds", note = $"paths are drawn {gain}x larger; graphs: colour = x, grey = y, each scaled to fit", image = Save(o, "trace.png"), events, points = rows }); return 0;
         }
@@ -363,18 +428,18 @@ Shared options
         static int Video(string path)
         {
             Load(path); var s = Posed(true); var c = rig.Clips[s.Playing]; string o = Opt("o", c.Name + ".mp4"); float fps = Num("fps", 30, 1, 240); int loops = (int)Num("loops", 1, 1, 100), n = (int)MathF.Round(c.Length * fps) * loops;
-            bool folder = o.EndsWith("/") || Path.GetExtension(o) == "", webm = o.EndsWith(".webm"); var v = Frame(0); int w = v.PxW, h = v.PxH; var bg = opt.ContainsKey("bg") || !(folder || webm) ? Bg() : null;
+            bool folder = o.EndsWith("/") || Path.GetExtension(o) == "", webm = o.EndsWith(".webm"), gif = o.EndsWith(".gif"); var show = List("show"); var v = Frame(0); int w = v.PxW, h = v.PxH; var bg = opt.ContainsKey("bg") || !(folder || webm) ? Bg() : null;
             if (!folder) { w += w & 1; h += h & 1; v.W = w / v.Scale; v.H = h / v.Scale; }
             s.Settle(); Process ff = null; var dir = Path.GetDirectoryName(Path.GetFullPath(o)); Directory.CreateDirectory(dir);
             if (!folder)
             {
                 var a = new ProcessStartInfo("ffmpeg") { RedirectStandardInput = true, RedirectStandardError = true, UseShellExecute = false };
                 foreach (var x in $"-v error -y -f rawvideo -pix_fmt rgba -s {w}x{h} -r {fps} -i - -an".Split(' ')) a.ArgumentList.Add(x);
-                foreach (var x in (webm ? "-c:v libvpx-vp9 -pix_fmt yuva420p -crf 20 -b:v 0" : "-c:v libx264 -pix_fmt yuv420p -crf 14 -preset slow -movflags +faststart").Split(' ')) a.ArgumentList.Add(x); a.ArgumentList.Add(o);
+                foreach (var x in (webm ? "-c:v libvpx-vp9 -pix_fmt yuva420p -crf 20 -b:v 0" : gif ? "-filter_complex split[a][b];[a]palettegen=stats_mode=full[p];[b][p]paletteuse=dither=none:diff_mode=rectangle -loop 0" : "-c:v libx264 -pix_fmt yuv420p -crf 14 -preset slow -movflags +faststart").Split(' ')) a.ArgumentList.Add(x); a.ArgumentList.Add(o);
                 try { ff = Process.Start(a); } catch (System.ComponentModel.Win32Exception) { throw new Fail("ffmpeg is not installed; use -o folder/ to write PNG frames instead"); }
             }
             var err = ff?.StandardError.ReadToEndAsync();
-            try { for (int f = 0; f < n; f++) { var p = raster.Draw(s, v, bg); if (folder) Png.Write(Path.Combine(o, $"{f:0000}.png"), p); else ff.StandardInput.BaseStream.Write(p.Px, 0, p.Px.Length); s.Update(1 / fps); } ff?.StandardInput.Close(); }
+            try { for (int f = 0; f < n; f++) { var p = raster.Draw(s, v, bg); if (show != null) Overlay(p, s, v, show); if (folder) Png.Write(Path.Combine(o, $"{f:0000}.png"), p); else ff.StandardInput.BaseStream.Write(p.Px, 0, p.Px.Length); s.Update(1 / fps); } ff?.StandardInput.Close(); }
             catch (IOException) when (ff != null) { }
             if (ff != null) { ff.WaitForExit(); if (ff.ExitCode != 0) throw new Fail("ffmpeg failed: " + err.Result.Trim()); }
             Out(new { output = o, frames = n, fps, size = new[] { w, h } }); return 0;
@@ -395,8 +460,8 @@ Shared options
                     var items = e.Cast<object>().ToList(); bool flat = items.All(x => x == null || x is string || x is float || x is int); string pad = new string(' ', ind + 2);
                     b.Append('['); for (int i = 0; i < items.Count; i++) { if (i > 0) b.Append(flat ? ", " : ","); if (!flat) b.Append('\n').Append(pad); Write(b, items[i], ind + 2); } if (!flat) b.Append('\n').Append(' ', ind); b.Append(']'); return;
             }
-            var ps = o.GetType().GetProperties(); bool top = ind == 0; string q = new string(' ', ind + 2); b.Append('{');
-            for (int i = 0; i < ps.Length; i++) { if (i > 0) b.Append(top ? "," : ", "); if (top) b.Append('\n').Append(q); b.Append('"').Append(ps[i].Name).Append("\": "); Write(b, ps[i].GetValue(o), ind + 2); }
+            var ps = FieldsOf(o).ToList(); bool top = ind == 0; string q = new string(' ', ind + 2); b.Append('{');
+            for (int i = 0; i < ps.Count; i++) { if (i > 0) b.Append(top ? "," : ", "); if (top) b.Append('\n').Append(q); b.Append('"').Append(ps[i].name).Append("\": "); Write(b, ps[i].value, ind + 2); }
             if (top) b.Append('\n'); b.Append('}');
         }
     }

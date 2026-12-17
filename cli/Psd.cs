@@ -5,13 +5,22 @@ using System.IO;
 using System.IO.Compression;
 using System.Text;
 
-namespace Skel2D.Cli
+namespace Woora.Cli
 {
-    public sealed class PsdLayer { public string Name; public int X, Y; public bool Hidden; public Picture Image; }
+    public sealed class PsdLayer { public string Name; public int X, Y; public bool Hidden; public string Mode = "norm"; public Picture Image; } // Mode: the four letters PSD has for a blend mode
 
     public static class Psd
     {
-        public static List<PsdLayer> Read(string path, out int width, out int height)
+        static readonly string[] Modes = { "norm normal", "pass normal", "mul  multiply", "lddg add", "add  add", "scrn screen", "diss dissolve", "dark darken", "idiv color burn", "lbrn linear burn", "dkCl darker color", "lite lighten", "div  color dodge", "lgCl lighter color",
+            "over overlay", "sLit soft light", "hLit hard light", "vLit vivid light", "lLit linear light", "pLit pin light", "hMix hard mix", "diff difference", "smud exclusion", "fsub subtract", "fdiv divide", "hue  hue", "sat  saturation", "colr color", "lum  luminosity" };
+        /// <summary>The blend mode of a rig for that of a PSD layer, or null if a rig has no such mode. name is what painting programs call it.</summary>
+        public static string Blend(string mode, out string name)
+        {
+            name = Array.Find(Modes, m => m.StartsWith(mode.PadRight(4) + " ", StringComparison.Ordinal))?.Substring(5) ?? mode.Trim(); return name == "normal" || name == "multiply" || name == "add" || name == "screen" ? name : null;
+        }
+
+        /// <summary>folders gets the groups that blend as a whole.</summary>
+        public static List<PsdLayer> Read(string path, out int width, out int height, List<PsdLayer> folders = null)
         {
             var b = File.ReadAllBytes(path); int p = 0;
             int U8() { if (p >= b.Length) throw new InvalidDataException("the PSD file is cut short"); return b[p++]; }
@@ -28,18 +37,19 @@ namespace Skel2D.Cli
             {
                 int top = I32(), left = I32(), bottom = I32(), right = I32(), n = U16(); var ch = new List<(int, int)>();
                 for (int c = 0; c < n; c++) { int id = I16(); ch.Add((id, I32())); }
-                Tag(8); int opacity = U8(); U8(); int flags = U8(); U8(); int extra = I32(), end = p + extra;
+                Tag(4); string blend = Tag(4); int opacity = U8(); U8(); int flags = U8(); U8(); int extra = I32(), end = p + extra;
                 p += 4 + I32At(b, p); p += 4 + I32At(b, p);
                 int nl = U8(); string name = Encoding.UTF8.GetString(b, p, nl); p += nl; p += (4 - (nl + 1) % 4) % 4;
-                bool divider = false;
+                bool divider = false; int group = 0;
                 while (p + 12 <= end)
                 {
                     Tag(4); string key = Tag(4); int len = I32(), next = p + len + (len & 1);
                     if (key == "luni") { int k = I32(); name = Encoding.BigEndianUnicode.GetString(b, p, 2 * k).TrimEnd('\0'); }
-                    else if (key == "lsct") divider = I32() != 0;
+                    else if (key == "lsct") { group = I32(); divider = group != 0; }
                     p = next;
                 }
-                p = end; recs.Add((new PsdLayer { Name = name, X = left, Y = top, Hidden = (flags & 2) != 0 || opacity == 0 }, right - left, bottom - top, ch, divider));
+                p = end; if ((group == 1 || group == 2) && blend != "pass") folders?.Add(new PsdLayer { Name = name, Mode = blend });
+                recs.Add((new PsdLayer { Name = name, Mode = blend, X = left, Y = top, Hidden = (flags & 2) != 0 || opacity == 0 }, right - left, bottom - top, ch, divider));
             }
             foreach (var (l, w, h, ch, skip) in recs)
             {

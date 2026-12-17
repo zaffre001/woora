@@ -1,7 +1,7 @@
 // Poses helper joints: measure the bones they need, then place, turn, stretch and shake them.
 using System;
 
-namespace Skel2D
+namespace Woora
 {
     public sealed partial class Skel
     {

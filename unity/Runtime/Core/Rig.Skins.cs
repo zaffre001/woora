@@ -3,15 +3,15 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 
-namespace Skel2D
+namespace Woora
 {
-    public sealed class Skin
+    public class Skin
     {
         public string Name; public int[] Show = new int[0], Hide = new int[0]; // layer indices
         /// <summary>What moves only while such an option is worn. With: bones, helpers, and chains by their first link. Limbs: places in Rig.Iks.</summary>
         public int[] With = new int[0], Limbs = new int[0];
     }
-    public sealed class SkinGroup { public string Name; public int Default = -1; public List<Skin> Options = new List<Skin>(); } // Default -1: nothing
+    public class SkinGroup { public string Name; public int Default = -1; public List<Skin> Options = new List<Skin>(); } // Default -1: nothing
 
     public sealed partial class Rig
     {

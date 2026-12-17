@@ -1,7 +1,7 @@
 using System;
 using System.Linq;
 
-namespace Skel2D.Tests
+namespace Woora.Tests
 {
     static partial class Tests
     {

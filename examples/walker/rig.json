@@ -1,5 +1,5 @@
 {
-  "skel2d": 1,
+  "woora": 1,
   "canvas": [400, 520],
   "images": "layers",
   "notes": "Foot planting with ik. The feet hang from root and the body from hips, so the body can move while the feet stay. The sole is at y = 480. R is the near leg, L the far one; the figure looks to the right.",

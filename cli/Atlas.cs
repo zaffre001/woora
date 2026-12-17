@@ -4,7 +4,7 @@ using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 
-namespace Skel2D.Cli
+namespace Woora.Cli
 {
     static partial class Program
     {
@@ -17,8 +17,8 @@ namespace Skel2D.Cli
             string json = Path.Combine(dir, "atlas.json"); File.WriteAllText(json, a.ToJson());
             Out(new
             {
-                atlas = json, images = a.Images.Count,
-                pages = a.Pages.Select((p, i) => { var on = a.Images.Values.Where(e => e.Page == i).ToList(); return new { image = p.Image, size = new[] { p.W, p.H }, images = on.Count, full = R(on.Sum(e => e.W * (float)e.H) / (p.W * (float)p.H)) }; })
+                atlas = json, images = a.Images.Values.Distinct().Count(),
+                pages = a.Pages.Select((p, i) => { var on = a.Images.Values.Distinct().Where(e => e.Page == i).ToList(); return new { image = p.Image, size = new[] { p.W, p.H }, images = on.Count, full = R(on.Sum(e => e.W * (float)e.H) / (p.W * (float)p.H)) }; })
             });
             return 0;
         }

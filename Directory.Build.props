@@ -1,0 +1,19 @@
+<!-- Shared by cli/woora.csproj and tests/tests.csproj. Unity does not use these files. -->
+<Project>
+  <PropertyGroup>
+    <!-- Target the .NET that runs the build, so nothing has to be downloaded. Inside Visual Studio that is not .NET 8 or newer, so name one. -->
+    <TargetFramework>net8.0</TargetFramework>
+    <TargetFramework Condition="$([System.Environment]::Version.Major) &gt;= 8">net$([System.Environment]::Version.Major).0</TargetFramework>
+    <RollForward>Major</RollForward>
+    <OutputType>Exe</OutputType>
+    <LangVersion>9</LangVersion>
+    <Configuration Condition="'$(Configuration)' == ''">Release</Configuration>
+    <InvariantGlobalization>true</InvariantGlobalization>
+    <UseAppHost>false</UseAppHost>
+    <EnableDefaultItems>false</EnableDefaultItems>
+    <GenerateAssemblyInfo>false</GenerateAssemblyInfo>
+    <BaseIntermediateOutputPath>$(MSBuildThisFileDirectory).build/obj/$(MSBuildProjectName)/</BaseIntermediateOutputPath>
+    <OutputPath>$(MSBuildThisFileDirectory).build/sdk/</OutputPath>
+    <AppendTargetFrameworkToOutputPath>false</AppendTargetFrameworkToOutputPath>
+  </PropertyGroup>
+</Project>

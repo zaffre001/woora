@@ -1,9 +1,9 @@
-// skel shake: how hair and cloth answer when the whole figure is moved, as numbers and as pictures.
+// woora shake: how hair and cloth answer when the whole figure is moved, as numbers and as pictures.
 using System;
 using System.Collections.Generic;
 using System.Linq;
 
-namespace Skel2D.Cli
+namespace Woora.Cli
 {
     static partial class Program
     {
@@ -75,15 +75,21 @@ namespace Skel2D.Cli
             if (peak > 0) t[at] = peak; return t;
         }
 
+        /// <summary>Shakes the figure, and finds the layers that fold or tear meanwhile, each at its worst moment.</summary>
+        static (List<Shaken> chains, Dictionary<string, (int bad, float x, float y, float t)> folds) ShakeAndLook(Func<Skel> make, Impulse p)
+        {
+            var folds = new Dictionary<string, (int bad, float x, float y, float t)>();
+            return (Shake(make, p, (q, t) => { if (t <= p.Seconds + 3) foreach (var (l, bad, x, y) in Folded(q)) if (!folds.TryGetValue(l.Name, out var old) || bad > old.bad) folds[l.Name] = (bad, x, y, t); }), folds);
+        }
+
         static int ShakeCmd(string path)
         {
             Load(path); if (Swinging(rig).Count == 0) throw new Fail("the rig has no chains and no helpers with a spring, so nothing swings"); if (Swinging(Posed(false)).Count == 0) MustMove(Posed(false), Swinging(rig)[0].name, "shake"); int frames = (int)Num("frames", 6, 1, 60);
             float start = Num("t", 0, 0, 3600); Skel Make() { var q = Posed(false); q.Settle(start); return q; }
-            var v = Frame(300); int w = v.PxW, h = v.PxH; var sheet = new Picture(frames * (w + 6) - 6, Impulses.Length * (h + 24)); var pen = new Pen(sheet); pen.Fill(0x303030); var rows = new List<object>();
+            var v = Frame(300); int w = v.PxW, h = v.PxH; var sheet = new Picture(frames * (w + 6) - 6, Impulses.Length * (h + 24)); var pen = new Pen(sheet); pen.Fill(0x303030); var rows = new List<object>(); var shaken = Together(Impulses, p => ShakeAndLook(Make, p));
             for (int r = 0; r < Impulses.Length; r++)
             {
-                var p = Impulses[r]; var folds = new Dictionary<string, (int bad, float x, float y, float t)>();
-                var chains = Shake(Make, p, (q, t) => { if (t <= p.Seconds + 3) foreach (var (l, bad, x, y) in Folded(q)) if (!folds.TryGetValue(l.Name, out var old) || bad > old.bad) folds[l.Name] = (bad, x, y, t); });
+                var p = Impulses[r]; var (chains, folds) = shaken[r];
                 var at = Moments(chains, frames); var s = Make(); int n = 0; float turn = 0;
                 for (int i = 0; i < frames; i++)
                 {

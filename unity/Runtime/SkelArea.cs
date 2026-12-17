@@ -2,7 +2,7 @@ using System;
 using System.Collections.Generic;
 using UnityEngine;
 
-namespace Skel2D
+namespace Woora
 {
     /// <summary>Gives the PolygonCollider2D on this object the outline of an area of a figure, wherever the object itself is.</summary>
     [ExecuteAlways, DefaultExecutionOrder(100), RequireComponent(typeof(PolygonCollider2D))] // after SkelPlayer, which poses in LateUpdate

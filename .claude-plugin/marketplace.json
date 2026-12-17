@@ -1,0 +1,12 @@
+{
+  "name": "woora",
+  "owner": { "name": "Heejeong Park" },
+  "metadata": { "description": "2D skeletal animation for AI agents and Unity" },
+  "plugins": [
+    {
+      "name": "woora",
+      "source": "./",
+      "description": "Rig and animate layered 2D characters from a text file, check them in images and numbers, and play them in Unity."
+    }
+  ]
+}

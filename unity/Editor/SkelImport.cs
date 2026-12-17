@@ -5,18 +5,18 @@ using System.Linq;
 using UnityEditor;
 using UnityEngine;
 
-namespace Skel2D.EditorTools
+namespace Woora.EditorTools
 {
     public static class SkelImport
     {
-        [MenuItem("Assets/Skel2D/Make Prefab", true)] static bool Can() => AssetDatabase.GetAssetPath(Selection.activeObject).EndsWith(".json");
-        [MenuItem("Assets/Skel2D/Make Prefab")] static void Menu() => Selection.activeObject = Make(AssetDatabase.GetAssetPath(Selection.activeObject));
+        [MenuItem("Assets/Woora/Make Prefab", true)] static bool Can() => AssetDatabase.GetAssetPath(Selection.activeObject).EndsWith(".json");
+        [MenuItem("Assets/Woora/Make Prefab")] static void Menu() => Selection.activeObject = Make(AssetDatabase.GetAssetPath(Selection.activeObject));
 
-        /// <summary>For -executeMethod: pass -skelRig Assets/Danmu/rig.json</summary>
+        /// <summary>For -executeMethod: pass -wooraRig Assets/Danmu/rig.json</summary>
         public static void FromCommandLine()
         {
-            var a = Environment.GetCommandLineArgs(); int i = Array.IndexOf(a, "-skelRig"); if (i < 0 || i + 1 >= a.Length) throw new ArgumentException("-skelRig <Assets/.../rig.json> is required");
-            Debug.Log("Skel2D prefab: " + AssetDatabase.GetAssetPath(Make(a[i + 1])));
+            var a = Environment.GetCommandLineArgs(); int i = Array.IndexOf(a, "-wooraRig"); if (i < 0 || i + 1 >= a.Length) throw new ArgumentException("-wooraRig <Assets/.../rig.json> is required");
+            Debug.Log("Woora prefab: " + AssetDatabase.GetAssetPath(Make(a[i + 1])));
         }
 
         /// <summary>
@@ -26,19 +26,19 @@ namespace Skel2D.EditorTools
         public static GameObject Make(string rigPath)
         {
             var text = AssetDatabase.LoadAssetAtPath<TextAsset>(rigPath); if (text == null) throw new ArgumentException("no rig at " + rigPath);
-            string dir = Path.GetDirectoryName(rigPath).Replace('\\', '/'), atlasPath = dir + "/atlas.json"; var probe = Rig.Load(text.text, _ => new AlphaImage { W = 1, H = 1, A = new byte[] { 255 } });
+            string dir = Path.GetDirectoryName(rigPath).Replace('\\', '/'), atlasPath = dir + "/atlas.json"; var probe = Rig.Load(text.text, _ => new AlphaImage { W = 1, H = 1, A = new byte[] { 255 } }, true);
             if (!probe.Ok) throw new Exception(rigPath + " has errors:\n" + string.Join("\n", probe.Issues));
             string At(string image) => (probe.Images == "" ? dir : dir + "/" + probe.Images) + "/" + image;
-            var missing = probe.Layers.Select(l => At(l.Image)).Distinct().Where(p => !File.Exists(p)).ToList();
+            var missing = probe.Layers.Select(l => At(l.File)).Distinct().Where(p => !File.Exists(p)).ToList();
             if (missing.Count == 0) Pack(text.text, At, dir, atlasPath);
             else if (!File.Exists(atlasPath)) throw new Exception($"no picture at {missing[0]}, and no {atlasPath} to use instead");
-            else Debug.Log($"Skel2D: {missing.Count} layer pictures are not in the project, using {atlasPath} as it is");
+            else Debug.Log($"Woora: {missing.Count} layer pictures are not in the project, using {atlasPath} as it is");
             AssetDatabase.ImportAsset(atlasPath); var atlas = Atlas.Load(File.ReadAllText(atlasPath)); var r = atlas.LoadRig(text.text);
             if (!r.Ok) throw new Exception($"{rigPath} does not fit {atlasPath}:\n" + string.Join("\n", r.Issues));
 
             string name = new DirectoryInfo(dir).Name, to = $"{dir}/{name}.prefab"; var prefab = AssetDatabase.LoadAssetAtPath<GameObject>(to); SkelPlayer s = null; bool old = prefab != null && prefab.TryGetComponent(out s); GameObject go = null;
             if (!old) { go = new GameObject(name); go.SetActive(false); s = go.AddComponent<SkelPlayer>(); }
-            s.rig = text; s.atlas = AssetDatabase.LoadAssetAtPath<TextAsset>(atlasPath); s.pages = atlas.Pages.Select(p => Page(dir + "/" + p.Image)).ToArray(); s.shader = Shader.Find("Skel2D/Layer");
+            s.rig = text; s.atlas = AssetDatabase.LoadAssetAtPath<TextAsset>(atlasPath); s.pages = atlas.Pages.Select(p => Page(dir + "/" + p.Image)).ToArray(); s.shader = Shader.Find("Woora/Layer");
             if (s.clip == null || !probe.Clips.ContainsKey(s.clip)) s.clip = probe.Clips.Keys.FirstOrDefault() ?? "";
             if (old) return PrefabUtility.SavePrefabAsset(prefab);
             go.SetActive(true); prefab = PrefabUtility.SaveAsPrefabAsset(go, to); UnityEngine.Object.DestroyImmediate(go); return prefab;
@@ -72,7 +72,7 @@ namespace Skel2D.EditorTools
             im.maxTextureSize = 16384; im.textureCompression = TextureImporterCompression.CompressedHQ; if (EditorUtility.IsDirty(im)) im.SaveAndReimport();
             var t = AssetDatabase.LoadAssetAtPath<Texture2D>(path);
             // Unity compresses a texture with mipmaps only when both sides are powers of two, and says nothing when it does not
-            if (!Mathf.IsPowerOfTwo(t.width) || !Mathf.IsPowerOfTwo(t.height)) Debug.LogWarning($"Skel2D: {path} is {t.width}x{t.height}, so Unity keeps it uncompressed. With the layer pictures in the project, Make Prefab packs a page that can be compressed", t);
+            if (!Mathf.IsPowerOfTwo(t.width) || !Mathf.IsPowerOfTwo(t.height)) Debug.LogWarning($"Woora: {path} is {t.width}x{t.height}, so Unity keeps it uncompressed. With the layer pictures in the project, Make Prefab packs a page that can be compressed", t);
             return t;
         }
     }

@@ -1,0 +1,114 @@
+// woora in the browser: the C# core as WebAssembly, drawn with WebGL 2.
+//   import { load } from './woora.js'
+//   const figure = await load(canvas, { rig: 'hero/rig.json', atlas: 'hero/atlas.json' })
+//   figure.play('idle'); figure.set('blink', 1); figure.wear('outfit', 'navy')
+import { dotnet } from './_framework/dotnet.js'
+
+let started
+/** Starts the runtime once, however many figures there are. */
+export function start() {
+  return started ??= (async () => {
+    const { getAssemblyExports, getConfig, localHeapViewU8 } = await dotnet.create()
+    return { core: (await getAssemblyExports(getConfig().mainAssemblyName)).Woora.Web.Bridge, heap: () => localHeapViewU8().buffer }
+  })()
+}
+
+const VERT = `#version 300 es
+layout(location=0) in vec2 at; layout(location=1) in vec2 uv; layout(location=2) in float alpha;
+uniform vec4 view; out vec2 vUv; out float vAlpha;
+void main() { gl_Position = vec4(at * view.xy + view.zw, 0, 1); vUv = uv; vAlpha = alpha; }`
+// pictures have their colours multiplied by alpha already. A clipped layer also takes the alpha of the mask, at the same place of the screen
+const FRAG = `#version 300 es
+precision mediump float; in vec2 vUv; in float vAlpha; uniform sampler2D page, mask; uniform bool masked; uniform vec3 times, plus; out vec4 o;
+void main() { o = texture(page, vUv); o.rgb = min(o.rgb * times + plus * o.a, o.a); o *= vAlpha; if (masked) o *= texelFetch(mask, ivec2(gl_FragCoord.xy), 0).a; }`
+
+// the numbers of a run: layer, first index, index count, page, mask, blend, then two colours. From the page on they must agree to share a call
+const RUN = 12, same = (runs, a, b) => { for (let i = 3; i < RUN; i++) if (runs[a + i] !== runs[b + i]) return false; return true }
+
+function program(gl) {
+  const p = gl.createProgram()
+  for (const [type, text] of [[gl.VERTEX_SHADER, VERT], [gl.FRAGMENT_SHADER, FRAG]]) {
+    const s = gl.createShader(type); gl.shaderSource(s, text); gl.compileShader(s)
+    if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(s)); gl.attachShader(p, s)
+  }
+  gl.linkProgram(p); if (!gl.getProgramParameter(p, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(p)); return p
+}
+async function text(url) { const r = await fetch(url); if (!r.ok) throw new Error(`${url}: ${r.status}`); return r.text() }
+
+/** options: rig and atlas (urls of the files `woora atlas` goes with), crop [x, y, w, h] in picture pixels, auto: false to call frame(seconds) yourself. */
+export async function load(canvas, { rig, atlas, crop, auto = true }) {
+  const [{ core, heap }, rigText, atlasText] = await Promise.all([start(), text(rig), text(atlas)])
+  return new Figure(canvas, core, heap, core.Load(rigText, atlasText), new URL(atlas, document.baseURI), crop, auto).ready()
+}
+
+export class Figure {
+  constructor(canvas, core, heap, id, base, crop, auto) {
+    Object.assign(this, { canvas, core, heap, id, base, auto, onevent: null, ms: 0, draws: 0 })
+    const gl = this.gl = canvas.getContext('webgl2', { premultipliedAlpha: true, antialias: false }); if (!gl) throw new Error('this browser has no WebGL 2')
+    const s = core.Sizes(id); this.width = s[0]; this.height = s[1]; this.layers = []; for (let i = 2; i < s.length; i += 3) this.layers.push({ first: s[i], count: s[i + 1], page: s[i + 2] })
+    this.crop = crop ?? [0, 0, this.width, this.height]
+    this.clips = core.Clips(id); this.outfits = core.Outfits(id); const c = core.Controls(id); this.controls = []; for (let i = 0; i < c.length; i += 3) this.controls.push({ name: c[i], min: +c[i + 1], max: +c[i + 2] })
+    const [v, t, r, nv, nt] = core.Memory(id); this.at = { v, r, nv }
+    this.program = program(gl); gl.useProgram(this.program); this.u = n => gl.getUniformLocation(this.program, n); this.uView = this.u('view'); this.uMasked = this.u('masked'); this.uTimes = this.u('times'); this.uPlus = this.u('plus'); gl.uniform1i(this.u('mask'), 1)
+    gl.bindVertexArray(gl.createVertexArray()); this.buffer = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, this.buffer); gl.bufferData(gl.ARRAY_BUFFER, nv * 4, gl.DYNAMIC_DRAW)
+    for (const [i, n, o] of [[0, 2, 0], [1, 2, 8], [2, 1, 16]]) { gl.enableVertexAttribArray(i); gl.vertexAttribPointer(i, n, gl.FLOAT, false, 20, o) }
+    gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, gl.createBuffer()); gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, new Uint32Array(heap(), t, nt), gl.STATIC_DRAW)
+    gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA); gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, true); gl.pixelStorei(gl.UNPACK_COLORSPACE_CONVERSION_WEBGL, gl.NONE)
+    this.mask = gl.createTexture(); this.target = gl.createFramebuffer()
+  }
+  async ready() {
+    const gl = this.gl
+    this.pages = await Promise.all(this.core.Pages(this.id).map(async name => {
+      const image = new Image(); image.src = new URL(name, this.base); await image.decode(); const t = gl.createTexture(); gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, t)
+      gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, gl.RGBA, gl.UNSIGNED_BYTE, image); gl.generateMipmap(gl.TEXTURE_2D)
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE); return t
+    }))
+    if (this.auto) { let last; const tick = now => { if (this.id === null) return; this.frame(last === undefined ? 0 : (now - last) / 1000); last = now; this.next = requestAnimationFrame(tick) }; this.next = requestAnimationFrame(tick) }
+    return this
+  }
+
+  /** Moves time on and draws. Called by itself unless auto is false. */
+  frame(seconds) {
+    const start = performance.now(), n = this.core.Frame(this.id, seconds), gl = this.gl, memory = this.heap(), runs = new Float32Array(memory, this.at.r, RUN * n)
+    this.resize(); gl.bufferSubData(gl.ARRAY_BUFFER, 0, new Float32Array(memory, this.at.v, this.at.nv)); this.ms = performance.now() - start; this.draws = 0
+    gl.viewport(0, 0, this.canvas.width, this.canvas.height); gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT); let clip = -1
+    for (let i = 0; i < n;) {
+      const k = RUN * i, page = runs[k + 3], mask = runs[k + 4], blend = runs[k + 5]; let first = runs[k + 1], count = runs[k + 2]
+      for (i++; i < n && runs[RUN * i + 1] === first + count && same(runs, k, RUN * i); i++) count += runs[RUN * i + 2] // neighbours in one call
+      if (mask !== clip && mask >= 0) {
+        const m = this.layers[mask]; gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, null); gl.bindFramebuffer(gl.FRAMEBUFFER, this.target); gl.clear(gl.COLOR_BUFFER_BIT); this.mix(0); gl.uniform1i(this.uMasked, 0); this.draw(m.first, m.count, m.page); gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, this.mask)
+      }
+      clip = mask; this.mix(blend); gl.uniform3fv(this.uTimes, runs.subarray(k + 6, k + 9)); gl.uniform3fv(this.uPlus, runs.subarray(k + 9, k + 12)); gl.uniform1i(this.uMasked, mask >= 0 ? 1 : 0); this.draw(first, count, page)
+    }
+    if (this.onevent) for (const e of this.core.Told(this.id).split('\n')) if (e) this.onevent(e)
+  }
+  /** 0 normal, 1 multiply, 2 add, 3 screen: as in Unity. Multiply and add leave the alpha alone, so over an empty canvas they show nothing. */
+  mix(how) {
+    if (how === this.how) return; this.how = how; const gl = this.gl
+    if (how === 1) gl.blendFuncSeparate(gl.DST_COLOR, gl.ONE_MINUS_SRC_ALPHA, gl.ZERO, gl.ONE)
+    else if (how === 2) gl.blendFuncSeparate(gl.ONE, gl.ONE, gl.ZERO, gl.ONE)
+    else if (how === 3) gl.blendFuncSeparate(gl.ONE, gl.ONE_MINUS_SRC_COLOR, gl.ONE, gl.ONE_MINUS_SRC_ALPHA)
+    else gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA)
+  }
+  draw(first, count, page) { const gl = this.gl; gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, this.pages[page]); gl.drawElements(gl.TRIANGLES, count, gl.UNSIGNED_INT, 4 * first); this.draws++ }
+  resize() {
+    const c = this.canvas, gl = this.gl, d = devicePixelRatio || 1, w = Math.max(1, Math.round(c.clientWidth * d)), h = Math.max(1, Math.round(c.clientHeight * d)), size = `${w} ${h} ${this.crop}`; if (size === this.size) return; this.size = size; c.width = w; c.height = h
+    const [x, y, cw, ch] = this.crop, s = this.scale = Math.min(w / cw, h / ch); this.left = x - (w / s - cw) / 2; this.top = y - (h / s - ch) / 2
+    gl.uniform4f(this.uView, 2 * s / w, -2 * s / h, -1 - 2 * s * this.left / w, 1 + 2 * s * this.top / h)
+    gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, this.mask); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, w, h, 0, gl.RGBA, gl.UNSIGNED_BYTE, null); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST)
+    gl.bindFramebuffer(gl.FRAMEBUFFER, this.target); gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, this.mask, 0); gl.bindFramebuffer(gl.FRAMEBUFFER, null)
+  }
+
+  play(clip, { fade = 0.2, lane = 0, add = false } = {}) { this.core.Play(this.id, clip, fade, lane, add) }
+  stop(lane = 0, fade = 0.2) { this.core.Stop(this.id, lane, fade) }
+  /** A control or channel with a number, or a colour: set('cheeks.color', '#ff9090'), set('body.glow', null) */
+  set(name, value) { if (typeof value === 'number') this.core.Set(this.id, name, value); else this.core.SetColor(this.id, name, value) }
+  wear(group, option) { this.core.Wear(this.id, group, option) }
+  moved(dx, dy) { this.core.Moved(this.id, dx, dy) }
+  settle(at = 0) { this.core.Settle(this.id, at) }
+  /** A place of the page (clientX, clientY) in picture pixels. */
+  place(x, y) { const r = this.canvas.getBoundingClientRect(), d = this.canvas.width / r.width / this.scale; return [(x - r.left) * d + this.left, (y - r.top) * d + this.top] }
+  /** The name of the area at a place of the page, or null. */
+  hit(x, y) { return this.core.Hit(this.id, ...this.place(x, y)) }
+  free() { cancelAnimationFrame(this.next); this.core.Free(this.id); this.id = null }
+}

@@ -3,7 +3,7 @@ using System;
 using System.IO;
 using System.IO.Compression;
 
-namespace Skel2D.Cli
+namespace Woora.Cli
 {
     /// <summary>Straight-alpha RGBA picture.</summary>
     public sealed class Picture

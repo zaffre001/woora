@@ -3,7 +3,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 
-namespace Skel2D
+namespace Woora
 {
     /// <summary>Alpha channel of one layer picture, row 0 at the top. A packed layer has no pixels, only which mesh cells are filled.</summary>
     public sealed class AlphaImage { public int W, H; public byte[] A; public int GridX, GridY; public bool[] Filled; }
@@ -26,16 +26,20 @@ namespace Skel2D
         public float At(Volume v, float x, float y) => Offset + (Dome == 0 ? 0 : Dome * v.Z(x, y));
     }
 
-    public sealed class Spring { public float Freq, Soft, Damping, Hang, Swing, Wind, Stretch, Limit, Gravity; }
+    public sealed class Spring { public float Freq, Soft, Damping, Hang, Swing, Wind, Stretch, Limit, Gravity, Root; }
 
     public sealed class Bone
     {
         public string Name; public int Index, Parent = -1;
         public float X, Y, TipX, TipY, Length; internal bool Pointed; // Pointed: the tip was given
         public Volume Volume; public Depth Depth; public float DepthInParent;
+        /// <summary>Forms that carry the pivot along.</summary>
+        public readonly List<FormUse> Forms = new List<FormUse>(); public Lattice Lattice;
         // set only for chain bones
         public Chain Chain; public int Link;
-        public float Omega, Damp, WindRad, WindDelay, GravityRad;
+        public float Omega, Damp, WindRad, WindDelay, GravityRad, Hang;
+        /// <summary>How much of a turn of the figure this link does not go along with at once.</summary>
+        internal float Lags = 1;
         /// <summary>Set on the first bone of an IK limb.</summary>
         public Ik Ik;
         /// <summary>Set on a helper joint.</summary>
@@ -45,6 +49,8 @@ namespace Skel2D
     public sealed class Chain
     {
         public string Name; public int First, Count; public Spring Spring;
+        /// <summary>The mass that moves this chain, or null when it swings by itself.</summary>
+        public Mass Mass; internal int After; // After: how many links of the mass come before its own
         public List<float[]> Path; public float[] Arc; public float Length;
 
         /// <summary>Nearest point on the path: distance along it, and distance from it.</summary>
@@ -77,11 +83,19 @@ namespace Skel2D
     public sealed class Layer
     {
         public string Name, Image; public int Index, W, H; public float X, Y;
-        public Depth Depth; public int Clip = -1; public int AlphaChannel;
+        /// <summary>Where the picture comes from: File is the file. Image is the name of the picture in an atlas, which is the file too unless the layer shows one Cell of it.</summary>
+        public string File; public Cell Cell;
+        public Depth Depth; public int Clip = -1; public int AlphaChannel, MoveChannel, ColorChannel;
+        /// <summary>What the layer's own movement turns and scales around.</summary>
+        public float PivotX, PivotY;
+        /// <summary>Another drawing of a part, like a raised arm: not seen until its alpha channel goes up to 1.</summary>
+        public bool Hidden;
+        public Blend Blend;
         public int Count; public float[] Rest, Uv; public int[] Tris;
         public int[] BoneIx; public float[] Weight, Z;         // four per vertex
         public List<WarpUse> Warps = new List<WarpUse>();
         public List<ShapeUse> Shapes = new List<ShapeUse>();
+        public List<FormUse> Forms = new List<FormUse>(); public Lattice Lattice;
         public int GridX, GridY; public bool[] Filled;         // the mesh grid: which cells have anything in them
         internal string ClipName; internal Node Node;
     }
@@ -97,8 +111,12 @@ namespace Skel2D
         public string Name; public int Target;
         public float Base, Delay;
         public List<float[]> Waves = new List<float[]>();      // amplitude, cycles per length, phase 0..1
-        public float[] KeyT, KeyV, KeyM; public byte[] KeyEase; // ease leaving each key: 0 smooth, 1 linear, 2 step
+        public float[] KeyT, KeyV, KeyM; public byte[] KeyEase; // ease leaving each key: 0 smooth, 1 linear, 2 step, 3 the one in KeyCurve
+        public Easing[] KeyCurve;
         public float[] PulseAt, PulseT, PulseV;
+
+        /// <summary>The same motion for another target, so much later.</summary>
+        internal Track For(string name, int target, float later) { var t = (Track)MemberwiseClone(); t.Name = name; t.Target = target; t.Delay += later; return t; }
 
         public float Eval(float t, float length, bool loop)
         {
@@ -113,14 +131,15 @@ namespace Skel2D
         float Keys(float t, float length, bool loop)
         {
             int n = KeyT.Length; if (n == 1) return KeyV[0];
-            int i = -1; while (i + 1 < n && KeyT[i + 1] <= t) i++;
-            int j = i + 1; float t0, t1;
+            int i = -1, j = n; while (j - i > 1) { int k = (i + j) / 2; if (KeyT[k] <= t) i = k; else j = k; } // the last key that has come, and the next
+            float t0, t1;
             if (i < 0) { if (!loop) return KeyV[0]; i = n - 1; t0 = KeyT[i] - length; t1 = KeyT[0]; }
             else if (j == n) { if (!loop) return KeyV[i]; j = 0; t0 = KeyT[i]; t1 = KeyT[0] + length; }
             else { t0 = KeyT[i]; t1 = KeyT[j]; }
             float h = t1 - t0, u = h <= 0 ? 0 : (t - t0) / h, a = KeyV[i], b = KeyV[j];
             if (KeyEase[i] == 2) return t < t1 - Clip.Early ? a : b;
             if (KeyEase[i] == 1) return a + (b - a) * u;
+            if (KeyEase[i] == 3) return a + (b - a) * KeyCurve[i].At(u);
             float u2 = u * u, u3 = u2 * u;
             return a * (2 * u3 - 3 * u2 + 1) + b * (3 * u2 - 2 * u3) + h * (KeyM[i] * (u3 - 2 * u2 + u) + KeyM[j] * (u3 - u2));
         }
@@ -165,9 +184,10 @@ namespace Skel2D
 
         readonly Dictionary<string, Node> names = new Dictionary<string, Node>();
 
-        public static Rig Load(string json, Func<string, AlphaImage> images)
+        /// <summary>images gives the picture of a file. With cut it is asked for Layer.Image instead, so that a cell of a sheet comes by itself.</summary>
+        public static Rig Load(string json, Func<string, AlphaImage> images, bool cut = false)
         {
-            var r = new Rig();
+            var r = new Rig { cut = cut };
             object doc;
             try { doc = Json.Parse(json); }
             catch (FormatException e) { r.Issues.Add(new Issue { Level = "error", Path = "", Message = "not valid JSON: " + e.Message }); return r; }
@@ -178,19 +198,19 @@ namespace Skel2D
         bool Name(string name, Node at)
         {
             if (name.Length == 0 || name.Contains(".")) { at.Error($"name \"{name}\" must not be empty or contain a dot"); return false; }
-            if (names.TryGetValue(name, out var other)) { at.Error($"name \"{name}\" is already used at {other.Path}", "bones, helpers, chains, ik, warps, shapes and controls share one set of names"); return false; }
+            if (names.TryGetValue(name, out var other)) { at.Error($"name \"{name}\" is already used at {other.Path}", "bones, helpers, chains, ik, warps, shapes, forms, openings, lattices and controls share one set of names"); return false; }
             names[name] = at; return true;
         }
 
         void Read(Node n, Func<string, AlphaImage> images)
         {
             if (!n.IsObj) { n.Error("the document must be an object"); return; }
-            if (n["skel2d"].Num(0) != 1) n["skel2d"].Error("format version must be 1");
+            if (n["woora"].Num(0) != 1) n["woora"].Error("format version must be 1");
             names["wind"] = new Node(null, "the built-in wind channel", Issues); names["gravity"] = new Node(null, "the built-in gravity channel", Issues);
             var c = n["canvas"].Nums(2, "[width, height]");
             if (c == null) { if (!n["canvas"].Exists) n["canvas"].Error("canvas [width, height] is required"); c = new float[] { 1, 1 }; }
             Width = (int)c[0]; Height = (int)c[1]; Images = n["images"].Str("");
-            ReadBones(n["bones"], n["helpers"], n["chains"]);
+            ReadBones(n["bones"], n["helpers"], n["chains"]); ReadHair(n["hair"]);
             if (Bones.Count == 0) { n["bones"].Error("at least one bone is required"); return; }
             Order = Enumerable.Range(0, Bones.Count).ToArray(); ReadIk(n["ik"]); ReadHelpers();
             if (Iks.Count > 0 || Helpers.Count > 0) OrderBones();
@@ -209,6 +229,12 @@ namespace Skel2D
             NameShapes(n); BuildTargets(); ReadShapes(n); ReadAreas(n);
             foreach (var w in warps) if (Warps.Contains(w.Key)) ReadWarp(w.Key, w.Value);
             foreach (var k in n["controls"].Fields()) ReadControl(k.Key, k.Value);
+            foreach (var k in n["forms"].Fields()) ReadForm(k.Key, k.Value);
+            n["forms"].Done();
+            foreach (var k in n["openings"].Fields()) ReadOpening(k.Key, k.Value);
+            n["openings"].Done();
+            ReadLattices(n["lattices"]);
+            ReadFaces(n["faces"]);
             foreach (var k in n["clips"].Fields()) ReadClip(k.Key, k.Value);
             n["notes"].Str(); // free text for whoever edits the file
             n.Done();
@@ -279,9 +305,9 @@ namespace Skel2D
                 {
                     Freq = s["freq"].Num(1.2f, 0.05f, 12), Soft = s["soft"].Num(0.6f, 0.05f, 2), Damping = s["damping"].Num(0.35f, 0, 3),
                     Hang = s["hang"].Num(0.5f, 0, 1), Swing = s["swing"].Num(1, 0, 20), Wind = s["wind"].Num(4, -90, 90),
-                    Stretch = s["stretch"].Num(0, 0, 1), Limit = s["limit"].Num(0, 0, 1e6f), Gravity = s["gravity"].Num(0, -90, 90)
+                    Stretch = s["stretch"].Num(0, 0, 1), Limit = s["limit"].Num(0, 0, 1e6f), Gravity = s["gravity"].Num(0, -90, 90), Root = s["root"].Num(0, 0, 1)
                 };
-                s.Done(); n.Done();
+                given[ch] = s; s.Done(); n.Done();
                 if (ch.Path.Count < 2) continue;
                 ch.Arc = new float[ch.Path.Count];
                 for (int i = 1; i < ch.Arc.Length; i++) ch.Arc[i] = ch.Arc[i - 1] + MathF.Sqrt(Sq(ch.Path[i][0] - ch.Path[i - 1][0]) + Sq(ch.Path[i][1] - ch.Path[i - 1][1]));
@@ -291,10 +317,11 @@ namespace Skel2D
                 {
                     var a = ch.PointAt(ch.Length * i / ch.Count); var b = ch.PointAt(ch.Length * (i + 1) / ch.Count);
                     float u = ch.Count == 1 ? 0 : (float)i / (ch.Count - 1), tip = (i + 1f) / ch.Count; // 0 at the root bone; 1 at the last bone's tip
+                    float firm = ch.Count == 1 ? 0 : ch.Spring.Root, near = Sq(1 - u); // a single bone is root and tip at once
                     var bone = new Bone
                     {
                         Name = $"{f.Key}_{i + 1}", X = a[0], Y = a[1], TipX = b[0], TipY = b[1], Chain = ch, Link = i, Depth = depth,
-                        Omega = 2 * MathF.PI * ch.Spring.Freq * (1 + (ch.Spring.Soft - 1) * u), Damp = ch.Spring.Damping,
+                        Omega = 2 * MathF.PI * ch.Spring.Freq * (1 + (ch.Spring.Soft - 1) * u) * (1 + 1.5f * firm * near), Damp = ch.Spring.Damping, Hang = ch.Spring.Hang * (1 - firm * (1 - MathF.Sin(MathF.PI / 2 * (i + 0.5f) / ch.Count))),
                         WindRad = ch.Spring.Wind * MathF.PI / 180 * tip, WindDelay = 0.25f * u, GravityRad = ch.Spring.Gravity * MathF.PI / 180 * tip
                     };
                     if (names.ContainsKey(bone.Name)) n.Error($"chain bone \"{bone.Name}\" collides with another name");
@@ -320,14 +347,14 @@ namespace Skel2D
             if (Layers.Any(x => x.Name == name)) { n.Error($"there is already a layer named \"{name}\""); return; }
             var l = new Layer { Name = name, Image = n["image"].Str(name + ".png"), Index = Layers.Count, ClipName = n["clip"].Str(), Node = n, Depth = ReadDepth(n["depth"], 1) };
             var at = n["at"].Nums(2, "a point [x, y]"); if (at != null) { l.X = at[0]; l.Y = at[1]; } else if (!n["at"].Exists) n["at"].Error("at [x, y] (top left corner) is required");
-            float step = n["mesh"].Num(0, 0, 400); var bind = n["bind"];
+            float step = n["mesh"].Num(0, 0, 400); var bind = n["bind"]; l.Hidden = n["hidden"].Bool(false); l.Blend = ReadBlend(n["blend"]); var pivot = n["pivot"].Nums(2, "a point [x, y]");
             AlphaImage img = null;
-            try { img = images(l.Image); } catch (Exception e) { n["image"].Error($"cannot read \"{l.Image}\": {e.Message}"); }
+            try { img = Picture(l, n, images); } catch (Exception e) { n["image"].Error($"cannot read \"{(cut ? l.Image : l.File)}\": {e.Message}"); }
             Layers.Add(l);
             var held = ReadBind(bind);
             n.Done();
             if (img == null) return;
-            l.W = img.W; l.H = img.H;
+            l.W = img.W; l.H = img.H; l.PivotX = pivot?[0] ?? l.X + l.W * 0.5f; l.PivotY = pivot?[1] ?? l.Y + l.H * 0.5f;
             try { BuildMesh(l, img, step > 0 ? step : Math.Min(36, Math.Max(6, MathF.Sqrt(l.W * (float)l.H) / 16))); }
             catch (InvalidOperationException e) { n.Error(e.Message, "pack the atlas again"); return; }
             if (l.Count == 0) { n.Warn("layer picture is fully transparent"); return; }
@@ -445,7 +472,7 @@ namespace Skel2D
             foreach (var w in Shapes) Targets[w] = at++;
             foreach (var l in Layers) { l.AlphaChannel = at; Targets[l.Name + ".alpha"] = at++; }
             foreach (var k in Iks) { k.MixChannel = at; Targets[k.Name + ".mix"] = at++; }
-            WindChannel = at; Targets["wind"] = at++; GravityChannel = at; Targets["gravity"] = at++;
+            WindChannel = at; Targets["wind"] = at++; GravityChannel = at; Targets["gravity"] = at++; at = LayerTargets(at);
             ChannelCount = at;
             foreach (var ch in Chains)
             {
@@ -468,6 +495,7 @@ namespace Skel2D
                 else if (b != null && (ch == "turn" || ch == "nod")) why = $"bone \"{b.Name}\" has no volume";
                 else if (b != null) why = "bone channels: " + string.Join(", ", BoneChannels);
             }
+            if (ColorTarget(name) >= 0) { where.Error($"\"{name}\" is a colour, and a number is needed here", "one channel of it: " + string.Join(", ", ColorChannels)); return -1; }
             where.Error($"nothing named \"{name}\" can be animated", why ?? Names.Hint(name, Targets.Keys)); return -1;
         }
 
@@ -529,6 +557,7 @@ namespace Skel2D
             if (c.Min > 0 || c.Max < 0 || c.Min >= c.Max) n["range"].Error("range must include 0, which is the original picture");
             foreach (var d in n["drive"].Fields())
             {
+                int color = d.Value.IsStr ? ColorTarget(d.Key) : -1; if (color >= 0) { var v = ColorValues(d.Value.Str(), d.Key.EndsWith(".glow")); if (v == null) d.Value.Error("expected a colour", ColorHint); else for (int i = 0; i < 3; i++) if (v[i] != 0) c.Drive.Add((color + i, v[i])); continue; }
                 int t = Target(d.Key, d.Value, true); float g = d.Value.Num(1); if (t < 0) continue;
                 if (t < ChannelCount) c.Drive.Add((t, g)); else foreach (var (ch, k) in Controls[t - ChannelCount].Drive) c.Drive.Add((ch, g * k));
             }
@@ -543,10 +572,31 @@ namespace Skel2D
             c.WindTravel = n["wind"]["travel"].Num(0.6f, -20, 20); n["wind"].Done();
             foreach (var f in n["tracks"].Fields())
             {
-                int t = Target(f.Key, f.Value); var tr = new Track { Name = f.Key, Target = t };
-                ReadTrack(tr, f.Value, c); if (t >= 0) c.Tracks.Add(tr);
+                var names = Targets.ContainsKey(f.Key) ? new[] { f.Key } : f.Key.Split(',').Select(x => x.Trim()).ToArray(); int colors = names.Count(x => ColorTarget(x) >= 0); if (colors > 0) { ReadColors(c, f.Value, names, colors); continue; }
+                var targets = names.Select(x => Target(x, f.Value)).ToArray();
+                float stagger = f.Value["stagger"].Num(0); if (names.Length == 1 && f.Value["stagger"].Exists) f.Value["stagger"].Error("stagger needs several targets", "name them with commas: \"a.rot, b.rot\"");
+                var tr = new Track(); ReadTrack(tr, f.Value, c); AddTracks(c, tr, f.Value, names, targets, stagger);
             }
-            ReadEvents(c, n); ReadOrder(c, n); n.Done(); Clips[name] = c;
+            ReadEvents(c, n); ReadOrder(c, n); ReadFaceKeys(c, n["faces"]); n.Done(); Clips[name] = c;
+        }
+
+        static void AddTracks(Clip c, Track tr, Node at, string[] names, int[] targets, float stagger)
+        {
+            for (int i = 0; i < names.Length; i++)
+            {
+                if (targets[i] < 0) continue; if (c.Tracks.Exists(x => x.Target == targets[i])) { at.Error($"\"{names[i]}\" already has a track in this clip", "base, wave, noise, keys and pulse of one track add up"); continue; }
+                c.Tracks.Add(tr.For(names[i], targets[i], stagger < 0 ? (i + 1 - names.Length) * stagger : i * stagger));
+            }
+        }
+        /// <summary>A track of colours is three tracks of numbers.</summary>
+        void ReadColors(Clip c, Node n, string[] names, int colors)
+        {
+            bool glow = names.Any(x => x.EndsWith(".glow")); if (colors < names.Length || names.Any(x => x.EndsWith(".glow") != glow)) { n.Error("these targets cannot share a track", "give color, glow and numbers tracks of their own"); return; }
+            float stagger = n["stagger"].Num(0); if (names.Length == 1 && n["stagger"].Exists) n["stagger"].Error("stagger needs several targets", "name them with commas: \"a.color, b.color\"");
+            for (int part = 0; part < 3; part++)
+            {
+                var one = ColorTrack(n, glow, part); one["stagger"].Num(0); var tr = new Track(); ReadTrack(tr, one, c); int p = part; AddTracks(c, tr, one, names.Select(x => x.Substring(0, x.LastIndexOf('.') + 1) + ColorChannels[(glow ? 3 : 0) + p]).ToArray(), names.Select(x => ColorTarget(x) + p).ToArray(), stagger);
+            }
         }
 
         static void ReadTrack(Track t, Node n, Clip c)
@@ -573,7 +623,8 @@ namespace Skel2D
                     foreach (var p in parts) { p[0] *= amp / peak; t.Waves.Add(p); } // amp is the real peak
                 }
             }
-            if (n["keys"].Exists) ReadKeys(t, n["keys"], c);
+            if (n["keys"].Exists) ReadKeys(t, n, c);
+            else foreach (var k in new[] { "ease", "repeat", "yoyo", "pause" }) if (n[k].Exists) n[k].Error($"{k} is for keys, and this track has none");
             var pu = n["pulse"];
             if (pu.Exists)
             {
@@ -590,25 +641,25 @@ namespace Skel2D
             n.Done();
         }
 
-        static void ReadKeys(Track t, Node n, Clip c)
+        static void ReadKeys(Track t, Node track, Clip c)
         {
-            var T = new List<float>(); var V = new List<float>(); var E = new List<byte>();
+            var n = track["keys"]; var T = new List<float>(); var V = new List<float>(); var E = new List<Easing>(); var usual = Easing.Read(track["ease"], Easing.Smooth);
             foreach (var k in n.Items())
             {
                 var p = k.Items();
                 if (p.Count < 2 || p.Count > 3) { k.Error("expected a key [time, value] or [time, value, ease]"); continue; }
-                float time = p[0].Num(0, 0, c.Length); string e = p.Count == 3 ? p[2].Str("smooth") : "smooth"; int ei = Array.IndexOf(new[] { "smooth", "linear", "step" }, e);
-                if (ei < 0) { p[2].Error($"unknown ease \"{e}\"", "use smooth, linear or step"); ei = 0; }
+                float time = p[0].Num(0, 0, c.Length); var ease = p.Count == 3 ? Easing.Read(p[2], usual) : usual;
                 if (T.Count > 0 && time <= T[T.Count - 1]) { k.Error("key times must increase"); continue; }
-                T.Add(time); V.Add(p[1].Num(0)); E.Add((byte)ei);
+                T.Add(time); V.Add(p[1].Num(0)); E.Add(ease);
             }
             if (T.Count == 0) { n.Error("keys is empty"); return; }
+            int written = T.Count; Repeat(T, V, E, track, c);
             if (c.Loop && T.Count > 1 && T[0] == 0 && T[T.Count - 1] == c.Length)
             {
-                if (V[0] != V[V.Count - 1]) n.Error($"the loop jumps: first value {V[0]}, last value {V[V.Count - 1]}", "leave out the last key; the clip returns to the first key by itself");
+                if (V[0] != V[V.Count - 1]) n.Error($"the loop jumps: first value {V[0]}, last value {V[V.Count - 1]}", written == T.Count ? "leave out the last key; the clip returns to the first key by itself" : "play them an even number of times, or leave time after the last play to return in");
                 T.RemoveAt(T.Count - 1); V.RemoveAt(V.Count - 1); E.RemoveAt(E.Count - 1);
             }
-            int m = T.Count; t.KeyT = T.ToArray(); t.KeyV = V.ToArray(); t.KeyEase = E.ToArray(); t.KeyM = new float[m];
+            int m = T.Count; t.KeyT = T.ToArray(); t.KeyV = V.ToArray(); t.KeyEase = E.Select(e => e.Kind).ToArray(); t.KeyCurve = E.ToArray(); t.KeyM = new float[m];
             if (m < 2) return;
             // tangents that never overshoot (Fritsch-Carlson), wrapping around when the clip loops
             for (int i = 0; i < m; i++)

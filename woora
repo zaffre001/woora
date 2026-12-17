@@ -1,0 +1,25 @@
+#!/bin/bash
+# Builds the tool when its sources changed, then runs it. Uses an installed .NET SDK (8 or newer), or else the compiler inside Unity.
+# Setting WOORA_UNITY to .../Unity.app/Contents picks Unity even when there is an SDK.
+set -e
+here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"; name=woora; project=cli/woora.csproj; main=Woora.Cli.Program; src=("$here/unity/Runtime/Core" "$here/cli")
+if [ "$1" = test ]; then name=test; project=tests/tests.csproj; main=Woora.Tests.Tests; src+=("$here/tests"); shift; fi
+stale() { [ ! -f "$dll" ] || [ -n "$(find "$here/Directory.Build.props" "${src[@]}" \( -name '*.cs' -o -name '*.csproj' -o -name '*.props' \) -newer "$dll" -print -quit)" ]; }
+
+if [ -z "$WOORA_UNITY" ] && command -v dotnet >/dev/null && dotnet --list-sdks 2>/dev/null | grep -qE '^([89]|[1-9][0-9]+)\.'; then
+  dll="$here/.build/sdk/$name.dll"
+  if stale; then dotnet build "$here/$project" -c Release -v quiet -nologo >&2; touch "$dll"; fi
+  exec dotnet "$dll" "$@"
+fi
+
+if [ -z "$WOORA_UNITY" ]; then WOORA_UNITY="$(ls -d /Applications/Unity/Hub/Editor/*/Unity.app/Contents 2>/dev/null | sort -V | tail -1)"; fi
+dotnet="$WOORA_UNITY/NetCoreRuntime/dotnet"; csc="$WOORA_UNITY/DotNetSdkRoslyn/csc.dll"; out="$here/.build/unity"; dll="$out/$name.dll"
+if [ ! -x "$dotnet" ] || [ ! -f "$csc" ]; then echo '{"error": "no C# compiler found: install the .NET SDK 8 or newer (https://dotnet.microsoft.com/download), or Unity through Unity Hub, or set WOORA_UNITY to .../Unity.app/Contents"}'; exit 1; fi
+if stale; then
+  mkdir -p "$out"; fx="$(ls -d "$WOORA_UNITY"/NetCoreRuntime/shared/Microsoft.NETCore.App/* | sort -V | tail -1)"; refs=()
+  for f in "$fx"/System*.dll "$fx"/Microsoft*.dll "$fx"/netstandard.dll "$fx"/mscorlib.dll; do case "$f" in *Native*) ;; *) refs+=("-r:$f");; esac; done
+  "$dotnet" "$csc" -nologo -noconfig -nostdlib -langversion:9 -optimize+ -warnaserror- -nowarn:1701,1702 -main:$main -out:"$dll.tmp" "${refs[@]}" "${src[@]/%//*.cs}" >&2 || { rm -f "$dll.tmp"; exit 1; }
+  v="$(basename "$fx")"; printf '{"runtimeOptions":{"tfm":"net6.0","framework":{"name":"Microsoft.NETCore.App","version":"%s"},"configProperties":{"System.Globalization.Invariant":true}}}' "$v" > "$out/$name.runtimeconfig.json"
+  mv "$dll.tmp" "$dll"
+fi
+exec "$dotnet" "$dll" "$@"

@@ -1,5 +1,5 @@
 {
-  "skel2d": 1,
+  "woora": 1,
   "canvas": [640, 600],
   "images": "layers",
   "notes": "Helper joints. Clips move only body, head, upper and lower; elbows, biceps, neck and belly follow by themselves. Each arm is one picture. R is on the right of the screen. Compare: view --set curlR=1,elbowR.mix=-1,bicepsR.mix=-1",

@@ -6,7 +6,7 @@ using System.Globalization;
 using System.Linq;
 using System.Text;
 
-namespace Skel2D
+namespace Woora
 {
     public sealed class Atlas
     {
@@ -25,7 +25,7 @@ namespace Skel2D
         public static Atlas Load(string json)
         {
             var a = new Atlas(); var bad = new List<Issue>(); var n = new Node(Json.Parse(json), "", bad);
-            if (n["skel2dAtlas"].Num(0) != 1) n["skel2dAtlas"].Error("format version must be 1");
+            if (n["wooraAtlas"].Num(0) != 1) n["wooraAtlas"].Error("format version must be 1");
             foreach (var p in n["pages"].Items()) { var s = Whole(p["size"], 2, 1); a.Pages.Add(new Page { Image = p["image"].Str(""), W = s[0], H = s[1] }); p.Done(); }
             foreach (var f in n["images"].Fields())
             {
@@ -60,19 +60,19 @@ namespace Skel2D
         /// <summary>The same rig as from the layer pictures, without looking at pixels.</summary>
         public Rig LoadRig(string json)
         {
-            if (Images.Values.All(e => e.Own.Count == 0)) return Rig.Load(json, i => Alpha(i));
+            if (Images.Values.All(e => e.Own.Count == 0)) return Rig.Load(json, i => Alpha(i), true);
             // Rig.Load asks for pictures in layer order but does not say for which layer, so the layers are read alongside
             var users = new Dictionary<string, Queue<string>>();
             try
             {
                 foreach (var l in new Node(Json.Parse(json), "", new List<Issue>())["layers"].Items())
                 {
-                    string name = l["name"].Str(""), image = l["image"].Str(name + ".png");
+                    string name = l["name"].Str(""), image = l["image"].Str(name + ".png"); image = Cell.Read(l, image)?.Key ?? image;
                     if (!users.TryGetValue(image, out var q)) users[image] = q = new Queue<string>(); q.Enqueue(name);
                 }
             }
             catch (FormatException) { } // Rig.Load reports it
-            return Rig.Load(json, i => Alpha(i, users.TryGetValue(i, out var q) && q.Count > 0 ? q.Dequeue() : null));
+            return Rig.Load(json, i => Alpha(i, users.TryGetValue(i, out var q) && q.Count > 0 ? q.Dequeue() : null), true);
         }
 
         /// <summary>A picture for Rig.Load: its size and filled cells, no pixels. The layer matters only when several use this picture.</summary>
@@ -87,7 +87,7 @@ namespace Skel2D
 
         public string ToJson()
         {
-            var b = new StringBuilder("{\n  \"skel2dAtlas\": 1,\n  \"pages\": [\n"); string C(int v) => v.ToString(CultureInfo.InvariantCulture);
+            var b = new StringBuilder("{\n  \"wooraAtlas\": 1,\n  \"pages\": [\n"); string C(int v) => v.ToString(CultureInfo.InvariantCulture);
             string Cells(Grid g)
             {
                 var s = new StringBuilder($"\"grid\": [{C(g.X)}, {C(g.Y)}], \"cells\": \"");
@@ -108,7 +108,7 @@ namespace Skel2D
         // ---- packing ----
 
         /// <summary>
-        /// Packs every picture of a rig that was loaded from those same pictures. rgba gives the pixels of one, top row first.
+        /// Packs every picture of a rig that was loaded from those same pictures. rgba gives the pixels of a file, top row first. Of a sheet only the cells in use are packed.
         /// The same input always gives the same pages. Sides are multiples of 4 and as small as possible, or with powerOfTwo the
         /// smallest powers of two that hold everything.
         /// </summary>
@@ -117,11 +117,13 @@ namespace Skel2D
             if (!rig.Ok) throw new ArgumentException("the rig has errors:\n" + string.Join("\n", rig.Issues));
             if (pad < 2) throw new ArgumentException("pad must be at least 2: meshes reach one pixel past the picture, and filtering one more");
             var a = new Atlas(); var names = new List<string>(); var group = new List<int>(); // in draw order
+            var from = new List<Layer>(); int Of(Layer l) => from.FindIndex(x => Same(x, l)); // the first layer with each picture
             foreach (var l in rig.Layers)
             {
                 var g = new Grid { X = l.GridX, Y = l.GridY, Filled = l.Filled };
-                if (!a.Images.TryGetValue(l.Image, out var e)) { a.Images[l.Image] = new Entry { W = l.W, H = l.H, Grid = g }; group.Add(names.Count); names.Add(l.Image); }
-                else if (e.Grid.X != g.X || e.Grid.Y != g.Y) e.Own[l.Name] = g;
+                int k = Of(l); if (k < 0) { a.Images[l.Image] = new Entry { W = l.W, H = l.H, Grid = g }; group.Add(names.Count); names.Add(l.Image); from.Add(l); continue; }
+                var e = a.Images[l.Image] = a.Images[names[k]]; // another name for the same part of a sheet shares the entry
+                if (e.Grid.X != g.X || e.Grid.Y != g.Y) e.Own[l.Name] = g;
             }
             if (names.Count == 0) throw new ArgumentException("the rig has no layers");
             // Everything sits on a 4 pixel raster. Compressed textures work in blocks of 4x4, so no block holds two pictures,
@@ -132,7 +134,7 @@ namespace Skel2D
                 if (w[i] > room || h[i] > room) throw new ArgumentException($"\"{names[i]}\" is {a.Images[names[i]].W}x{a.Images[names[i]].H} and does not fit on a page of {max} with {pad} empty pixels around it, allow pages of {4 * (Math.Max(w[i], h[i]) + edge)}");
 
             // a clipped layer reads the picture it is clipped by while it is drawn, so the two must share a page
-            foreach (var l in rig.Layers) if (l.Clip >= 0) { int x = group[names.IndexOf(l.Image)], y = group[names.IndexOf(rig.Layers[l.Clip].Image)]; for (int i = 0; i < group.Count; i++) if (group[i] == Math.Max(x, y)) group[i] = Math.Min(x, y); }
+            foreach (var l in rig.Layers) if (l.Clip >= 0) { int x = group[Of(l)], y = group[Of(rig.Layers[l.Clip])]; for (int i = 0; i < group.Count; i++) if (group[i] == Math.Max(x, y)) group[i] = Math.Min(x, y); }
             var sets = Enumerable.Range(0, names.Count).GroupBy(i => group[i]).Select(g => g.ToArray()).SelectMany(s => new Packer(w, h, s).Fit(room, room) != null ? new[] { s } : s.Select(i => new[] { i })).ToList();
             // each page takes a run of layers that follow each other: every change of page while drawing costs a draw call
             for (int at = 0; at < sets.Count;)
@@ -141,7 +143,7 @@ namespace Skel2D
                 var best = powerOfTwo ? new Packer(w, h, on).PowerOfTwo(room, edge) : new Packer(w, h, on).Smallest(room, edge); var p = new Page { Image = $"atlas_{a.Pages.Count}.png", W = 4 * (best.W + edge), H = 4 * (best.H + edge) }; p.Px = new byte[4 * p.W * p.H];
                 for (int k = 0; k < on.Length; k++)
                 {
-                    var e = a.Images[names[on[k]]]; e.Page = a.Pages.Count; e.X = 4 * (best.X[k] + edge); e.Y = 4 * (best.Y[k] + edge); var src = rgba(names[on[k]]);
+                    var e = a.Images[names[on[k]]]; e.Page = a.Pages.Count; e.X = 4 * (best.X[k] + edge); e.Y = 4 * (best.Y[k] + edge); var l = from[on[k]]; var src = rgba(l.File); if (l.Cell != null) src = l.Cell.Cut(src);
                     if (src.Length != 4 * e.W * e.H) throw new ArgumentException($"\"{names[on[k]]}\" changed size while packing");
                     for (int y = 0; y < e.H; y++) Buffer.BlockCopy(src, 4 * y * e.W, p.Px, 4 * ((e.Y + y) * p.W + e.X), 4 * e.W);
                 }
@@ -149,6 +151,8 @@ namespace Skel2D
             }
             return a;
         }
+
+        static bool Same(Layer a, Layer b) => a.Image == b.Image || a.Cell != null && b.Cell != null && a.File == b.File && a.Cell.X == b.Cell.X && a.Cell.Y == b.Cell.Y && a.Cell.W == b.Cell.W && a.Cell.H == b.Cell.H;
 
         /// <summary>
         /// Gives clear pixels the colour of the nearest visible ones, ring by ring, and leaves their alpha at 0. Bilinear filtering

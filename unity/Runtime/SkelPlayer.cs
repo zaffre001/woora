@@ -5,22 +5,24 @@ using UnityEngine;
 using UnityEngine.Events;
 using UnityEngine.Rendering;
 
-namespace Skel2D
+namespace Woora
 {
     /// <summary>
-    /// Shows a skel2d rig as one mesh, so a figure with a one-page atlas is one draw call. The origin is the bottom centre of the canvas.
+    /// Shows a woora rig as one mesh, so a figure with a one-page atlas is one draw call. The origin is the bottom centre of the canvas.
     /// </summary>
     [ExecuteAlways, DisallowMultipleComponent, RequireComponent(typeof(SortingGroup), typeof(MeshFilter), typeof(MeshRenderer))]
     public sealed class SkelPlayer : MonoBehaviour
     {
         [Serializable] public struct Outfit { public string group; [Tooltip("Empty or none: wear nothing.")] public string option; }
+        [Serializable] public struct Expression { public string face, group; }
 
         public TextAsset rig;
-        [Tooltip("atlas.json, written by Assets > Skel2D > Make Prefab or by skel atlas.")] public TextAsset atlas;
+        [Tooltip("atlas.json, written by Assets > Woora > Make Prefab or by woora atlas.")] public TextAsset atlas;
         [Tooltip("atlas_0.png, atlas_1.png ... in this order.")] public Texture2D[] pages = new Texture2D[0];
         public Shader shader;
         public string clip = "";
         [Tooltip("What to wear at the start, where it differs from the rig's defaults.")] public Outfit[] outfits = new Outfit[0];
+        [Tooltip("The expression at the start. An empty group means every group that has it. It covers what the clips do with that group; leave the list empty to see the default face of the rig and those of the clips.")] public Expression[] faces = new Expression[0];
         public Color tint = Color.white;
         public float pixelsPerUnit = 100, speed = 1;
         [Tooltip("How much moving this object swings hair and cloth.")] public float inertia = 1;
@@ -30,8 +32,8 @@ namespace Skel2D
         /// <summary>The running figure: Skel.Set("blink", 1), Skel.Play("idle", 0.3f) ...</summary>
         public Skel Skel { get { if (skel == null) Build(); return skel; } }
         /// <summary>Start a clip. Lanes above 0 play on top of it: they cover the channels their clip has tracks for, or with add only add to them.</summary>
-        public void Play(string name, float fade = 0.2f, int lane = 0, bool add = false) => Skel.Play(name, fade, lane, add);
-        public void Stop(int lane = 0, float fade = 0.2f) => Skel.Stop(lane, fade);
+        public void Play(string name, float fade = 0.2f, int lane = 0, bool add = false, string ease = null) => Skel.Play(name, fade, lane, add, ease);
+        public void Stop(int lane = 0, float fade = 0.2f, string ease = null) => Skel.Stop(lane, fade, ease);
         /// <summary>How much a whole lane counts, 0..1.</summary>
         public void Strength(int lane, float value) => Skel.Strength(lane, value);
         /// <summary>Skel.Event and Skel.Ended, but these listeners stay when the figure is built again, which makes a new Skel.</summary>
@@ -40,8 +42,12 @@ namespace Skel2D
         void Heard(SkelEvent e) { Event?.Invoke(e); onEvent?.Invoke(e.Name); }
         void Done(string clip, int lane) { Ended?.Invoke(clip, lane); }
         public void Set(string name, float value) => Skel.Set(name, value);
+        /// <summary>Hold the colour of a layer: Set("body.glow", "#ffffff"), Set("cheeks.color", "#ff9090"). null releases it.</summary>
+        public void Set(string name, string color) => Skel.Set(name, color);
         /// <summary>Change one group of clothes. null or "none" takes it off.</summary>
         public void Wear(string group, string option) => Skel.Wear(group, option);
+        /// <summary>Change the expression, in every group that has one of this name or in one group. "neutral" is the picture as drawn, and null leaves it to the clips. Without a time it takes as long as the rig says.</summary>
+        public void Face(string name, string group = null, float fade = -1) => Skel.Face(name, group, fade);
         /// <summary>Run, Hold (chains keep the shape they have now) or Off (chains are stiff).</summary>
         public SkelPhysics Physics { get => Skel.Physics; set => Skel.Physics = value; }
         /// <summary>Put hair and cloth to rest where the object is now. Call it after a teleport, which is then not felt.</summary>
@@ -60,21 +66,23 @@ namespace Skel2D
         /// <summary>The figure if it is there now. Does not build it, so a broken one is not tried again every frame.</summary>
         internal Skel Running => skel;
 
-        // Clip.xy: this point in the picture that clips, x = -1 for none. Clip.zw: 0..1 over the clipped picture's own mesh.
-        [StructLayout(LayoutKind.Sequential)] struct Vertex { public Vector3 Pos; public Color32 Color; public Vector2 Uv; public Vector4 Clip; }
+        // Clip.xy: this point in the picture that clips, x = -1 for none, and 8 more for a layer that adds. Clip.zw: 0..1 over the clipped picture's own mesh.
+        [StructLayout(LayoutKind.Sequential)] struct Vertex { public Vector3 Pos; public Color32 Color; public Vector2 Uv; public Vector4 Clip; public Color32 Glow; }
         /// <summary>Part of the mesh: the triangles of Shape, showing the picture of Paint. They differ only for a clipped layer.</summary>
         struct Piece { public Layer Shape, Paint; public int Start; }
         struct Run { public Material Mat; public int First, Count; }
         enum Use { Draw, MaskOn, Masked, MaskOff }
+        enum Mix { Plain, Light, Multiply, Screen }            // Light: normal and add in one material, for a figure that has add. Any other keeps Plain
 
-        Skel skel; Atlas sheet; Mesh mesh; bool stale, arranged; Vector3 last; float angle; int side; // where the object was, and how it was turned, when skel was last told
+        Skel skel; Atlas sheet; Mesh mesh; bool stale, arranged, light; Vector3 last; float angle; int side; // where the object was, and how it was turned, when skel was last told
         bool[] drawable, easy, shown;                          // per layer; easy: clipped in the shader, without the stencil
         Vertex[] verts; int[] tris; Piece[] pieces; Run[] runs; Material[][] lists; int vertCount, triCount, pieceCount, runCount, orderSeen;
-        Material[] mats; readonly List<(Shader, Texture2D, Use)> held = new List<(Shader, Texture2D, Use)>();
+        Material[] mats; readonly List<(Shader, Texture2D, Use, Mix)> held = new List<(Shader, Texture2D, Use, Mix)>();
         static readonly VertexAttributeDescriptor[] Format =
         {
             new VertexAttributeDescriptor(VertexAttribute.Position, VertexAttributeFormat.Float32, 3), new VertexAttributeDescriptor(VertexAttribute.Color, VertexAttributeFormat.UNorm8, 4),
-            new VertexAttributeDescriptor(VertexAttribute.TexCoord0, VertexAttributeFormat.Float32, 2), new VertexAttributeDescriptor(VertexAttribute.TexCoord1, VertexAttributeFormat.Float32, 4)
+            new VertexAttributeDescriptor(VertexAttribute.TexCoord0, VertexAttributeFormat.Float32, 2), new VertexAttributeDescriptor(VertexAttribute.TexCoord1, VertexAttributeFormat.Float32, 4),
+            new VertexAttributeDescriptor(VertexAttribute.TexCoord2, VertexAttributeFormat.UNorm8, 4)
         };
 
         void OnEnable() { if (skel == null) { if (rig != null) Build(); } else { GetComponent<MeshFilter>().sharedMesh = mesh; ResetPhysics(); Draw(); } } // Draw: it may have been told things since it was built
@@ -94,7 +102,7 @@ namespace Skel2D
         public void Build()
         {
             stale = false; Clear(); if (rig == null) throw new InvalidOperationException("SkelPlayer needs a rig");
-            if (atlas == null) { Debug.LogError($"{name}: SkelPlayer needs an atlas. Select {rig.name}.json and use Assets > Skel2D > Make Prefab", this); return; }
+            if (atlas == null) { Debug.LogError($"{name}: SkelPlayer needs an atlas. Select {rig.name}.json and use Assets > Woora > Make Prefab", this); return; }
             sheet = Atlas.Load(atlas.text); var r = sheet.LoadRig(rig.text);
             foreach (var i in r.Issues) if (i.Level == "error") Debug.LogError($"{rig.name}: {i}", this); else Debug.LogWarning($"{rig.name}: {i}", this);
             for (int i = 0; i < sheet.Pages.Count; i++)
@@ -105,6 +113,7 @@ namespace Skel2D
             if (!r.Ok) return;
             var s = new Skel(r); if (!string.IsNullOrEmpty(clip)) try { s.Play(clip); } catch (ArgumentException e) { Debug.LogError($"{name}: {e.Message}", this); }
             foreach (var o in outfits) try { s.Wear(o.group, string.IsNullOrEmpty(o.option) ? null : o.option); } catch (ArgumentException e) { Debug.LogError($"{name}: {e.Message}", this); }
+            foreach (var f in faces) if (!string.IsNullOrEmpty(f.face)) try { s.Face(f.face, string.IsNullOrEmpty(f.group) ? null : f.group, 0); } catch (ArgumentException e) { Debug.LogError($"{name}: {e.Message}", this); }
             last = transform.position; angle = 0; side = 0; Turn(s); s.Settle();
 
             int n = r.Layers.Count, nv = 0, nt = 0; drawable = new bool[n]; easy = new bool[n]; shown = new bool[n];
@@ -113,7 +122,7 @@ namespace Skel2D
                 var m = l.Clip < 0 ? null : r.Layers[l.Clip]; drawable[l.Index] = l.Count > 0 && (m == null || m.Count > 0); if (!drawable[l.Index]) continue;
                 easy[l.Index] = m != null && Rigid(r, l) && PageOf(l) == PageOf(m); nv += l.Count + (m == null ? 0 : m.Count); nt += l.Tris.Length + (m == null ? 0 : m.Tris.Length);
             }
-            verts = new Vertex[nv]; tris = new int[nt]; pieces = new Piece[2 * n]; runs = new Run[3 * n]; lists = new Material[3 * n + 1][]; mats = new Material[4 * sheet.Pages.Count]; arranged = false;
+            verts = new Vertex[nv]; tris = new int[nt]; pieces = new Piece[2 * n]; runs = new Run[3 * n]; lists = new Material[3 * n + 1][]; mats = new Material[16 * sheet.Pages.Count]; arranged = false; light = r.Layers.Exists(l => l.Blend == Blend.Add);
             mesh = new Mesh { name = rig.name, hideFlags = HideFlags.HideAndDontSave, indexFormat = nv > 65535 ? IndexFormat.UInt32 : IndexFormat.UInt16 };
             mesh.MarkDynamic(); mesh.SetVertexBufferParams(nv, Format); mesh.SetVertexBufferData(verts, 0, 0, nv); // Unity reads the buffer before the first Draw fills it
             if (isActiveAndEnabled) GetComponent<MeshFilter>().sharedMesh = mesh; // built while it is off, it is shown once it is on
@@ -124,26 +133,34 @@ namespace Skel2D
         /// <summary>Moves with one bone and never bends, so one matrix says where any point falls in the picture.</summary>
         static bool Rigid(Rig r, Layer l)
         {
-            if (l.Warps.Count > 0 || l.Shapes.Count > 0 || r.Bones[l.BoneIx[0]].Volume != null) return false;
+            if (l.Warps.Count > 0 || l.Shapes.Count > 0 || l.Forms.Count > 0 || l.Lattice != null || r.Bones[l.BoneIx[0]].Volume != null) return false;
             for (int i = 0; i < l.Count; i++) if (l.BoneIx[4 * i] != l.BoneIx[0] || l.Weight[4 * i] < 0.9999f) return false; return true;
         }
 
         // ---- materials, shared by every player that shows the same page ----
 
         sealed class Shared { public Material Mat; public int Uses; }
-        static readonly Dictionary<(Shader, Texture2D, Use), Shared> pool = new Dictionary<(Shader, Texture2D, Use), Shared>();
-        Material Mat(int page, Use use)
+        static readonly Dictionary<(Shader, Texture2D, Use, Mix), Shared> pool = new Dictionary<(Shader, Texture2D, Use, Mix), Shared>();
+        Material Mat(int page, Use use, Mix mix = Mix.Plain)
         {
-            int i = 4 * page + (int)use; if (mats[i] != null) return mats[i];
-            var k = (shader != null ? shader : Shader.Find("Skel2D/Layer"), pages[page], use);
+            int i = 16 * page + 4 * (int)mix + (int)use; if (mats[i] != null) return mats[i];
+            var k = (shader != null ? shader : Shader.Find("Woora/Layer"), pages[page], use, mix);
             if (!pool.TryGetValue(k, out var p))
             {
                 p = pool[k] = new Shared { Mat = new Material(k.Item1) { name = pages[page].name, mainTexture = pages[page], hideFlags = HideFlags.HideAndDontSave } };
                 if (use == Use.Masked) p.Mat.SetFloat("_StencilComp", (float)CompareFunction.Equal);
                 if (use == Use.MaskOn || use == Use.MaskOff) { p.Mat.EnableKeyword("SKEL_MASK"); p.Mat.SetFloat("_ColorMask", 0); p.Mat.SetFloat("_StencilOp", (float)(use == Use.MaskOn ? StencilOp.Replace : StencilOp.Zero)); }
+                if (mix != Mix.Plain)
+                {
+                    p.Mat.EnableKeyword("SKEL_BLEND"); void Set(string name, BlendMode how) => p.Mat.SetFloat(name, (float)how);
+                    Set("_SrcBlend", mix == Mix.Multiply ? BlendMode.DstColor : BlendMode.One); if (mix == Mix.Screen) Set("_DstBlend", BlendMode.OneMinusSrcColor);
+                    if (mix == Mix.Multiply) { Set("_SrcAlpha", BlendMode.Zero); Set("_DstAlpha", BlendMode.One); } // where nothing is below, there is nothing to darken
+                }
             }
             p.Uses++; held.Add(k); return mats[i] = p.Mat;
         }
+
+        Mix MixOf(Layer l) => l.Blend == Blend.Multiply ? Mix.Multiply : l.Blend == Blend.Screen ? Mix.Screen : light ? Mix.Light : Mix.Plain;
 
         // ---- the mesh ----
 
@@ -174,7 +191,7 @@ namespace Skel2D
 
         void Add(Layer shape, Layer paint, Use use)
         {
-            var mat = Mat(PageOf(paint), use); pieces[pieceCount++] = new Piece { Shape = shape, Paint = paint, Start = vertCount };
+            var mat = Mat(PageOf(paint), use, use == Use.MaskOn ? Mix.Plain : MixOf(paint)); float add = paint.Blend == Blend.Add ? 8 : 0; pieces[pieceCount++] = new Piece { Shape = shape, Paint = paint, Start = vertCount };
             if (runCount > 0 && runs[runCount - 1].Mat == mat && use != Use.MaskOn) runs[runCount - 1].Count += shape.Tris.Length;
             else runs[runCount++] = new Run { Mat = mat, First = triCount, Count = shape.Tris.Length };
             for (int i = 0; i < shape.Tris.Length; i++) tris[triCount++] = shape.Tris[i] + vertCount;
@@ -182,7 +199,7 @@ namespace Skel2D
             for (int i = 0; i < shape.Count; i++)
             {
                 ref var v = ref verts[vertCount++]; var uv = new Vector2((e.X + shape.Uv[2 * i]) / p.W, 1 - (e.Y + shape.Uv[2 * i + 1]) / p.H);
-                v.Uv = uv; v.Clip = clipped ? new Vector4(uv.x, uv.y, 0, 0) : new Vector4(-1, 0, 0, 0);
+                v.Uv = uv; v.Clip = clipped ? new Vector4(uv.x + add, uv.y, 0, 0) : new Vector4(add - 1, 0, 0, 0);
             }
         }
 
@@ -221,10 +238,11 @@ namespace Skel2D
             float k = 1 / pixelsPerUnit, cx = skel.Rig.Width * 0.5f, h = skel.Rig.Height, x0 = float.MaxValue, y0 = x0, x1 = float.MinValue, y1 = x1;
             for (int i = 0; i < pieceCount; i++)
             {
-                var p = pieces[i]; var from = skel.Vertices(p.Shape); int n = p.Shape.Count; var c = tint; c.a *= skel.Alpha(p.Paint); Color32 color = c;
+                var p = pieces[i]; var from = skel.Vertices(p.Shape); int n = p.Shape.Count; var c = tint; c.a *= skel.Alpha(p.Paint); skel.Colors(p.Paint, out float cr, out float cg, out float cb, out float gr, out float gg, out float gb);
+                Color32 glow = new Color(gr * c.r, gg * c.g, gb * c.b, 1); c.r *= cr; c.g *= cg; c.b *= cb; Color32 color = c;
                 for (int j = 0; j < n; j++)
                 {
-                    float x = (from[2 * j] - cx) * k, y = (h - from[2 * j + 1]) * k; ref var v = ref verts[p.Start + j]; v.Pos.x = x; v.Pos.y = y; v.Color = color;
+                    float x = (from[2 * j] - cx) * k, y = (h - from[2 * j + 1]) * k; ref var v = ref verts[p.Start + j]; v.Pos.x = x; v.Pos.y = y; v.Color = color; v.Glow = glow;
                     if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y;
                 }
                 if (p.Shape != p.Paint) Project(p, from, n);
@@ -236,7 +254,7 @@ namespace Skel2D
         /// <summary>For each corner of the clipping mesh, where it falls in the clipped picture: back through the matrix of that layer's bone.</summary>
         void Project(Piece p, float[] from, int n)
         {
-            var l = p.Paint; var m = skel.World[l.BoneIx[0]]; float det = m.A * m.D - m.B * m.C; var e = sheet.Images[l.Image]; var page = sheet.Pages[e.Page];
+            var l = p.Paint; var m = skel.World[l.BoneIx[0]]; if (skel.Motion(l, out var o)) m = new Mat { A = m.A * o.A + m.C * o.B, B = m.B * o.A + m.D * o.B, C = m.A * o.C + m.C * o.D, D = m.B * o.C + m.D * o.D, Tx = m.X(o.Tx, o.Ty), Ty = m.Y(o.Tx, o.Ty) }; float det = m.A * m.D - m.B * m.C; var e = sheet.Images[l.Image]; var page = sheet.Pages[e.Page];
             float q = Mathf.Abs(det) < 1e-9f ? 0 : 1 / det, pw = 1f / page.W, ph = 1f / page.H, sw = 1f / (l.W + 2), sh = 1f / (l.H + 2); // a layer's mesh reaches one pixel past its picture
             for (int j = 0; j < n; j++)
             {

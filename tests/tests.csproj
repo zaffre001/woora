@@ -1,0 +1,9 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <AssemblyName>test</AssemblyName>
+    <StartupObject>Woora.Tests.Tests</StartupObject>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="*.cs;../cli/*.cs;../unity/Runtime/Core/*.cs" />
+  </ItemGroup>
+</Project>

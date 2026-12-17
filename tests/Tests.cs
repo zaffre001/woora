@@ -1,9 +1,9 @@
-// Small rigs with known answers. Run with: ./skel test
+// Small rigs with known answers. Run with: ./woora test
 using System;
 using System.Linq;
-using Skel2D.Cli;
+using Woora.Cli;
 
-namespace Skel2D.Tests
+namespace Woora.Tests
 {
     static partial class Tests
     {
@@ -12,7 +12,7 @@ namespace Skel2D.Tests
         static void Near(string what, float got, float want, float tol) => Ok(what, Math.Abs(got - want) <= tol, $"got {got}, want {want}");
         static Picture Solid(int w, int h, byte a) { var p = new Picture(w, h); for (int i = 0; i < p.Px.Length; i += 4) { p.Px[i] = 200; p.Px[i + 3] = a; } return p; }
         static readonly Picture Img = Solid(100, 100, 128);
-        static Rig Load(string body) => Rig.Load("{\"skel2d\":1,\"canvas\":[400,400]," + body + "}", n => Img.Alpha());
+        static Rig Load(string body) => Rig.Load("{\"woora\":1,\"canvas\":[400,400]," + body + "}", n => Img.Alpha());
         static Skel Make(string body) { var r = Load(body); if (!r.Ok) throw new Exception(string.Join("\n", r.Issues)); return new Skel(r); }
         static float[] At(Skel s, string bone, float x, float y) { s.BonePoint(s.Rig.Bones.Find(b => b.Name == bone).Index, x, y, out var a, out var b2); return new[] { a, b2 }; }
         static void Error(string what, string body, string path, string says) { var r = Load(body); Ok(what, r.Issues.Any(i => i.Level == "error" && i.Path == path && (i.Message + i.Hint).Contains(says)), "got: " + string.Join(" | ", r.Issues)); }
@@ -89,9 +89,9 @@ namespace Skel2D.Tests
             Error("shared name", Bones + ",\"controls\":{\"a\":{\"drive\":{\"b.rot\":1}}}", "controls.a", "already used");
             Error("two layers", Bones + ",\"layers\":[{\"name\":\"L\",\"at\":[0,0],\"bind\":\"a\"},{\"name\":\"L\",\"at\":[0,0],\"bind\":\"a\"}]", "layers[1]", "already a layer");
             Ok("a layer may share a bone's name", Load(Bones + ",\"layers\":[{\"name\":\"a\",\"at\":[0,0],\"bind\":\"a\"}]").Ok);
-            Ok("bad JSON names the line", Rig.Load("{\n \"skel2d\": 1\n \"canvas\": 2 }", null).Issues[0].Message.Contains("line 3"));
+            Ok("bad JSON names the line", Rig.Load("{\n \"woora\": 1\n \"canvas\": 2 }", null).Issues[0].Message.Contains("line 3"));
             IkTests(); HelperTests(); PhysicsTests(); SkinTests(); AtlasTests(); ShakeTests();
-            PlayTests(); OrderTests(); AreaTests(); WearTests(); StretchTests(); ShapeTests(); TogetherTests();
+            PlayTests(); EaseTests(); OrderTests(); AreaTests(); WearTests(); StretchTests(); ShapeTests(); FormTests(); FormSwingTests(); FaceTests(); OpeningTests(); LatticeTests(); MotionTests(); HairTests(); TogetherTests(); DiffTests(); BlendTests();
             Console.WriteLine($"{passed} passed, {failed} failed"); return failed == 0 ? 0 : 1;
         }
     }

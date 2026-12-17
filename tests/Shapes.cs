@@ -2,9 +2,9 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
-using Skel2D.Cli;
+using Woora.Cli;
 
-namespace Skel2D.Tests
+namespace Woora.Tests
 {
     static partial class Tests
     {
@@ -69,7 +69,7 @@ namespace Skel2D.Tests
             long before = GC.GetAllocatedBytesForCurrentThread(); for (int i = 0; i < 100; i++) { s.Update(1 / 60f); foreach (var x in s.Rig.Layers) s.Vertices(x); } Near("no allocation", GC.GetAllocatedBytesForCurrentThread() - before, 0, 0);
 
             // from an atlas, without pixels, every offset is the same to the bit
-            var real = Load(Sides(two)); string text = "{\"skel2d\":1,\"canvas\":[400,400]," + Sides(two) + "}"; var packed = Atlas.Load(Atlas.Pack(real, n => Img.Px).ToJson()).LoadRig(text);
+            var real = Load(Sides(two)); string text = "{\"woora\":1,\"canvas\":[400,400]," + Sides(two) + "}"; var packed = Atlas.Load(Atlas.Pack(real, n => Img.Px).ToJson()).LoadRig(text);
             Ok("same shapes from an atlas", packed.Ok && real.Layers.Zip(packed.Layers, (a, b) => a.Shapes.Count == b.Shapes.Count && a.Shapes.Zip(b.Shapes, (p, q) => p.Channel == q.Channel && p.At.SequenceEqual(q.At) && p.Dx.SequenceEqual(q.Dx) && p.Dy.SequenceEqual(q.Dy)).All(e => e)).All(e => e) && packed.Layers[0].Shapes.Count == 3, string.Join(" | ", packed.Issues));
 
             // as many points as are allowed, on a grid, all met

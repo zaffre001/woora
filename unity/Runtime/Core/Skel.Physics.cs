@@ -1,7 +1,7 @@
 // The springs: how chains swing, stretch and hang while the figure moves, turns and stands in the wind.
 using System;
 
-namespace Skel2D
+namespace Woora
 {
     /// <summary>Run: springs swing. Hold: chains keep the shape they have now and go along with their parent. Off: chains are stiff, as drawn plus .rot.</summary>
     public enum SkelPhysics { Run, Hold, Off }
@@ -24,8 +24,8 @@ namespace Skel2D
         void StartPhysics()
         {
             int n = Rig.Bones.Count; float[] New() => new float[n];
-            angle = New(); speed = New(); prevAngle = New(); stretch = New(); stretchSpeed = New(); prevStretch = New(); rigid = New(); offset = New(); slack = New();
-            px = New(); py = New(); vx = New(); vy = New(); ax = New(); ay = New();
+            angle = New(); speed = New(); prevAngle = New(); stretch = New(); stretchSpeed = New(); prevStretch = New(); rigid = New(); offset = New();
+            n += Rig.Hair.Count; px = New(); py = New(); vx = New(); vy = New(); ax = New(); ay = New(); slack = New(); // after the bones, one for each mass of hair
         }
 
         /// <summary>The whole figure moved by this many canvas pixels, along its own axes, since the last Update, so hair and cloth trail behind.
@@ -80,8 +80,9 @@ namespace Skel2D
                 for (int i = 0; i < px.Length; i++)
                 {
                     px[i] -= x; py[i] -= y; Rotate(ref px[i], ref py[i]); px[i] += x + pushX; py[i] += y + pushY;
-                    Rotate(ref vx[i], ref vy[i]); Rotate(ref ax[i], ref ay[i]); slack[i] = Fresh; if (facing.Length > 0) facing[i] += turn;
+                    Rotate(ref vx[i], ref vy[i]); Rotate(ref ax[i], ref ay[i]); slack[i] = Fresh; if (i < facing.Length) facing[i] += turn;
                 }
+                foreach (var m in masses) m.Way += turn;
                 Land(); originX += pushX; originY += pushY;
             }
             pushX = pushY = 0;
@@ -105,6 +106,8 @@ namespace Skel2D
         }
 
         float ChainChannel(Bone b, int slot) => Channels[b.Chain.First * Rig.PerBone + slot];
+        /// <summary>How much of a chain's physics is drawn.</summary>
+        float MixOf(Bone b) => Physics == SkelPhysics.Off ? 0 : 1 + Math.Min(0, Math.Max(-1, ChainChannel(b, Rig.ChainMix)));
 
         /// <summary>The way a link's tip moves in the world as its angle grows; the link itself points along (ty, -tx).</summary>
         void Way(float a, float dx, float dy, out float tx, out float ty)

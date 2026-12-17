@@ -3,7 +3,7 @@
 using System;
 using System.Linq;
 
-namespace Skel2D
+namespace Woora
 {
     public sealed partial class Skel
     {
@@ -22,14 +22,16 @@ namespace Skel2D
                 worn[g] = Rig.SkinGroups[g].Default;
                 foreach (var o in Rig.SkinGroups[g].Options) foreach (int i in o.Show) onlyWorn[i] = true;
             }
-            Look(visible); StartBrought();
+            StartFaces(); Look(visible); StartBrought();
         }
 
         void Look(bool[] v)
         {
             for (int i = 0; i < v.Length; i++) v[i] = !onlyWorn[i];
             for (int g = 0; g < worn.Length; g++) if (worn[g] >= 0) foreach (int i in Rig.SkinGroups[g].Options[worn[g]].Show) v[i] = true;
+            foreach (var f in faces) foreach (int i in f.Now.Show) v[i] = true;
             for (int g = 0; g < worn.Length; g++) if (worn[g] >= 0) foreach (int i in Rig.SkinGroups[g].Options[worn[g]].Hide) v[i] = false; // last: hide beats show
+            foreach (var f in faces) foreach (int i in f.Now.Hide) v[i] = false;
         }
 
         /// <summary>Change one group. null or "none" takes it off. Layers change at once, the bones and springs that come with it from the next Update.</summary>
@@ -42,7 +44,11 @@ namespace Skel2D
                 if (o < 0) throw new ArgumentException($"\"{group}\" has no option named \"{option}\". {Suggest(option, all.Select(x => x.Name).Append("none").ToArray(), "options")}");
             }
             if (worn[g] == o) return;
-            worn[g] = o; if (brought.Length > 0) { Follow(); changed = true; } Look(spare);
+            worn[g] = o; if (brought.Length > 0) { Follow(); changed = true; } LookAgain();
+        }
+        void LookAgain()
+        {
+            Look(spare);
             for (int i = 0; i < spare.Length; i++) if (spare[i] != visible[i]) { (visible, spare) = (spare, visible); LookVersion++; return; }
         }
 
@@ -65,7 +71,7 @@ namespace Skel2D
 
         void StartBrought()
         {
-            int n = Rig.Bones.Count, all = n + Rig.Iks.Count; active = new bool[all]; live = new bool[all]; young = new int[n]; bool any = false; brought = new bool[all];
+            int n = Rig.Bones.Count, all = n + Rig.Iks.Count; active = new bool[all]; live = new bool[all]; young = new int[n + Rig.Hair.Count]; bool any = false; brought = new bool[all];
             foreach (var g in Rig.SkinGroups) foreach (var o in g.Options) { foreach (int i in o.With) any = brought[i] = true; foreach (int k in o.Limbs) any = brought[n + k] = true; }
             if (!any) brought = new bool[0];
             int some = any ? n : 0; fresh = new bool[some]; oldX = new float[some]; oldY = new float[some]; old = new Stance[some];

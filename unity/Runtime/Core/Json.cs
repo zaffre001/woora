@@ -5,7 +5,7 @@ using System.Collections.Generic;
 using System.Globalization;
 using System.Text;
 
-namespace Skel2D
+namespace Woora
 {
     public sealed class Issue
     {
@@ -159,7 +159,7 @@ namespace Skel2D
         {
             if (V == null) return def;
             if (!(V is double d)) { Error($"expected a number, got {Kind(V)}"); return def; }
-            if (d < min || d > max) { Error($"{d.ToString(CultureInfo.InvariantCulture)} is out of range", $"use {min}..{max}"); return (float)Math.Min(max, Math.Max(min, d)); }
+            if ((float)d < min || (float)d > max) { Error($"{d.ToString(CultureInfo.InvariantCulture)} is out of range", $"use {min}..{max}"); return (float)Math.Min(max, Math.Max(min, d)); }
             return (float)d;
         }
         public string Str(string def = null)

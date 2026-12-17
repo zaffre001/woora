@@ -1,0 +1,61 @@
+---
+name: woora
+description: Rig and animate a layered 2D character (PSD or PNG layers) with a text file and commands, check it in images and numbers, and play it in Unity. Use for 2D skeletal animation, rigging cut-out or Live2D-style art, hair and cloth physics, head turns, blinking, idle loops, walk cycles with IK, outfit changes, or any file that starts with "woora": 1.
+license: MIT
+---
+
+# Rigging with woora
+
+`woora` is the script at the root of the woora repository. In a Claude Code plugin it is `${CLAUDE_PLUGIN_ROOT}/woora`. If it is not on this machine, ask the user before cloning https://github.com/zaffre001/woora. It needs the .NET SDK, 8 or newer (on a Mac, Unity will do instead), and `ffmpeg` for videos. Ask before installing either. In cmd and PowerShell use `woora.cmd`, and quote values that contain commas.
+
+The full format is in `SPEC.md` at the root of the repository. Read section 2 before writing a rig.
+
+## The loop
+
+1. `woora import art.psd -o hero` (or a folder of PNGs) writes `hero/layers/*.png` and a starter `hero/rig.json`. PNGs that were cropped lose their place on the canvas: set each layer's `at` yourself.
+2. Look at the layers, and read joint positions off the picture in pixels. y grows downward.
+3. Edit `rig.json`. Add one thing at a time: bones, then `bind`, then chains, warps, shapes, controls, forms and clips.
+4. `woora review hero/rig.json -o review.png` after an edit. One call checks the format, draws every control and clip in one picture, and measures clips and hair. Fix all errors, and read every warning.
+5. Before editing a rig that already works, copy it: `cp hero/rig.json before.json`. Afterwards `woora diff before.json hero/rig.json -o diff.png` tells which poses, clips, layers, events and areas changed and which did not. If something you did not mean to touch is under `changed`, fix it.
+6. Look closer where it matters:
+   - `woora view hero/rig.json --set head.turn=12 --show bones -o view.png` for one pose
+   - `woora range hero/rig.json -o range.png` for every control at its ends
+   - `woora forms hero/rig.json -o forms.png` for every look of a face that turns and nods
+   - `woora sheet hero/rig.json --clip idle -o sheet.png` for a clip
+   - `woora trace ... --clip idle` for the path and speed of every point, and `woora shake ...` for all three shakes
+7. `woora video hero/rig.json --clip idle -o idle.mp4` (or `.gif`) to show the user.
+
+Results are JSON on stdout, and the exit code is not 0 on failure.
+
+## Rules that save time
+
+- Every channel is the original picture at 0. Scale is an increment: `sx: 0.01` is 1% larger.
+- Never write vertices or weights. They come from the alpha and the bones.
+- Unknown keys are errors. Comments (`//`) are allowed.
+- Hair cut into several layers needs the same `bind` and `depth` on each, or the cut opens.
+- For an arm or leg drawn as one picture, use `bind` with `limb`, and a helper with `bend` at the joint. Do not fold one drawing far: for a raised arm, or one that points at the viewer, ask for another drawing, mark it `hidden` and change over while the arm moves fast (SPEC 2.3).
+- Draw a closed eye with a warp, not a second picture. For a puffed cheek or the corner of a mouth, use a shape.
+- A head turns with `volume` at once, but that only pushes by depth. For a face seen up close write `forms` (SPEC 2.12): how far chin, cheeks, eyes and nose go at full turn and nod, with `mirror` for the other side. Keep the far eye inside the outline, make the near side wider, and move the head bone a little so that the back hair follows.
+- Hair or a skirt made of several chains goes under `hair` (SPEC 2.17): list the chains, describe them with `feel` such as `"long heavy silky"`, and keep locks off the face with `avoid`. Compare `woora shake` before and after; change the words first, numbers only if words do not get there. A long chain that stays alone wants `"root": 1` in its `spring`.
+- To change the drawn shape of hair as it swings, give a form `"by": { "swing": "bangs" }`; to let a look lag and overshoot, give it a `spring` (SPEC 2.12). `woora forms` tells how many degrees the chain really swings.
+- Shadow, blush, glow and shine drawn as layers of their own: give the layer `"blend": "multiply"`, `"add"` or `"screen"` (SPEC 2.3). `import` keeps these from a PSD and lists the modes it lost; look at those layers.
+- A mouth that opens goes under `openings` (SPEC 2.13): lip lines, the inside and the tongue as separate layers. Never close a mouth by squashing one picture; its lines get thin.
+- To bend an area as a whole, or the mouth on top of the head, use `lattices` put into each other with `in` (SPEC 2.15).
+- A layer can move, turn, scale, slant and change colour without a bone: `star.spin`, `star.scaleX`, `body.glow` with `"#ffffff"` (SPEC 2.16).
+- Expressions go under `faces` (SPEC 2.14): the drawings straight from a facial sheet with `grid` and `cell`, the rest with `set`. `woora looks` shows them all, `--face smile` picks one.
+- A cape or an antenna that belongs to clothes goes under `with` in its option, so it moves only while worn.
+- Keys take easings by the names tween libraries use (`[0.4, 30, "outBack"]`), and a track can `repeat`, `yoyo` and `stagger` over several targets (SPEC 2.6). Do not write such motion out key by key.
+- `woora view ... --clip walk --over wave` shows one clip on top of another.
+- Do not say a rig works until `check` has no errors and you have looked at the picture from `review`.
+
+## Examples to copy from
+
+- `examples/bear/rig.json`: elbows, muscles and a soft belly with helper joints
+- `examples/walker/rig.json`: walking with IK
+- `examples/claude/rig.json`: one picture with a clip for each big feature, and a face with `forms`; start here for a full human figure
+- `examples/robot/rig.json`: clips on lanes, events, drawing order, hit areas and attachment points, outfits with their own bones, stretching arms and shapes
+- `danmu/rig.json`: hair physics, head turns, blinking and outfits
+
+## Unity
+
+Add `"com.woora.runtime": "file:<repository>/unity"` to `Packages/manifest.json`, copy `rig.json` and its layers into `Assets`, select `rig.json` and choose **Assets > Woora > Make Prefab**. Then call `Play`, `Set` and `Wear` on `Woora.SkelPlayer`.

@@ -1,9 +1,9 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
-using Skel2D.Cli;
+using Woora.Cli;
 
-namespace Skel2D.Tests
+namespace Woora.Tests
 {
     static partial class Tests
     {
@@ -31,6 +31,7 @@ namespace Skel2D.Tests
 
             // visibility and the alpha channel are separate
             s = Make(wardrobe); var coat = s.Rig.Layers[2]; s.Set("coat.alpha", -0.25f); s.Update(0.02f); Near("not worn is invisible", s.Alpha(coat), 0, 0); s.Wear("outfit", "winter"); Near("worn keeps its own alpha", s.Alpha(coat), 0.75f, 1e-6f);
+            s = Make(Cloth("face", "arm").Replace("\"name\":\"arm\"", "\"name\":\"arm\",\"hidden\":true")); var arm = s.Rig.Layers[1]; Near("another drawing starts hidden", s.Alpha(arm), 0, 0); s.Set("arm.alpha", 1); s.Update(0.02f); Near("its alpha shows it", s.Alpha(arm), 1, 0); s = Make(wardrobe); coat = s.Rig.Layers[2];
             long bytes = GC.GetAllocatedBytesForCurrentThread(); for (int i = 0; i < 100; i++) { s.Wear("outfit", (i & 1) == 0 ? "gym" : "winter"); s.Visible(coat); } Ok("changing clothes allocates nothing", GC.GetAllocatedBytesForCurrentThread() == bytes);
 
             // clothes never touch the motion: two figures stay equal to the last bit while one keeps changing

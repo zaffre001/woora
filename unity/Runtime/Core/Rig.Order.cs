@@ -3,7 +3,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 
-namespace Skel2D
+namespace Woora
 {
     /// <summary>From Time on, the layers are drawn in this order: indices, back to front.</summary>
     public sealed class OrderKey { public float Time; public int[] Layers; }

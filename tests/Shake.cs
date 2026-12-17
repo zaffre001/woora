@@ -1,8 +1,8 @@
 using System;
 using System.Linq;
-using Skel2D.Cli;
+using Woora.Cli;
 
-namespace Skel2D.Tests
+namespace Woora.Tests
 {
     static partial class Tests
     {

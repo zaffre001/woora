@@ -1,142 +1,168 @@
-# skel2d 스펙 v1
+# woora specification v1
 
-레이어로 나뉜 2D 그림을 뼈대로 움직이는 런타임. **에이전트가 텍스트 파일과 명령만으로 리깅하고, 결과를 이미지와 숫자로 확인**하는 것이 목적이다. 사람용 편집기는 만들지 않는다.
+English | [한국어](SPEC.ko.md)
 
-## 1. 원칙
+A runtime that moves a layered 2D picture with bones. Its purpose is to let **an agent rig with nothing but a text file and commands, and check the result in images and numbers**. There is no editor for people.
 
-1. **리그는 텍스트 파일 하나다.** `*.rig.json`에 뼈, 연결, 물리, 동작이 모두 들어간다.
-2. **좌표는 원본 그림의 픽셀이다.** 왼쪽 위가 (0,0), 아래로 갈수록 y가 커진다. 그림에서 읽은 좌표를 그대로 쓴다.
-3. **정점과 가중치를 적을 필요가 없다.** 메시는 알파에서, 가중치는 뼈 위치에서 자동으로 만든다. 꼭 필요할 때만 shapes(2.11)로 정점을 하나씩 옮긴다.
-4. **모든 채널은 0이 원래 그림이다.** 배율 0.01은 1% 확대, 투명도 -1은 숨김이다.
-5. **반복 동작은 구조적으로 이어진다.** 파형은 정수 주기만 허용하고, 키는 주기 보간하고, 물리는 안정될 때까지 미리 돌린다.
-6. **코어는 하나다.** 화면 없는 렌더러와 Unity가 같은 C# 소스를 쓴다. 코어는 `UnityEngine`에 의존하지 않는다.
-7. **결과는 결정적이다.** 물리는 120Hz 고정 간격이며 같은 입력은 같은 출력을 낸다.
-8. **오류는 고칠 수 있게 말한다.** 위치(JSON 경로), 이유, 비슷한 이름을 함께 알려 준다. 모르는 키는 무시하지 않고 오류로 낸다.
+## 1. Principles
 
-## 2. 파일 형식
+1. **A rig is one text file.** `rig.json` holds the bones, how layers are bound, the physics and the clips.
+2. **Coordinates are pixels of the original picture.** The top left is (0,0) and y grows downward. Use coordinates as you read them off the picture.
+3. **You need not write vertices or weights.** The mesh comes from the alpha, the weights from where the bones are. Only when you really need it, shapes (2.11) move single vertices.
+4. **Every channel is the original picture at 0.** Scale 0.01 is 1% larger; alpha -1 is hidden.
+5. **Loops close by construction.** Waves only take whole cycles, keys are interpolated periodically, and physics runs ahead until it has settled.
+6. **There is one core.** The headless renderer and Unity use the same C# source. The core does not depend on `UnityEngine`.
+7. **Results are deterministic.** Physics runs at a fixed 120 Hz, and the same input gives the same output. Between operating systems, the last digits of sines and cosines can differ, which shifts a few pixels by an invisible amount.
+8. **Errors say how to fix them.** They give the place (a JSON path), the reason and similar names. An unknown key is an error, not ignored.
+
+## 2. File format
 
 ```jsonc
 {
-  "skel2d": 1,
+  "woora": 1,
   "canvas": [1280, 1280],
-  "images": "layers",            // 이 파일 기준 폴더
+  "images": "layers",            // folder, relative to this file
   "bones": {...}, "helpers": {...}, "chains": {...}, "layers": [...],
-  "ik": {...}, "skins": {...}, "areas": {...}, "points": {...},
-  "warps": {...}, "shapes": {...}, "controls": {...}, "clips": {...}
+  "ik": {...}, "skins": {...}, "faces": {...}, "areas": {...}, "points": {...},
+  "warps": {...}, "shapes": {...}, "controls": {...}, "forms": {...}, "openings": {...}, "lattices": {...}, "hair": {...}, "clips": {...}
 }
 ```
 
-뼈, 보조 관절, 사슬, 워프, shape, 컨트롤, IK는 서로 이름이 겹치면 안 된다. 레이어 이름은 따로 관리하므로 `neck` 뼈와 `neck` 레이어가 함께 있을 수 있다. 영역과 점의 이름도 따로이고, 둘끼리만 겹치지 않으면 된다. 이름에 점(`.`)은 쓸 수 없다.
+Bones, helpers, chains, warps, shapes, forms, controls and IK share one set of names, so no two may be the same. Layers have their own, so a `neck` bone and a `neck` layer can exist together. Areas and points have a set of their own too, shared between the two. Names cannot contain a dot (`.`).
 
-### 2.1 bones: 직접 움직이는 뼈
+### 2.1 bones: bones you move yourself
 
 ```jsonc
 "head": {
-  "parent": "neck",              // 없으면 최상위
-  "at": [640, 560],              // 회전축
-  "tip": [640, 200],             // 선택. 표시와 길이 계산용
-  "volume": { "center": [640, 350], "radius": [230, 290, 190] },  // 선택
-  "depth": 0                     // 선택. 부모 volume 안에서의 깊이 (2.3 참고)
+  "parent": "neck",              // none: top level
+  "at": [640, 560],              // pivot
+  "tip": [640, 200],             // optional: for drawing and for length
+  "volume": { "center": [640, 350], "radius": [230, 290, 190] },  // optional
+  "depth": 0                     // optional: depth inside the parent's volume (see 2.3)
 }
 ```
 
-**volume**은 머리나 몸통을 둥근 입체로 본다. `turn`(좌우)과 `nod`(위아래)를 주면 정점마다 깊이에 따라 다르게 밀려 고개를 돌린 것처럼 보인다. 각도별 그림이나 키폼이 필요 없다.
+**volume** treats a head or torso as a rounded solid. With `turn` (left and right) and `nod` (up and down), each vertex is pushed by a different amount depending on its depth, so the head seems to turn. No drawings per angle and no key forms are needed. It only pushes by depth: to draw the outline of a face for each angle, use forms (2.12).
 
-| 채널 | 단위 | + 방향 |
+| Channel | Unit | + direction |
 |---|---|---|
-| `rot` | 도 | 시계 방향 |
-| `x`, `y` | 픽셀 | 오른쪽, 아래 |
-| `sx`, `sy` | 배율 증가분 | 커짐 |
-| `turn`, `nod` | 도 | 화면 오른쪽, 아래를 봄 (volume이 있을 때만) |
+| `rot` | degrees | clockwise |
+| `x`, `y` | pixels | right, down |
+| `sx`, `sy` | added scale | larger |
+| `turn`, `nod` | degrees | looks to the right of the screen, down (only with a volume) |
 
-### 2.2 chains: 물리로 움직이는 뼈 사슬
+### 2.2 chains: bones moved by physics
 
-머리카락, 리본, 끈에 쓴다. 뿌리에서 끝으로 가는 선만 그리면 뼈로 나뉜다.
+For hair, ribbons and cords. Draw a line from root to tip and it is divided into bones.
 
 ```jsonc
 "lockR": {
   "parent": "head",
   "path": [[430,560],[440,700],[410,860]],
-  "bones": 5,                    // 기본 4
+  "bones": 5,                    // default 4
   "depth": 20,
   "spring": {
-    "freq": 1.2,                 // 뿌리의 고유 진동수(Hz). 높을수록 뻣뻣하다
-    "soft": 0.6,                 // 끝의 freq = freq × soft
-    "damping": 0.35,             // 0 계속 흔들림, 1 바로 멈춤
-    "hang": 0.6,                 // 1 고개가 기울어도 아래로 늘어짐, 0 고개를 그대로 따라감
-    "swing": 1.0,                // 부모가 움직일 때 뒤처지는 정도
-    "wind": 4,                   // 바람 1일 때 끝이 휘는 각도(도)
-    "gravity": 0,                // 중력 1일 때 끝이 아래로 휘는 각도(도). -90~90, 기본 0
-    "stretch": 0,                // 뿌리가 마디 방향으로 움직일 때 늘고 주는 정도. 0~1, 기본 0
-    "limit": 0                   // 이 속도(px/s)보다 빠른 움직임은 이 속도로 느낀다. 기본 0은 제한 없음
+    "freq": 1.2,                 // natural frequency at the root (Hz). Higher is stiffer
+    "soft": 0.6,                 // freq at the tip = freq × soft
+    "damping": 0.35,             // 0 swings on, 1 stops at once
+    "hang": 0.6,                 // 1 hangs down even when the head tilts, 0 follows the head as it is
+    "swing": 1.0,                // how far it lags when the parent moves
+    "wind": 4,                   // degrees the tip bends at wind 1
+    "gravity": 0,                // degrees the tip bends down at gravity 1. -90 to 90, default 0
+    "stretch": 0,                // how much it lengthens and shortens when the root moves along a link. 0 to 1, default 0
+    "limit": 0,                  // motion faster than this (px/s) is felt as this fast. Default 0: no limit
+    "root": 0                    // 1 keeps the first links with the parent and lets only the lower ones hang. 0 to 1, default 0
   }
 }
 ```
 
-뼈 이름은 `lockR_1`부터 `lockR_5`까지다. 마디 하나는 `lockR_2.rot`처럼 구부린다. 나머지 채널은 사슬 전체에 걸린다.
+The bones are named `lockR_1` to `lockR_5`. Bend one link with `lockR_2.rot`. The other channels apply to the whole chain.
 
-| 채널 | 단위 | 뜻 |
+| Channel | Unit | Meaning |
 |---|---|---|
-| `lockR.rot` | 도 | 사슬 전체를 구부림. + 시계 방향 |
-| `lockR.mix` | -1~0 | -1이면 물리 없이 부모를 그대로 따라감(`rot`은 남음). 물리는 뒤에서 계속 돌아 되돌려도 이어진다 |
-| `lockR.freq`, `.swing`, `.wind` | 배율 증가분 | 리그 값 × (1 + v). 음수가 되지 않으며 `freq`는 0.05배까지만 준다 |
-| `lockR.damping` | 더하는 값 | 리그 값에 더함. 0보다 작아지지 않음 |
+| `lockR.rot` | degrees | bends the whole chain. + is clockwise |
+| `lockR.mix` | -1 to 0 | at -1 it follows the parent without physics (`rot` still applies). Physics keeps running behind it, so coming back is continuous |
+| `lockR.freq`, `.swing`, `.wind` | added scale | rig value × (1 + v). Never negative; `freq` goes no lower than 0.05 times |
+| `lockR.damping` | added value | added to the rig value. Never below 0 |
 
-- **gravity**는 이름이 정해진 전역 채널이다. 0은 그림 그대로, +1은 무겁게, -1은 떠오르게 한다. 이미 아래로 늘어진 마디는 돌리지 않고 `stretch`만큼 늘인다. `wind`처럼 다른 것의 이름으로 쓸 수 없다.
-- **stretch**로 바뀌는 길이는 -30%에서 +50% 사이다. 뿌리를 홱 올리면 늘어나고, 올라가다 멈추면 줄어든다. 떨어지다 멈추면 관성 때문에 먼저 늘었다가 줄어든다.
+- **gravity** is a global channel with a fixed name. 0 is the picture as drawn, +1 heavier, -1 floating. A link that already hangs down is not turned but lengthened by `stretch`. Like `wind`, the name cannot be used for anything else.
+- The length changed by **stretch** stays between -30% and +50%. It lengthens when the root is jerked up and shortens when the rise stops. When a fall stops, inertia first lengthens it, then it shortens.
 
-### 2.3 layers: 뒤에서 앞 순서
+### 2.3 layers: from back to front
 
 ```jsonc
 { "name": "hair side R", "image": "hair_side_R.png", "at": [402, 540],
   "bind": { "base": "head", "chains": ["lockR"], "fade": 80 },
-  "depth": 25,                   // 또는 { "offset": -40, "dome": -0.5 }
-  "mesh": 24,                    // 격자 간격(px). 생략하면 자동
-  "clip": "eyewhite R" }         // 이 레이어의 알파 안에서만 보임
+  "depth": 25,                   // or { "offset": -40, "dome": -0.5 }
+  "mesh": 24,                    // grid spacing (px). Automatic when left out
+  "clip": "eyewhite R",          // shown only inside this layer's alpha
+  "blend": "multiply",           // how it mixes with what is below: normal (default), multiply, add or screen
+  "hidden": false }             // true: another drawing of a part, not seen until its .alpha is 1. Default false
 ```
 
-- **bind**는 네 가지다.
-  - `"head"`: 뼈 하나에 고정.
-  - `base` + `chains`: 사슬 뿌리까지는 base를 따르고, `fade` 픽셀에 걸쳐 사슬로 넘어간다. 사슬이 여럿이면 가까운 쪽을 더 따른다.
-  - `base` + `limb`: 한 장으로 그린 팔다리를 관절에서 나눈다. `{"base": "upper", "limb": ["elbow", "lower"], "fade": 50}`. 관절마다 `fade` 픽셀에 걸쳐 다음 뼈로 넘어간다. 팔 두께의 0.8배쯤이 알맞다. 두께보다 넓으면 관절이 아니라 고무호스처럼 휜다. 나누는 선은 앞 뼈의 `tip`을 지나며, `tip`이 없으면 다음 뼈의 `at`을 지난다. **한쪽으로만 굽는 관절은 `tip`을 팔 한가운데에, 다음 뼈와 보조 관절의 `at`은 접히는 안쪽 가장자리에 둔다.** `at`을 한가운데 두면 깊이 접을 때 안쪽 그림이 서로 뚫고 지나가 틈이 벌어진다. 보조 관절에 `bend`(2.9)를 주면 접힌 안쪽이 곡선으로 이어진다. 보조 관절은 넘어갈 뼈 바로 앞에 적으며, 그 관절의 가운데를 맡는다. 마지막 뼈에는 `tip`이 있어야 한다. `chains`와는 함께 쓸 수 없다.
-  - `base` + `zones`: `{"shoulderR": [x, y, rx, ry]}`. 타원 중심은 그 뼈를, 바깥은 base를 따른다. `limb`와 함께 쓰면 그 위에 덧씌운다.
-- **depth**: 숫자 하나면 얼굴 표면에서 앞(+)/뒤(-)로 떨어진 거리다. `dome`은 표면 굴곡을 얼마나 따르는지로, 1은 앞면, 0은 평면, -1은 뒷면이다.
+- **bind** has four forms.
+  - `"head"`: fixed to one bone.
+  - `base` + `chains`: follows base up to the root of the chain, then passes over to the chain across `fade` pixels. With several chains, the nearer one counts for more.
+  - `base` + `limb`: divides an arm or leg drawn as one picture at its joints. `{"base": "upper", "limb": ["elbow", "lower"], "fade": 50}`. At each joint it passes to the next bone across `fade` pixels. About 0.8 times the thickness of the arm works well; wider than the arm, it bends like a rubber hose instead of a joint. The dividing line goes through the `tip` of the bone before, or through the `at` of the next bone if there is no `tip`. **For a joint that bends only one way, put `tip` in the middle of the arm, and the `at` of the next bone and of the helper on the inner edge of the fold.** With `at` in the middle, the inside passes through itself in a deep fold and a gap opens. A helper with `bend` (2.9) joins the folded inside with a curve. Write the helper right before the bone it passes to; it takes the middle of that joint. The last bone needs a `tip`. Cannot be used with `chains`.
+  - `base` + `zones`: `{"shoulderR": [x, y, rx, ry]}`. The centre of the ellipse follows that bone, the outside follows base. With `limb`, it is laid on top.
+- **depth**: a single number is the distance in front (+) of or behind (-) the surface of the face. `dome` is how much it follows the curve of the surface: 1 is the front, 0 flat, -1 the back.
 
-**한 덩어리 머리카락이 여러 레이어로 잘려 있으면** 그 레이어들의 `bind`와 `depth`를 똑같이 쓴다. 가중치는 위치로만 정해지므로 잘린 선이 벌어지지 않는다.
+- **cell**: shows one part of a sheet instead of the whole picture: `"grid": [4, 2], "cell": 5` or `"cell": [x, y, width, height]` (2.14).
+- **hidden**: for a second drawing of the same part. One drawing of an arm turns well by some 30 degrees. Folded much further it looks like a hose, and it can never point at the viewer. So draw the raised arm too, give it its own bones, mark it `hidden`, and change over with a control while the arm moves fast:
 
-### 2.4 warps: 곡선에서 곡선으로 옮기는 변형
+```jsonc
+"armUp": { "range": [0, 1], "drive": { "arm up.alpha": 1, "arm.alpha": -1 } }       // controls
+"armUp": { "keys": [[0, 0, "step"], [0.3, 1, "step"], [2.2, 0, "step"]] }           // in the clip
+```
 
-눈꺼풀과 입에 쓴다. 값 0은 원래 모양, 1은 `to` 모양이다.
+  Turn both drawings towards each other at the change, so that the hand goes on along one path. A third drawing in between, with the forearm towards the viewer, makes it smoother. `examples/claude` does this in `wave` and `shy`.
+
+- **blend**: how the colours of the layer mix with everything drawn before it, the background too. With the colour below `D`, the layer's colour `C` (both 0 to 1) and its alpha `a`, which is that of the pixel times the clip and `.alpha`:
+
+| `blend` | Result | For |
+|---|---|---|
+| `normal` | `D(1-a) + Ca` | |
+| `multiply` | `D(1-a) + DCa` | shadows, blush. White changes nothing |
+| `add` | `D + Ca`, at most 1 | glow, sparks. Black changes nothing |
+| `screen` | `D + Ca - DCa` | soft light, haze. Black changes nothing |
+
+  Where nothing is below (`--bg none`, transparent `.webm` and PNG), there is nothing to mix with, so the layer is shown as in `normal`; over a half transparent place, in proportion (the W3C compositing formulas). To keep a shadow from reaching past the body, `clip` it to the body. `import` takes multiply, linear dodge (add) and screen over from a PSD. It draws other modes, and modes set on a folder, as normal and lists them under `blendModesLost`.
+
+**When one mass of hair is cut into several layers**, give those layers exactly the same `bind` and `depth`. Weights depend only on position, so the cut does not open.
+
+### 2.4 warps: from one curve to another
+
+For eyelids and mouths. Value 0 is the original shape, 1 the `to` shape.
 
 ```jsonc
 "lidR": {
-  "from": [[444,395],[490,372],[560,400]],   // 지금 윗눈꺼풀 선
-  "to":   [[444,430],[490,437],[560,425]],   // 감았을 때 선
-  "hold": [[444,432],[490,440],[560,428]],   // 움직이지 않는 선
-  "follow": ["lash upper R"],                // 선과 함께 이동
-  "squash": ["eyewhite R"],                  // from과 hold 사이를 눌러 줄임
-  "thin": 0.6                                // follow 레이어의 두께 변화
+  "from": [[444,395],[490,372],[560,400]],   // the upper eyelid as drawn
+  "to":   [[444,430],[490,437],[560,425]],   // the same line when closed
+  "hold": [[444,432],[490,440],[560,428]],   // a line that does not move
+  "follow": ["lash upper R"],                // move with the line
+  "squash": ["eyewhite R"],                  // pressed together between from and hold
+  "thin": 0.6                                // change in thickness of the follow layers
 }
 ```
 
-눈동자는 `clip`으로 흰자 안에서만 보이므로 눈꺼풀이 내려오면 자연스럽게 가려진다. 뜬 눈과 감은 눈을 겹쳐 섞지 않는다.
+The iris shows only inside the white of the eye through `clip`, so the eyelid covers it as it comes down. Open and closed eyes are never cross-faded.
 
-### 2.5 controls: 여러 채널을 묶은 손잡이
+### 2.5 controls: one handle for several channels
 
 ```jsonc
 "blink": { "range": [0, 1], "drive": { "lidR": 1, "lidL": 1 } }
 ```
 
-게임 코드와 동작은 이 이름만 알면 된다. 값은 `range`로 제한된다.
+Game code and clips only need to know this name. The value is limited to `range`.
 
-### 2.6 clips: 동작
+### 2.6 clips: motion
 
 ```jsonc
 "idle": {
   "length": 6, "loop": true,
-  "wind": { "travel": 0.6 },     // 바람이 화면 폭을 지나가는 시간(초)
+  "wind": { "travel": 0.6 },     // seconds the wind takes to cross the screen
   "tracks": {
-    "breath": { "wave": [[1, 2, 0]] },                   // [크기, 길이 동안의 주기 수, 위상 0~1]
+    "breath": { "wave": [[1, 2, 0]] },                   // [amplitude, cycles in the length, phase 0 to 1]
     "head.turn": { "noise": { "amp": 5, "cycles": [1, 3], "seed": 7 } },
     "head.rot": { "keys": [[0, -2], [2.5, 2, "smooth"], [4, 0]] },
     "blink": { "pulse": { "at": [1.6, 4.4], "shape": [[0,0],[0.07,1],[0.11,1],[0.24,0]] } },
@@ -145,361 +171,652 @@
 }
 ```
 
-한 트랙에 `base`, `wave`, `noise`, `keys`, `pulse`를 함께 쓰면 더해진다. `delay`(초)로 전체를 늦출 수 있다. 키 보간은 `smooth`(기본, 지나침 없음), `linear`, `step`이다. 대상은 컨트롤, 채널(`head.rot`), 워프(`lidR`), shape(`puff`), 레이어 투명도(`mouth.alpha`), 사슬 채널(`lockR.mix`), `wind`, `gravity` 중 하나다.
+`base`, `wave`, `noise`, `keys` and `pulse` in one track are added together. `delay` (seconds) shifts the whole track later. A track targets a control, a channel (`head.rot`), a warp (`lidR`), a shape (`puff`), a layer's alpha (`mouth.alpha`), a chain channel (`lockR.mix`), `wind` or `gravity`.
 
-#### 2.6.1 events: 게임에 알리는 순간
+**Easing.** The third value of a key says how the value goes **from this key to the next**. On the last key it is the way back to the first in a loop, and is not used otherwise.
+
+```jsonc
+"arm.rot": {
+  "keys": [[0, 0], [0.4, 30, "outBack"], [1, 10, { "bezier": [0.2, 0, 0, 1] }], [1.5, 0]],
+  "ease": "inOutSine",                         // for keys that name none
+  "repeat": 2, "yoyo": true, "pause": 0.2      // there, pause, and back
+},
+"earL.rot, earR.rot, tail.rot": {              // several targets, each 0.1 s after the one before
+  "stagger": 0.1,
+  "keys": [[0, 0], [0.3, 12, { "outElastic": { "amplitude": 1.2, "period": 0.4 } }], [1.1, 0]]
+}
+```
+
+- `smooth` (default, runs through the keys without a stop or overshoot), `linear`, `step` (holds the value until the next key), or `in`, `out`, `inOut` followed by `Sine`, `Quad`, `Cubic`, `Quart`, `Quint`, `Expo`, `Circ`, `Back`, `Elastic`, `Bounce`. These are the curves known from tween libraries.
+- With parameters, write `{ name: parameters }`. `Back` takes `overshoot` (1.70158, which goes 10% past). `Elastic` takes `amplitude` (1, at least 1) and `period` (0.3, the share of the way that one swing takes; `inOut` has 0.45 of each half). `bezier` takes `[x1, y1, x2, y2]` as in CSS. All of them start and end exactly on the keys.
+- `ease` of a track is for the keys that name none.
+- `repeat` is how many times the keys are played, 1 to 1000. A play goes from the first key to the last. All plays must fit into `length`. With `yoyo` every second play runs backwards, easings too, only `step` still holds the value it has come to. The way back counts as a play; `yoyo` alone means 2. `pause` is the time (s) between two plays, in which the value holds.
+- Without `yoyo` the last key must have the value of the first, or the value would jump. To jump on purpose, end with a `step` key and then the first value. A loop goes from the end of the last play to the first key by itself, as with single keys.
+- A track may name **several targets**, separated by commas. They all get the same motion. With `stagger` (seconds) each starts that much after the one before; a negative one starts with the last target. It adds to `delay`. In a loop the late ones wrap around; in a clip that does not loop they finish after its end, so leave time. A target can have only one track in a clip.
+
+#### 2.6.1 events: moments the game hears about
 
 ```jsonc
 "walk": {
   "length": 1,
   "tracks": {...},
   "events": {
-    "step": [0.35, 0.85],                  // 이름: 시각(초) 목록
-    "hit": [[0.4, 12], [0.9, "heavy"]]     // 숫자나 글을 하나 붙일 수 있다
+    "step": [0.35, 0.85],                  // name: list of times (s)
+    "hit": [[0.4, 12], [0.9, "heavy"]]     // one number or text can go with each
   }
 }
 ```
 
-`Update`가 그 시각을 지날 때 `skel.Event`로 한 번씩 알린다. 자세에는 영향이 없다.
+When `Update` passes that time, `skel.Event` tells it once. The pose is not affected.
 
 ```csharp
 skel.Event += e => { if (e.Name == "hit") Damage(e.Number); };   // e.Name, e.Clip, e.Lane, e.Time, e.Number, e.Text
-skel.Ended += (clip, lane) => skel.Play("idle", 0.2f, lane);     // 반복하지 않는 동작이 끝났을 때 한 번
+skel.Ended += (clip, lane) => skel.Play("idle", 0.2f, lane);     // once, when a clip that does not loop has ended
 ```
 
-- 시각은 0부터 `length`까지이고, 한 이름 안에서 커지는 순서로 적는다. 이름에 점은 쓸 수 없다.
-- 반복 동작은 돌 때마다 알린다. 끝은 시작과 같은 순간이므로 `length`와 같은 시각은 오류다. 0으로 적는다. 이벤트가 있는 반복 동작은 1/120초보다 짧을 수 없다.
-- 시각 0의 이벤트는 `Play`한 다음 첫 `Update`에서 알린다.
-- 같은 시각에 적은 이벤트, `order` 키, `step` 키는 같은 프레임에 일어난다. 듣는 쪽에서는 이미 바뀐 순서와 자세가 보인다.
-- 프레임 속도가 달라도 같은 이벤트를 시간 순서대로 알린다. 같은 순간이면 아래 레인이 먼저다. 프레임이 길거나 동작이 한 프레임보다 짧아도 빠지거나 겹치지 않는다. 한 `Update`는 0.25초까지만 나아간다.
-- 자세 계산이 끝난 뒤 `Update`의 마지막에 알린다. 듣는 쪽에서 `Play`, `Stop`, `Set`, `Wear`, `Settle`을 불러도 된다. 그래서 바뀌거나 멈춘 동작의 남은 이벤트는 알리지 않는다.
-- 사라지는 중인 동작과 세기가 0인 레인은 이벤트도 `Ended`도 알리지 않는다. 지나간 것을 나중에 알리지도 않는다.
-- `Settle`은 아무것도 알리지 않는다. 옮겨 간 바로 그 시각에 있는 이벤트는 다음 `Update`에서 알린다.
+- Times run from 0 to `length`, in increasing order within one name. Names cannot contain a dot.
+- A loop tells them on every pass. Its end is the same moment as its start, so a time equal to `length` is an error; write 0. A loop with events cannot be shorter than 1/120 s.
+- An event at time 0 comes with the first `Update` after `Play`.
+- Events, `order` keys and `step` keys written at the same time happen in the same frame. The listener already sees the changed order and pose.
+- Whatever the frame rate, the same events come in order of time. At the same moment, the lower lane comes first. None is missed or repeated, even if a frame is long or the clip is shorter than a frame. One `Update` moves on by 0.25 s at most.
+- They are told at the very end of `Update`, after the pose has been computed. The listener may call `Play`, `Stop`, `Set`, `Wear` and `Settle`. The remaining events of a clip that this replaces or stops are not told.
+- A clip that is fading out and a lane at strength 0 tell neither events nor `Ended`, and do not catch up later.
+- `Settle` tells nothing. An event at exactly the time it moves to comes with the next `Update`.
 
-`info`는 동작마다 이벤트를 보여 주고, `trace`는 한 바퀴 동안 나온 이벤트를 차례로 낸다.
+`info` shows the events of each clip, and `trace` lists those of one pass in order.
 
-#### 2.6.2 레인: 동작 겹쳐 재생
+#### 2.6.2 Lanes: clips on top of each other
 
-걸으면서 손을 흔드는 것처럼 여러 동작을 함께 재생한다. 레인은 0부터 15까지이고 번호가 큰 쪽이 위다. 리그 파일에는 적을 것이 없다.
+Plays several clips together, such as waving while walking. Lanes run from 0 to 15, and a higher number lies on top. Nothing has to be written in the rig.
 
 ```csharp
-skel.Play("walk", 0.2f);                         // 레인 0
-skel.Play("wave", 0.2f, lane: 1);                // wave가 트랙을 가진 대상만 덮는다. 나머지는 walk 그대로다
-skel.Play("breathe", 0.2f, lane: 2, add: true);  // 덮지 않고 아래 값에 더한다
-skel.Strength(1, 0.5f);                          // 레인의 세기 0~1. 바꿀 때까지 남는다
-skel.Stop(1, 0.3f);                              // 서서히 뺀다. 시간을 주지 않으면 바로 뺀다
-skel.PlayingOn(1);                               // 그 레인의 동작 이름. 없거나 빠지는 중이면 null
+skel.Play("walk", 0.2f);                         // lane 0
+skel.Play("wave", 0.2f, lane: 1);                // covers only what wave has tracks for. The rest goes on as in walk
+skel.Play("breathe", 0.2f, lane: 2, add: true);  // adds to the values below instead of covering them
+skel.Strength(1, 0.5f);                          // strength of the lane, 0 to 1. Stays until changed
+skel.Stop(1, 0.3f);                              // fades out. At once when no time is given
+skel.PlayingOn(1);                               // name of the clip on that lane. null if there is none or it is fading out
+skel.Play("jump", 0.2f, ease: "outCubic");       // how the fade runs, by the names of 2.6. Stop takes it too
 ```
 
-- 아래 레인부터 대상마다 `아래 값 × (1 − 덮는 몫) + Σ 몫 × 값`을 구한다. 몫은 레인의 세기 × 그 동작이 섞인 비율이다. `add`로 재생한 동작은 덮는 몫이 없다. 컨트롤과 바람도 같은 규칙이고, 바람은 자리마다 닿는 시각의 값으로 섞는다. `Set()`은 모든 레인 위에 더한다.
-- 덮는 것은 이름이 같은 대상끼리다. 아래 동작이 컨트롤 `blink`로, 위 동작이 워프 `lidR`로 같은 눈꺼풀을 움직이면 덮지 않고 더해진다.
-- 빈 레인에서 시작하는 동작은 아무것도 없는 상태에서 서서히 들어온다. 레인 0만은 바로 나타난다. 바뀌거나 멈추는 중에 다시 `Play`나 `Stop`을 불러도 튀지 않는다.
-- 빠지는 중인 레인에 더 짧은 시간으로 `Stop`을 다시 부르면 그만큼 빨리 빠진다. 더 긴 시간은 무시한다.
-- 레인마다 시계가 따로 간다. 반복하지 않는 동작은 멈추거나 바꿀 때까지 마지막 자세로 남는다. `Playing`과 `Time`은 레인 0의 것이다.
-- `Settle(at)`은 섞이는 중인 것을 모두 끝내고 레인 0만 `at`으로 옮긴다. 다른 레인은 제 시각에 그대로 있고, 물리는 모든 레인을 함께 돌려 안정시킨다.
+- From the lowest lane up, each target becomes `value below × (1 − covering share) + Σ share × value`. A share is the strength of the lane × how far that clip is blended in. A clip played with `add` covers nothing. Controls and wind follow the same rule; wind is blended by its value when it reaches each place. `Set()` is added on top of all lanes.
+- Only targets with the same name cover each other. If the lower clip moves an eyelid with the control `blink` and the upper one moves the same eyelid with the warp `lidR`, they add up.
+- A clip starting on an empty lane fades in from nothing. Only on lane 0 does it appear at once. Calling `Play` or `Stop` again during a change causes no jump. A share stays within 0 to 1, so an `ease` that overshoots is cut off there.
+- `Stop` with a shorter time on a lane that is already fading out speeds it up. A longer time is ignored.
+- Every lane has its own clock. A clip that does not loop stays in its last pose until it is stopped or replaced. `Playing` and `Time` are those of lane 0.
+- `Settle(at)` finishes every blend and moves only lane 0 to `at`. The other lanes stay at their own times, and physics is settled with all lanes together.
 
-명령에서는 `--over wave,nod:add`로 레인 1, 2, …에 차례로 올린다. 자세 한 장을 그리는 명령의 `--t`는 모든 레인에 걸린다. `trace`의 `seam`은 `--clip` 동작 한 바퀴의 처음과 끝을 비교하므로, 길이가 다른 동작을 올리면 0이 아니어도 잘못이 아니다.
+On the command line, `--over wave,nod:add` puts clips on lanes 1, 2 and so on. For commands that draw one pose, `--t` applies to all lanes. `seam` in `trace` compares the start and end of one pass of the `--clip` clip, so with a clip of another length on top it may well not be 0.
 
-#### 2.6.3 order: 그리는 순서 바꾸기
+#### 2.6.3 order: changing the drawing order
 
-팔이 몸 뒤로 갔다가 앞으로 나오는 동작처럼, 동작 중에 레이어의 앞뒤를 바꾼다.
+Moves layers in front of or behind others during a clip, as when an arm goes behind the body and comes out again.
 
 ```jsonc
 "turn": {
   "length": 2,
   "order": [
-    [0.4, { "arm R": { "behind": "body" } }],   // 0.4초부터 오른팔은 몸 바로 뒤
-    [1.2, {}]                                   // 1.2초부터 원래 순서
+    [0.4, { "arm R": { "behind": "body" } }],   // from 0.4 s the right arm is right behind the body
+    [1.2, {}]                                   // from 1.2 s the original order
   ],
   "tracks": {...}
 }
 ```
 
-- 키 하나는 `[시각, 옮길 레이어들]`이고, 다음 키까지의 순서 전체를 정한다. 앞 키에 이어지지 않고 언제나 리그의 `layers` 순서에서 시작한다. `{}`는 원래 순서다.
-- `behind`는 그 레이어 바로 뒤, `front`는 바로 앞이다. 둘 중 하나만 쓴다. 여러 개면 적힌 차례로 옮긴다. 소매처럼 함께 가야 하는 레이어도 따로 적는다: `{ "arm R": { "behind": "body" }, "sleeve R": { "front": "arm R" } }`.
-- 반복 동작은 첫 키 앞에서 마지막 키의 순서를 쓴다. 반복하지 않으면 첫 키 앞은 원래 순서다.
-- 순서는 섞이지 않고 그 순간 바뀐다. 두 레이어가 겹치지 않을 때로 시각을 잡으면 튀어 보이지 않는다.
-- 동작이 바뀌는 중이면 몫이 가장 큰 동작의 순서를 쓴다. 겹쳐 재생하면 `order`가 있는 가장 위 레인이 정한다. 세기가 절반 미만이거나 절반 넘게 빠진 레인은 정하지 않는다. 정하는 동작이 없으면 원래 순서다.
-- `clip`으로 잘리는 레이어는 자르는 레이어와 떨어져 있어도 그 모양으로 잘린다. 자르는 레이어보다 뒤로 가면 가려지므로 `check`가 경고한다. 앞 키와 순서가 같은 키도 경고한다.
-- 코드에서는 `skel.DrawOrder`가 지금 순서(뒤에서 앞, 레이어 번호)이고, 순서가 바뀔 때마다 `skel.OrderVersion`이 커진다.
+- A key is `[time, layers to move]` and sets the whole order until the next key. It does not continue from the key before, but always starts from the rig's `layers`. `{}` is the original order.
+- `behind` is right behind that layer, `front` right in front of it. Use one of the two. Several are moved in the order written. Layers that belong together, such as a sleeve, are written separately: `{ "arm R": { "behind": "body" }, "sleeve R": { "front": "arm R" } }`.
+- Before the first key, a loop uses the order of its last key. A clip that does not loop uses the original order.
+- Orders are not blended; they change at that moment. Choose a time when the two layers do not overlap and nothing seems to pop.
+- While clips change, the clip with the largest share decides. With several lanes, the highest lane with an `order` decides. A lane below half strength, or more than half faded out, does not. If no clip decides, it is the original order.
+- A layer cut by `clip` keeps the shape of the layer that cuts it even when the two are apart in the order. Behind it, it would be covered, so `check` warns. It also warns about a key with the same order as the key before.
+- In code, `skel.DrawOrder` is the current order (layer numbers, back to front), and `skel.OrderVersion` grows each time it changes.
 
-### 2.7 ik: 목표점을 따라가는 팔다리
+### 2.7 ik: limbs that reach for a target
 
 ```jsonc
 "legR": {
-  "bones": ["thighR", "shinR"],  // 1개 또는 2개. 둘째는 첫째의 자식
-  "target": "footR",             // 이 뼈의 회전축에 끝이 닿는다
-  "bend": 1,                     // 선택. 1이면 접힐 때 둘째 뼈가 시계 방향(늘어뜨린 다리라면 무릎이 화면 오른쪽). 생략하면 그림에서 굽은 쪽
-  "soft": 12,                    // 선택. 다 펴지기 직전 이 픽셀만큼은 천천히 펴서 무릎이 튀지 않게 한다
-  "stretch": 0.3,                // 선택. 목표가 멀면 이 비율까지 길어진다. 0.3이면 30%. 0~2, 기본 0은 늘지 않음
-  "mix": 1                       // 선택. 0 끔, 1 완전히 따라감
+  "bones": ["thighR", "shinR"],  // one or two. The second is a child of the first
+  "target": "footR",             // the end reaches this bone's pivot
+  "bend": 1,                     // optional. 1: the second bone folds clockwise (for a hanging leg, the knee goes right on the screen). Left out: the way it is bent in the picture
+  "soft": 12,                    // optional. Straightens slowly over the last pixels so the knee does not snap
+  "stretch": 0.3,                // optional. Lengthens by up to this share when the target is far. 0.3 is 30%. 0 to 2, default 0: does not lengthen
+  "mix": 1                       // optional. 0 off, 1 follows fully
 }
 ```
 
-- 끝점은 **원래 그림에서 목표가 있던 자리**다. 그 자리가 마지막 뼈에 붙어 있다고 보므로, 목표를 움직이지 않으면 언제나 원래 그림 그대로다.
-- 그림에서 팔다리가 거의 곧으면 `check`가 경고한다. 관절 위치를 굽을 쪽으로 조금 옮기면 된다. 그림과 반대쪽 `bend`는 오류다.
-- `soft`는 그림에서 다 펴지기까지 남은 길이를 넘지 못한다. 다 펴지기 직전에는 끝이 목표보다 조금 뒤처진다.
-- `stretch`가 있으면 목표가 다 편 길이보다 멀 때 두 뼈가 같은 비율로 길어져 끝이 목표에 닿는다. 뼈 방향으로만 늘고 굵기는 그대로다. 닿는 범위 안에서는 `stretch`가 없을 때와 똑같다.
-- 길어지는 것은 그 뼈에 묶인 그림뿐이다. 손처럼 매달린 뼈와 사슬, 보조 관절은 크기와 모양을 지키고 자리만 옮긴다. `bend`를 쓰는 보조 관절은 팔다리 그림의 일부라서 이음매가 맞게 함께 늘어난다.
-- `soft`와 `stretch`를 함께 쓰면 `soft`로 뒤처지는 만큼도 길이로 메워 끝이 목표를 벗어나지 않는다. `stretch`를 다 쓰기 직전에 끝이 천천히 멈춘다.
-- 목표는 팔다리의 자손이 아니어야 한다. 발을 땅에 붙이려면 목표를 `root` 아래에, 몸통은 따로 둔다. 몸이 움직여도 발은 남는다.
-- 목표 뼈는 `x`, `y`로 움직인다. 채널 `legR.mix`는 리그의 `mix`에 더해진다. 0은 그대로, -1은 끔이다. 길어지는 정도에도 같이 곱해진다.
-- 뼈 하나짜리는 조준(시선, 총구)에 쓴다. `stretch`를 주면 목표가 그림에서보다 멀 때 거기까지 길어지고, 가까울 때는 줄지 않는다.
-- IK 뼈의 `rot`은 IK가 켜진 만큼 덮인다. IK 뼈에는 volume을 줄 수 없고, 사슬 뼈는 IK에 쓸 수 없다.
-- 게임에서는 `skel.MoveTo("footR", x, y)`로 목표를 캔버스 좌표에 놓는다. `skel.OutOfReach(ik)`는 다 길어지고도 모자란 px, `skel.Lengthened(ik)`는 지금 길어진 비율이다.
+- The end point is **where the target was in the original picture**. That place is taken as attached to the last bone, so as long as the target does not move, you always get the original picture.
+- If the limb is almost straight in the picture, `check` warns. Move the joint a little toward the side it should bend. A `bend` against the picture is an error.
+- `soft` cannot exceed the length left until the limb is straight in the picture. Just before it is straight, the end lags slightly behind the target.
+- With `stretch`, when the target is farther than the straight limb, both bones lengthen by the same ratio so that the end reaches it. They grow only along the bone; the thickness stays. Within reach it is exactly as without `stretch`.
+- Only pictures bound to those bones lengthen. Bones hanging from them, such as a hand, and chains and helpers keep their size and shape and only move along. A helper with `bend` is part of the limb's picture, so it lengthens with it and the seam fits.
+- With both `soft` and `stretch`, the lag from `soft` is made up by length too, so the end stays on the target. Just before `stretch` is used up, the end slows to a stop.
+- The target must not be a descendant of the limb. To keep a foot on the ground, put the target under `root` and the body elsewhere: the body moves, the foot stays.
+- Move the target bone with `x` and `y`. The channel `legR.mix` is added to the rig's `mix`: 0 as it is, -1 off. It scales the lengthening too.
+- A limb of one bone is for aiming (a gaze, a gun barrel). With `stretch` it lengthens up to the target when that is farther than in the picture, and does not shorten when it is nearer.
+- The `rot` of an IK bone is overridden to the degree that IK is on. An IK bone cannot have a volume, and chain bones cannot be used in IK.
+- In a game, `skel.MoveTo("footR", x, y)` places the target in canvas coordinates. `skel.OutOfReach(ik)` is how many px are still missing at full length, `skel.Lengthened(ik)` the share by which it is longer now.
 
-### 2.8 skins: 의상 교체
+### 2.8 skins: changing outfits
 
 ```jsonc
 "skins": {
-  "outfit": {                    // 묶음. 묶음마다 한 번에 하나만 입는다
-    "default": "school",         // 생략하면 첫째. null이면 아무것도 안 입음
+  "outfit": {                    // a group. One option of each group is worn at a time
+    "default": "school",         // left out: the first. null: nothing
     "options": {
-      "school": ["body"],        // 이 레이어들이 보인다
+      "school": ["body"],        // these layers show
       "casual": ["body casual", "sleeve casual"]
     }
   },
   "hat": {
     "default": null,
-    "options": { "beret": { "show": ["beret"], "hide": ["hair top"] } }   // 쓰는 동안 hide 레이어는 숨김
+    "options": { "beret": { "show": ["beret"], "hide": ["hair top"] } }   // hide layers are hidden while it is worn
   },
   "cloak": {
     "default": null,
-    "options": { "long": { "show": ["cape"], "with": ["cape", "collar"] } }   // 입은 동안만 움직이는 뼈, 보조 관절, 사슬, IK
+    "options": { "long": { "show": ["cape"], "with": ["cape", "collar"] } }   // bones, helpers, chains and IK that move only while it is worn
   }
 }
 ```
 
-- 그리는 순서는 `layers` 하나로 정한다. 그래서 한 벌의 앞자락과 뒷자락이 몸 앞뒤로 나뉘어도 된다. 동작 중에 바꾸려면 `order`(2.6.3)를 쓴다.
-- 어느 옵션에든 `show`로 적힌 레이어는 그 옵션을 입었을 때만 보인다. 어디에도 없는 레이어는 늘 보인다. 여러 옵션이 같은 레이어를 쓸 수 있다.
-- `hide`가 `show`를 이긴다.
-- 옵션 이름으로 `none`은 쓸 수 없다. `default`가 null이 아니고 옵션이 둘 이상인 묶음은 `check`와 `looks`에서 늘 하나를 입는 것으로 본다.
-- `clip`으로 잘리는 레이어는 자르는 레이어와 같은 옵션에 함께 적는다. 자르는 레이어가 숨어도 잘리는 레이어는 그 모양 안에 계속 그려진다.
-- `with`에는 뼈, 보조 관절, 사슬, IK의 이름을 적는다. 사슬은 마디(`cape_2`)가 아니라 통째로 적는다. 어느 옵션에든 `with`로 적힌 것은 그 옵션을 입었을 때만 움직인다. 여러 옵션이 같은 이름을 쓸 수 있고, 하나라도 입고 있으면 움직인다.
-- `with`에 없는 것은 입은 것과 상관없이 늘 계산한다. 갈아입어도 동작과 흔들림이 끊기지 않는다.
-- 꺼져 있는 동안은 이렇다.
-  - 뼈와 보조 관절은 원래 그림 그대로 부모에 붙어 있고, 자기 채널은 무시한다. 거기 달린 뼈와 사슬도 모두 꺼진다.
-  - 사슬은 `mix` -1, `rot` 0처럼 뻣뻣하고 물리를 계산하지 않는다.
-  - IK는 아무것도 돌리지 않는다. 팔다리의 뼈는 자기 채널로 계속 움직인다. 팔다리의 뼈가 꺼지면 IK도 꺼진다.
-  - 꺼진 뼈를 따라가는 보조 관절이나 꺼진 목표를 향한 IK는, 부모에 가만히 붙어 있는 뼈로 본다.
-- 켜질 때 사슬과 무른 덩어리는 그 순간의 자세, 바람, 중력에서 멈춘 상태로 시작한다. 빠르게 움직이는 중이어도 튀지 않게, 부모의 움직임은 0.1초에 걸쳐 느끼기 시작한다. 켜거나 끌 때 다른 뼈의 자리가 바뀌면 거기 달린 사슬은 그 이동을 느끼지 않고 함께 옮겨진다.
-- `Wear`가 바꾼 것은 다음 `Update`부터 자세에 나타난다. `Update(0)`이면 시간은 그대로 두고 자세만 바뀐다.
+- The drawing order is set by `layers` alone, so the front and back of one garment can lie on either side of the body. To change it during a clip, use `order` (2.6.3).
+- A layer listed in the `show` of any option is visible only while that option is worn. A layer listed nowhere is always visible. Several options can use the same layer.
+- `hide` wins over `show`.
+- `none` cannot be an option name. `check` and `looks` assume that a group with a default other than null and two or more options always has one worn.
+- List a layer cut by `clip` in the same option as the layer that cuts it. When the cutting layer is hidden, the cut layer is still drawn inside its shape.
+- `with` takes names of bones, helpers, chains and IK. Name a whole chain, not a link (`cape_2`). What is listed in the `with` of any option moves only while that option is worn. Several options can use the same name; wearing any one of them is enough.
+- What is in no `with` is always computed, whatever is worn, so motion and swaying do not break when clothes change.
+- While something is off:
+  - A bone or helper stays attached to its parent as drawn and ignores its own channels. Bones and chains hanging from it are off too.
+  - A chain is stiff, as with `mix` -1 and `rot` 0, and its physics is not computed.
+  - IK turns nothing. The bones of the limb still move by their own channels. If a bone of the limb is off, the IK is off too.
+  - A helper that follows a bone that is off, or an IK whose target is off, sees a bone that rests on its parent.
+- When switched on, chains and soft masses start at rest in the pose, wind and gravity of that moment. They begin to feel the parent's motion over 0.1 s, so they do not jump even during a fast move. If switching on or off moves other bones, the chains hanging from them are carried along without feeling it.
+- What `Wear` changes shows in the pose from the next `Update`. `Update(0)` changes the pose without moving time.
 
-### 2.9 helpers: 스스로 움직이는 보조 관절
+### 2.9 helpers: joints that move by themselves
 
-동작에 넣지 않아도 다른 뼈를 보고 자기 위치와 각도를 계산하는 뼈다. 굽은 팔꿈치가 얇아지지 않게 하고, 근육을 부풀리고, 목도리를 머리와 몸 사이에 두고, 배나 볼처럼 무른 곳을 흔든다. 실행 중에 계산하므로 동작 파일이 커지지 않고, IK나 물리, 게임 코드가 뼈를 움직여도 맞게 따라온다.
+Bones that work out their own position and angle from other bones, without being in a clip. They keep a bent elbow from thinning, swell muscles, hold a scarf between head and body, and wobble soft places such as a belly or cheeks. They are computed at runtime, so clips stay small, and they follow correctly when IK, physics or game code moves the bones.
 
 ```jsonc
 "helpers": {
   "elbow": {
-    "parent": "upper", "at": [505, 271], "tip": [505, 241],  // bones와 같다. depth도 쓸 수 있다
-    "bend": "lower"                      // 접힌 안쪽을 곡선으로 잇고 바깥쪽을 채운다
+    "parent": "upper", "at": [505, 271], "tip": [505, 241],  // as in bones. depth works too
+    "bend": "lower"                      // joins the folded inside with a curve and fills out the outside
   },
   "biceps": { "parent": "upper", "at": [455, 300],
-    "react": [{ "from": "lower.rot", "to": "sy", "keys": [[-130, 0.2], [0, 0]] }] },  // 팔을 접을수록 굵어진다
-  "neck":  { "parent": "body", "at": [320, 258], "place": { "head": 0.5 }, "rotate": { "head": 0.5 } },  // 위치와 각도 모두 머리를 절반만 따라간다
+    "react": [{ "from": "lower.rot", "to": "sy", "keys": [[-130, 0.2], [0, 0]] }] },  // swells as the arm folds
+  "neck":  { "parent": "body", "at": [320, 258], "place": { "head": 0.5 }, "rotate": { "head": 0.5 } },  // follows the head halfway in both position and angle
   "blade": { "parent": "body", "at": [380, 320], "aim": { "target": "hand", "mix": 0.4, "stretch": 0.5, "bulge": 1 } },
   "belly": { "parent": "body", "at": [320, 415], "spring": { "freq": 2.6, "damping": 0.16, "max": 26, "sag": 8 } }
 }
 ```
 
-| 항목 | 하는 일 |
+| Key | What it does |
 |---|---|
-| `place` | 다른 뼈의 회전축이 부모에 대해 움직인 만큼을 비율대로 더한다. 그림에서의 간격은 유지된다. 비율의 합은 1까지이고 남는 몫은 부모를 따른다 |
-| `rotate` | 다른 뼈와 부모의 각도 차이를 비율대로 더한다. -2~2이며 음수면 거꾸로 돈다 |
-| `aim` | 그 뼈의 회전축을 계속 바라본다. 이름만 적어도 된다. `mix`(기본 1)는 따르는 정도, `stretch`(0~1, 기본 0)는 거리가 변한 만큼 늘고 주는 정도, `bulge`(0~1, 기본 0.5)는 짧아질 때 굵어지는 정도로 1이면 넓이가 유지된다 |
-| `bend` | 팔꿈치나 무릎처럼 접히는 관절을 다듬는다. 접힌 안쪽 윤곽은 두 뼈의 방향에 접하는 2차 베지에 곡선이 되고, 바깥쪽은 두께가 유지된다. 곡선의 크기는 레이어의 `limb`에 적은 `fade`로 정해진다(관절에서 양쪽으로 절반씩). `at`과 `parent`가 그 뼈와 같아야 하고, 레이어의 `limb`에서 그 뼈 바로 앞에 적어야 한다. `rotate`, `aim`과 함께 쓰지 않는다 |
-| `react` | `from`을 재서 `keys`의 곡선으로 `to`(`rot`, `x`, `y`, `sx`, `sy`)를 정한다. 키 사이는 부드럽게 이어지고 양 끝 밖은 끝값이다. 여러 개면 더한다 |
-| `spring` | 회전축에 스프링으로 매단 무른 덩어리. 속도가 변할 때 뒤처졌다가 지나치고 돌아온다 |
+| `place` | Adds a share of how far another bone's pivot has moved relative to the parent. The spacing in the picture is kept. The shares add up to at most 1, and the rest follows the parent |
+| `rotate` | Adds a share of the angle between another bone and the parent. -2 to 2; negative turns the other way |
+| `aim` | Keeps facing that bone's pivot. A name alone is enough. `mix` (default 1) is how far it follows, `stretch` (0 to 1, default 0) how much it lengthens and shortens with the distance, and `bulge` (0 to 1, default 0.5) how much it thickens as it shortens; 1 keeps the area |
+| `bend` | Tidies a folding joint such as an elbow or knee. The inner outline becomes a quadratic Bezier curve tangent to both bones, and the outside keeps its thickness. The size of the curve comes from the `fade` in the layer's `limb` (half on each side of the joint). `at` and `parent` must equal those of the bone, and the helper must come right before that bone in the layer's `limb`. Not used with `rotate` or `aim` |
+| `react` | Measures `from` and sets `to` (`rot`, `x`, `y`, `sx`, `sy`) by the curve in `keys`. Smooth between keys, and constant beyond both ends. Several are added together |
+| `spring` | A soft mass hung from the pivot by a spring. It lags when the speed changes, overshoots and comes back |
 
-- `from`은 `"뼈.rot"`(도), `"뼈.x"`, `"뼈.y"`(px), `"뼈.turn"`, `"뼈.nod"`(도), 또는 `["뼈", "뼈"]`(두 회전축 사이 거리가 변한 px)다. 채널 값이 아니라 **IK와 물리까지 끝난 실제 자세**를 부모 기준으로 잰다. 그림에서는 모두 0이다. 단 `turn`과 `nod`는 채널 값이다.
-- 0에서 값이 0이 아닌 `keys`는 오류다. 아무것도 움직이지 않으면 언제나 원래 그림이다.
-- `spring`의 `freq`(기본 2.5Hz)와 `damping`(기본 0.25)은 사슬과 같은 뜻이다. `swing`(기본 1)은 움직임을 느끼는 정도, `max`(기본 30)는 벗어날 수 있는 최대 px, `sag`(기본 0)는 무게가 두 배일 때 처지는 px다. 몸이 기울거나 캐릭터를 돌리면 `sag`만큼 화면 아래로 쏠리고, `gravity`도 받는다. 일정한 속도로 움직일 때는 제자리에 있다.
-- 채널은 `rot`, `x`, `y`, `sx`, `sy`와 `mix`(-1~0, -1이면 부모만 따라감), `swing`(배율 증가분, spring이 있을 때만)이다. 자기 채널의 값은 계산 결과에 더해진다.
-- 보조 관절은 다른 보조 관절이나 사슬 마디(`lockR_2`)를 따라갈 수 있고, 다른 뼈의 부모나 IK 목표가 될 수 있다. 그림을 묶지 않고 중간 계산에만 써도 된다. 적는 순서는 상관없지만 서로 물고 물리면 오류다. 자기 자손은 따라갈 수 없다.
-- volume은 줄 수 없고, IK 팔다리의 뼈로 쓸 수 없다.
-- 무른 곳은 `"zones": { "belly": [x, y, rx, ry] }`로 묶는다. 타원 가장자리로 갈수록 덜 움직이므로 이음매 없이 부드럽게 변형된다.
+- `from` is `"bone.rot"` (degrees), `"bone.x"`, `"bone.y"` (px), `"bone.turn"`, `"bone.nod"` (degrees) or `["bone", "bone"]` (px by which the distance between two pivots has changed). It measures not the channel but **the actual pose after IK and physics**, relative to the parent. In the picture as drawn all of them are 0. Only `turn` and `nod` are channel values.
+- `keys` whose value at 0 is not 0 are an error. As long as nothing moves, you always get the original picture.
+- `freq` (default 2.5 Hz) and `damping` (default 0.25) of `spring` mean the same as in chains. `swing` (default 1) is how strongly motion is felt, `max` (default 30) the farthest it can stray in px, and `sag` (default 0) how many px it droops under double weight. When the body tilts or the figure is turned, it leans toward the bottom of the screen by `sag`, and it also feels `gravity`. At constant speed it stays in place.
+- The channels are `rot`, `x`, `y`, `sx`, `sy`, `mix` (-1 to 0; at -1 it only follows the parent) and `swing` (added scale, only with a spring). The value of its own channel is added to the computed result.
+- A helper can follow other helpers and chain links (`lockR_2`), and can be the parent of other bones or an IK target. It can also serve only as a step in a calculation, with no picture bound to it. The order of writing does not matter, but a cycle is an error. It cannot follow its own descendants.
+- It cannot have a volume or be a bone of an IK limb.
+- Bind soft places with `"zones": { "belly": [x, y, rx, ry] }`. They move less toward the edge of the ellipse, so they deform smoothly without a seam.
 
-### 2.10 areas, points: 충돌 영역과 부착 점
+### 2.10 areas, points: where things hit and where things attach
 
-**areas**는 게임이 "여기를 눌렀나, 맞았나"를 물을 때 쓰는 닫힌 윤곽이다. **points**는 칼이나 이펙트를 붙일 자리와 방향이다. 둘 다 그림에는 보이지 않는다.
+**areas** are closed outlines for a game to ask "was it touched or hit here?". **points** are places and directions to attach a sword or an effect. Neither shows in the picture.
 
 ```jsonc
 "areas": {
   "head":  { "bind": "head", "ellipse": [320, 160, 108, 96] },        // [x, y, rx, ry]
   "belly": { "bind": { "base": "body", "zones": { "belly": [320, 420, 130, 125] } }, "ellipse": [320, 415, 85, 80] },
   "arm":   { "bind": { "base": "upper", "limb": ["elbow", "lower"], "fade": 50 },
-             "polygon": [[470, 265], [620, 262], [626, 335], [470, 335]], "depth": 0 }   // depth는 선택
+             "polygon": [[470, 265], [620, 262], [626, 335], [470, 335]], "depth": 0 }   // depth is optional
 },
 "points": {
-  "hand": { "bone": "lower", "at": [600, 300], "angle": 0, "depth": 0 }   // angle(도, 시계 방향)과 depth는 선택
+  "hand": { "bone": "lower", "at": [600, 300], "angle": 0, "depth": 0 }   // angle (degrees, clockwise) and depth are optional
 }
 ```
 
-- `ellipse`와 `polygon` 중 하나만 쓴다. `polygon`은 점 3개 이상이고 오목해도 되며, 도는 방향은 상관없다.
-- `bind`와 `depth`는 레이어(2.3)와 같은 뜻이다. 레이어와 똑같이 적으면 그 그림과 똑같이 휘고, 흔들리고, 고개를 돌린다. 휘는 영역은 긴 변을 자동으로 나눈다. 워프와 shape은 따라가지 않는다.
-- 영역이 겹치면 **나중에 적은 것이 위**다. 레이어의 순서나 의상, 투명도와는 상관없이 늘 있다.
-- 점의 `bone`은 아무 뼈나 된다. 보조 관절과 사슬 마디(`lockR_2`)도 된다.
-- 점의 각도는 점의 오른쪽 축이 화면에서 가리키는 방향이다(-180~180도). 그림에서는 `angle` 그대로다. 뼈가 좌우로 뒤집히면 0도는 180도가 되고, 위아래로만 뒤집히면 0도 그대로다.
-- 영역과 점은 뼈나 레이어와 이름이 같아도 되지만, 서로는 겹치면 안 된다.
-- `view --show areas`로 윤곽과 점을 그려 본다. `check`는 캔버스 밖에 있는 영역과, 그림이나 컨트롤 양 끝이나 동작 중에 자기 자신과 엇갈리는 윤곽을 알려 준다. 깊이 접는 팔다리는 뼈마다 영역을 따로 둔다.
+- Use either `ellipse` or `polygon`. A `polygon` has 3 or more corners, may be concave, and can go around either way.
+- `bind` and `depth` mean the same as in a layer (2.3). Written exactly as in a layer, the area bends, sways and turns exactly like that picture. Long sides of an area that bends are divided automatically. Areas do not follow warps, shapes and forms, except for the bones that a form lists.
+- Where areas overlap, **the one written later is on top**. They are always there, whatever the order of layers, the outfit or the alpha.
+- The `bone` of a point can be any bone, including helpers and chain links (`lockR_2`).
+- The angle of a point is where its right-hand axis points on the screen (-180 to 180 degrees). In the picture as drawn it is `angle`. If the bone is mirrored left to right, 0 becomes 180 degrees; mirrored only top to bottom, 0 stays 0.
+- An area or point may have the name of a bone or layer, but no area and point may share one.
+- `view --show areas` draws outlines and points. `check` reports areas off the canvas, and outlines that cross themselves as drawn, at either end of a control or during a clip. For a limb that folds deeply, give each bone its own area.
 
-### 2.11 shapes: 정점별 변형
+### 2.11 shapes: deforming by points and vertices
 
-점 몇 개나 메시 정점 하나를 밀어 모양을 바꾼다. 볼 부풀리기, 입꼬리, 눌린 쿠션처럼 뼈나 워프로 만들기 번거로운 변형에 쓴다.
+Changes a shape by pushing a few points or a single mesh vertex. For deformations that are awkward with bones or warps: puffed cheeks, the corner of a mouth, a pressed cushion.
 
 ```jsonc
 "shapes": {
   "puff": {
-    "layers": ["face", "blush R"],     // 함께 움직일 레이어
-    "points": [                        // [x, y, dx, dy]. 그림의 (x, y)를 (dx, dy)만큼 옮긴다
+    "layers": ["face", "blush R"],     // layers that move together
+    "points": [                        // [x, y, dx, dy]: moves (x, y) of the picture by (dx, dy)
       [400, 205, 16, 2],
-      [350, 205, 0, 0]                 // 0, 0이면 그 자리를 붙잡아 둔다
+      [350, 205, 0, 0]                 // 0, 0 holds that place still
     ],
-    "radius": 80                       // 선택. 점에서 이만큼 떨어지면 움직이지 않는다(px)
+    "radius": 80                       // optional. This far from the points nothing moves (px)
   },
   "dent": {
-    "vertices": { "face": [[314, 90, 0, 9]] }   // 이 자리에서 가장 가까운 메시 정점 하나만 옮긴다
+    "vertices": { "face": [[314, 90, 0, 9]] }   // moves only the one mesh vertex nearest to this place
   }
 }
 ```
 
-이름이 곧 채널이다. 0은 원래 그림, 1은 적은 모양이고 그 사이와 바깥(-0.5, 1.5)은 비례한다. 시간에 따라 움직이려면 동작의 트랙에 `"puff": { "keys": [[0, 0], [0.3, 1], [1, 0]] }`처럼 쓴다. 컨트롤의 `drive`나 `Set()`에도 쓸 수 있다. 여러 shape과 워프가 같은 곳을 옮기면 더해진다.
+The name is the channel. 0 is the original picture and 1 the shape as written; between and beyond (-0.5, 1.5) it is proportional. To move it over time, write a track in a clip: `"puff": { "keys": [[0, 0], [0.3, 1], [1, 0]] }`. It also works in the `drive` of a control and with `Set()`. Several shapes and warps that move the same place add up.
 
 **points**
-- 점은 적은 만큼 정확히 움직이고, 둘레는 부드럽게 따라온다. `radius`는 1~4000이다.
-- `radius`를 생략하면 이웃한 점 사이 거리(가운데값)의 2배, 가장 긴 이동의 4배, 메시 칸의 5배 중 가장 큰 값을 쓴다.
-- 움직임은 그림에서의 위치로만 정해진다. 맞닿은 레이어들을 `layers`에 함께 적으면 이음매가 벌어지지 않는다.
-- 메시 정점 사이는 직선으로 이어지므로 점이 칸 한가운데 있으면 조금 덜 움직인다. 차이가 크면 경고한다. 레이어의 `mesh`를 줄이거나 점을 정점 위에 둔다.
-- 가까이 있는 두 점을 서로 다르게 움직이면서 `radius`를 크게 잡으면 그 둘레가 점보다 더 많이 밀린다. 심하면 경고한다. `radius`는 점 사이 거리의 2~4배가 알맞다.
-- 같은 자리에 점을 두 번 적으면 오류다. 한 shape에 256개까지 쓴다.
+- A point moves exactly as far as written, and its surroundings follow smoothly. `radius` is 1 to 4000.
+- Left out, `radius` is the largest of 2 times the (median) distance between neighbouring points, 4 times the longest move, and 5 times the mesh spacing.
+- The movement depends only on the position in the picture. List touching layers together in `layers` and the seam does not open.
+- Between mesh vertices the picture is straight, so a point in the middle of a cell moves a little less. If the difference is large, there is a warning: make the layer's `mesh` smaller or put the point on a vertex.
+- If two points close together move differently and `radius` is large, the surroundings are pushed farther than the points. If it is severe, there is a warning. 2 to 4 times the distance between points works well.
+- The same place twice is an error. One shape takes up to 256 points.
 
 **vertices**
-- 정점은 `skel view rig.json --show vertices --layers face`로 찾는다. 정점마다 점을 찍고, 자리가 있으면 그림 좌표도 적는다. `--crop`과 `--size`로 크게 보면 좌표가 모두 보인다.
-- 정점이 메시 한 칸보다 멀거나 두 항목이 같은 정점을 가리키면 오류다.
-- `mesh`를 바꾸면 정점 자리도 바뀐다. 한 칸만 꺾이므로 부드러운 변형에는 `points`를 쓴다.
+- Find vertices with `woora view rig.json --show vertices --layers face`. It marks every vertex with a dot and, where there is room, writes its picture coordinates. Enlarge with `--crop` and `--size` to see them all.
+- It is an error if the vertex is farther away than one mesh cell, or if two entries mean the same vertex.
+- Changing `mesh` changes where the vertices are. Only single cells bend, so use `points` for smooth deformations.
 
-한 shape에 `points`와 `vertices`를 함께 쓰면 더해진다. volume 안에서의 깊이는 원래 자리의 깊이를 그대로 쓴다. `check`는 1에서 접히거나 찢어지는 레이어를 알려 준다.
+`points` and `vertices` in one shape add up. Inside a volume, the depth of the original place is kept. `check` reports layers that fold or tear at 1.
 
-## 3. 계산 순서
+### 2.12 forms: a look for each value of one or two controls
 
-한 단계(1/120초)마다 다음을 한다.
+Writes how the picture looks at chosen values of a control, as with the key forms of Live2D. Between those values one look goes over into the next. Use it when every angle of a face should have its own outline, which the push by depth of `volume` cannot give.
 
-1. 동작을 평가해 컨트롤과 채널 값을 구한다. 레인마다 바뀌는 중인 동작을 섞고 아래 레인부터 쌓는다. 지금 의상에서 꺼진 것은 채널 값을 잃는다.
-2. 부모부터 뼈 행렬을 구한다. 부모에 volume이 있으면 자식의 회전축도 함께 밀린다.
-   보조 관절은 자기가 따라가는 뼈가 모두 계산된 뒤에 구한다. 순서는 `react`의 위치와 크기 → `bend` → `place` → `spring` → `rotate` → `aim` → `react`의 각도와 자기 `rot`이다.
-3. IK 팔다리는 목표를 먼저 계산한 뒤 첫째 뼈 차례에 두 뼈의 각도와 늘어난 정도를 함께 구한다. 늘어난 뼈에 달린 자식은 자리만 물려받고 크기는 물려받지 않는다.
-4. 사슬 뼈마다 각도와 길이를 적분한다. 목표 각도는 `(1 − hang) × 부모 각도 − hang × 캐릭터 각도 + rot`이고, 회전축의 속도와 가속도, 바람, 중력이 힘으로 들어간다. 길이는 같은 스프링이 마디 방향의 힘을 받은 것이다. 바람과 중력의 방향은 화면 기준이다. 힘은 마디 길이가 아니라 **사슬 전체 길이**로 나눈다. 마디 길이로 나누면 끝으로 갈수록 채찍처럼 증폭된다. 한 단계에 따라갈 수 없을 만큼 뻣뻣하거나 센 힘은 멈추는 자리를 지키며 약하게 해서, 허용된 어떤 값으로도 발산하지 않는다.
+```jsonc
+"forms": {
+  "face look": {
+    "by": ["turn", "nod"],             // one or two controls or channels
+    "layers": ["face", "nose", "mouth", "eyewhite L", "iris L"],   // layers that change together
+    "bones": ["earring"],              // optional: bones and chains carried along by their pivot
+    "points": { "chin": [841, 588], "cheekR": [781, 540], "cheekL": [901, 540], "nose": [841, 536] },
+    "radius": 130,                     // optional, as in shapes
+    "mirror": 841,                     // optional: keys for one side of the first control also give the other, mirrored at this x
+    "keys": [
+      { "at": [14, 0],  "move": { "chin": [12, 0], "cheekR": [2, 0], "cheekL": [8, 0], "nose": [17, 0] } },
+      { "at": [0, 10],  "move": { "chin": [0, 7], "cheekR": [0, 2], "cheekL": [0, 2], "nose": [0, 13] } },
+      { "at": [14, 10], "move": { "chin": [10, 6], "cheekR": [2, 2], "cheekL": [7, 1], "nose": [16, 12] } }   // optional: a corner of its own
+    ]
+  }
+}
+```
 
-그릴 때는 정점마다 **워프와 shape → volume 밀림 → 뼈 가중 합** 순서로 위치를 구한다.
+- **points** name places of the picture. A key says how far each goes, in px from the picture as drawn. **A point that a key leaves out is held still.** Around the points the picture follows smoothly, as with the `points` of a shape (2.11).
+- 0 (or `[0, 0]`) is the picture as drawn and needs no key. With one control `at` may be a plain number.
+- The values in `at` make a grid. Inside a cell the four corners are mixed in proportion; past the last key the look stays. **A combination without a key is the sum of its row and its column**, so start with the keys on the two axes and add a corner only where the sum looks wrong.
+- A mirrored look gives way to a key written for the same values. The second control is never mirrored.
+- A control may have no channel of its own: `"turn": { "range": [-14, 14], "drive": {} }`. `by` also takes a channel such as `head.turn`, with its value after clips, controls and outfits.
+- `bones` moves a pivot by as much as the picture moves there, and all that hangs from it goes along, chains with their springs. A layer that hangs from a listed bone must not be in `layers` too, or it would move twice. Helpers and the bones of an IK limb cannot be listed.
+- Several forms, shapes and warps that move the same place add up. If the bone has a `volume`, its push is added on top. For full control leave the volume out, or give the layers `"depth": { "offset": 0, "dome": 0 }`.
+- Up to 256 points and 81 looks in one form. `woora forms` draws all looks on their grid, and `view --show forms` the points.
 
-의상을 바꿔 새로 켜진 사슬과 무른 덩어리는 다음 단계를 시작하기 전에 그 자세에서 멈춘 상태로 놓는다.
+Physics can move a form too, in two ways.
 
-## 4. 런타임 API (C#)
+```jsonc
+"bangs look": {
+  "by": [{ "swing": "bangs" }, "nod"],         // how far the chain "bangs" swings. Alone it is "by": { "swing": "bangs" }
+  "spring": { "freq": 3, "damping": 0.5 },     // optional, for any form: lag behind the values of by and overshoot a little
+  "layers": ["hair front"], "points": { "tips": [841, 510] },
+  "keys": [{ "at": [8, 0], "move": { "tips": [-6, 2] } }, { "at": [-8, 0], "move": { "tips": [6, 2] } }]
+}
+```
+
+- **swing** is in degrees, clockwise as for `rot`: a hanging lock whose tip goes left on the screen swings by +. It is the turn of each link away from where the stiff chain would have it, averaged as directions. For a chain drawn straight that is how far the line from root to tip has turned. It is -180 to 180, and past a half turn it comes in from the other side.
+- The stiff chain follows its parent and bends by `.rot`, so neither of these is a swing. Wind, gravity, inertia and `hang` are: a lock that hangs straight down from a head tilted by 10 swings by -10.
+- It is read from the pose after physics, as it is drawn. So `mix` -0.5 halves it, and it is 0 with `mix` -1, with physics Off, and while the chain is off in the current outfit. It is not the channel `bangs.swing`, which makes the chain swing more or less.
+- A form that reads a swing cannot list `bones`, as they are posed before the chain swings.
+- **spring**: `freq` (0.25 to 12 Hz, default 3) and `damping` (0 to 3, default 0.5) mean the same as in chains. Both values of `by` get the spring. Overshoot past the last key keeps the look of that key. Bones in `bones` lag along with the picture.
+- `Settle` and `ResetPhysics` settle it as they do the springs of chains. With physics Hold it stays as far from the value as it is, and with Off it follows at once. Moving or turning the whole figure reaches it only through a chain that it reads, and a change of clothes does not set it off.
+- `woora forms` also tells how far the clips and shakes make each such chain swing. Write keys for angles that it reaches. To show a look it bends the chain by `.rot` to that angle.
+
+A face that turns: the far cheek and the features go the same way, the near side gets wider, and the outline must go far enough to keep the far eye inside. Move the chin less than the nose. Let the whole head shift a little too (`"drive": { "head.x": 0.35 }`), so that the hair at the back follows.
+
+### 2.13 openings: mouths and eyes that open and shut
+
+A mouth squashed shut as one picture gets thin lines and a flat tongue. An opening takes it apart, as a Live2D mouth is built: **lines that bend but keep their thickness**, a surface between them, and things inside that are uncovered and not squashed.
+
+```jsonc
+"layers": [
+  ...
+  { "name": "mouth open", "bind": "head", "mesh": 2, "hidden": true, ... },        // the dark inside, without an outline
+  { "name": "tongue", "bind": "head", "clip": "mouth open", "hidden": true, ... },
+  { "name": "lip lower", "image": "mouth.png", "bind": "head", "mesh": 1.5, "hidden": true, ... },
+  { "name": "mouth", "bind": "head", "mesh": 1.5, ... }                             // the line of the shut mouth
+],
+"controls": { "talk": { "range": [0, 1], "drive": { "mouth open.alpha": 20, "tongue.alpha": 20, "lip lower.alpha": 20 } } },
+"openings": {
+  "lips": {
+    "by": "talk",                      // one or two controls or channels, such as ["talk", "happy"]
+    "upper": { "mouth": [[829, 561], [842, 563], [854, 561]] },        // layer: where its line runs in that picture, as drawn
+    "lower": { "lip lower": [[829, 561], [842, 563], [854, 561]] },
+    "fill":  { "mouth open": { "upper": [[825, 556], [842, 553], [858, 556]], "lower": [[825, 556], [842, 568], [858, 556]] } },
+    "inside": { "tongue": "lower" },   // goes along with the middle of this line, in one piece
+    "keys": [
+      { "at": 0, "upper": [[829, 561], [842, 563], [854, 561]] },      // one line alone: shut
+      { "at": 1, "upper": [[825, 556], [842, 553], [858, 556]], "lower": [[825, 556], [842, 568], [858, 556]] }
+    ]
+  }
+}
+```
+
+- Two things are said apart: **where a line runs in its own picture**, and, in `keys`, **where the lines of the opening are** at each value. So a lip that is drawn shut goes together with an inside that is drawn open, and it does not matter at which value a picture was drawn.
+- Lines go from left to right as smooth curves. They may have different numbers of points and different lengths: what is at one share of the way across stays there.
+- A layer of `upper` or `lower` bends along its line and gets longer or shorter, never thinner. Draw it as a line alone. What is drawn together with the outline is squashed with it.
+- A layer of `fill` is stretched between the lines. Let it end under the middle of the lines, so that they cover its edge. Shut, it has no height.
+- A layer of `inside` needs `"clip"` with a layer of `fill`. Teeth of the upper jaw go with `"upper"`.
+- `keys` needs one at 0. With two controls a missing combination is the sum of its row and column, as in forms, added up as lines. Between two keys the lines move evenly and keep their thickness, also where they turn a lot. A key in the middle, such as 0.5, gives a mouth that is half open its own shape.
+- `spring` and a `by` that reads a swing work as in forms (2.12), and other forms, shapes and warps of the same layers add up. `woora forms` and `--show forms` show openings too.
+- An eye is the same: the upper lashes are `upper`, the lower ones `lower`, the white is `fill`, and the iris can stay clipped by the white without being listed, so that it keeps its place.
+- A mesh of 1 to 3 px suits a small mouth. `check` warns when a mesh is too coarse for its line or a line is not in its picture.
+
+### 2.14 faces: expressions by name
+
+Expressions are chosen by name, as outfits are. The drawings can come from a facial sheet, one picture with a grid of faces, eyes or mouths, without cutting it up.
+
+```jsonc
+"layers": [
+  ...
+  { "name": "mouth",       "image": "mouths.png", "grid": [4, 2], "cell": 1, "at": [816, 545], "bind": "head" },   // the cell at the top left
+  { "name": "mouth smile", "image": "mouths.png", "grid": [4, 2], "cell": 2, "at": [816, 545], "bind": "head" },
+  { "name": "mouth angry", "image": "mouths.png", "cell": [100, 0, 50, 30], "at": [816, 545], "bind": "head" }     // or a rectangle of the sheet
+],
+"faces": {
+  "face": {                          // a group. One expression of each group shows at a time
+    "fade": 0.2,                     // optional: seconds a change takes. Default 0.2
+    "blink": "blink",                // optional: the control that shuts the eyes while drawings change
+    "options": {
+      "neutral": ["mouth"],          // a list alone is what to show
+      "smile": { "show": ["mouth smile"], "set": { "happy": 1 } },
+      "angry": { "show": ["mouth angry"], "hide": ["blush"], "set": { "browR.rot": 12, "puff": 0.4 } }
+    }
+  }
+},
+"clips": {
+  "greet": { "length": 3, "faces": [[0.4, "smile"], [2.4, "neutral"]], "tracks": {...} }
+}
+```
+
+**A cell of a sheet**
+- `grid` is `[columns, rows]`, and `cell` counts from 1 at the top left, to the right and then down. Without a grid, `cell` is `[x, y, width, height]` in pixels of the sheet. If the sheet cannot be divided evenly, some cells are a pixel larger.
+- Such a layer is in every way like one whose picture is a file with only that cell. `at` is where the top left corner of the cell goes, so drawings that sit alike in their cells get the same `at`. An atlas holds only the cells in use, each once.
+
+**Expressions**
+- `show` and `hide` mean the same as in `skins` (2.8): a layer listed in the `show` of any expression is visible only with that expression, and `hide` wins. Do not mark it `hidden`.
+- `set` holds controls, shapes, warps and channels at values, which are added to what the clip does, as with `Set`. The value of a control stays inside its `range`.
+- `neutral` is the expression at the start, in every group. Without an option of that name it is the picture as drawn. `default` names another one to start with.
+- Groups such as `eyes` and `mouth` are independent. A name that several groups have changes all of them.
+
+**Changing**
+- Values go over from one expression to the next during `fade`. **Drawings do not cross-fade: they change half way through it.** An alpha under `set` does fade, which is right for a blush but not for a mouth.
+- With `blink`, the control goes to its highest value over the last 0.1 s before the drawings change, stays there for 0.05 s and goes back over 0.2 s. It does nothing when no drawing changes or `fade` is 0.
+- In code: `skel.Face("smile")`, or `skel.Face("wink", "eyes", fade: 0.1f)` for one group. It shows from the next `Update` and stays until it is changed. `Face("neutral")` makes every group neutral, and `Face(null)` leaves the expression to the clips. `skel.FaceNow()` is the name of what is drawn now.
+
+**In a clip**
+- A key is `[time, expression]` or `[time, expression, fade]`, and holds until the next. `{ "eyes": "wink" }` in place of the name speaks to one group. `null` gives the expression back to the lane below, or to the default.
+- The change begins at the time of the key and is over before the next key of the group. Before the first key, a loop has the expression of its last key, and a clip that does not loop has no say.
+- The picture at a time is the same whether it was played up to or jumped to, and loops close.
+- The game's `Face` covers the clips. Among clips, values are shared out like those of tracks, and for drawings the highest lane with a say decides, as with `order` (2.6.3). An expression takes the place of the one below also in a lane played with `add`. When one clip replaces another, the drawings change half way without a blink.
+
+### 2.15 lattices: grids put into each other
+
+A lattice lays a grid of handles over the picture. Moving handles bends everything inside, smoothly. Lattices go into each other, as warp deformers do in Live2D: a small one for the mouth rides on a large one for the head.
+
+```jsonc
+"lattices": {
+  "head box": {
+    "by": "turn",                      // one or two controls or channels, as in forms
+    "box": [700, 330, 280, 290],       // [x, y, width, height] in the picture
+    "size": [4, 4],                    // cells across and down, 1 to 16. Default [4, 4], which has 5 x 5 handles
+    "layers": ["face", "nose"],
+    "bones": ["bangs"],                // optional: bones and chains whose root goes along
+    "mirror": true,                    // optional: the other side of the first control, left and right swapped in the box
+    "keys": [{ "at": 14, "move": { "*,0": [10, 0], "*,4": [-10, 0], "2,2": [0, 3] } }]
+  },
+  "mouth box": {
+    "by": "talk", "in": "head box",    // goes into that one
+    "box": [800, 535, 84, 50], "size": [3, 2], "layers": ["mouth", "lip lower", "mouth open", "tongue"],
+    "keys": [{ "at": 1, "move": { "0,*": [-8, -6], "3,*": [8, -6] } }]
+  }
+}
+```
+
+- A handle is `"column,row"`, counted from 0 at the top left. `*` is for all of them: `"0,*"` is the left edge, `"*,*"` the whole lattice. Moves that meet in one handle add up.
+- A layer is in one lattice, and through `in` in all those around it. The innermost bends first, and the next one takes each place from where it is by then. So the inner keys are written for the picture as drawn, whatever the outer one does.
+- Each handle goes exactly where it is told, and a smooth curve runs between them, without creases. What is even stays even: a stretch or a slant stays straight. Beyond the box everything moves as much as the nearest edge, so let the box hold its layers.
+- `by`, `spring`, missing combinations of two controls, and `{ "swing": chain }` work as in forms (2.12). Several looks on the same place: give each control a lattice of its own with the same `box` and put them into each other.
+- A layer that hangs from a listed bone must not be listed too, also not in an inner lattice: it would move twice. A lattice that reads a swing cannot move bones.
+- Use forms to say where named places such as the chin go, and lattices to bend an area as a whole or in steps from large to small. Both may act on one layer: forms, shapes and warps first, then lattices.
+- `--show forms` draws the bent grid with the names of its handles, and `woora forms` every look. `check` warns when the mesh of a layer is too coarse for the cells.
+
+### 2.16 What a key can change in a layer by itself
+
+Besides `.alpha` every layer has the channels below. They need no bone, and keys, controls, `Set` and faces can use them like any channel. 0 is the picture as drawn.
+
+| Channel | What |
+|---|---|
+| `moveX`, `moveY` | place, in px |
+| `spin` | turn, in degrees clockwise |
+| `scaleX`, `scaleY` | size: 0.5 is half as large again, -1 nothing, -2 mirrored |
+| `skew` | slant, in degrees to the right at the top |
+| `color` | multiplies the colours. `"#ffffff"` is as drawn, `"#000000"` black |
+| `glow` | is added to the colours. `"#000000"` is as drawn, `"#ffffff"` all white |
+
+```jsonc
+{ "name": "star", "at": [640, 300], "bind": "head", "pivot": [700, 360] }     // layer. pivot: what it turns and scales around. Default: the middle of its picture
+
+"tracks": {
+  "star.spin": { "keys": [[0, 0], [0.8, 360, "outBack"]] },
+  "star.glow": { "keys": [[0, "#000000"], [0.2, "#664400", "outQuad"], [1, "#000000"]] },
+  "body.glow, arm.glow": { "keys": [[0, "#ffffff", "outCubic"], [0.15, "#000000"]] }           // a flash when hit
+}
+"hot": { "range": [0, 1], "drive": { "cheeks.color": "#ff9090" } }                            // control: at 1 this colour
+```
+
+- The layer is scaled, then slanted, then turned about `pivot`, then moved. Its own warps, shapes and forms come before that, lattices and bones after it. `pivot` stays a place of the picture as drawn.
+- `color` and `glow` take `"#rrggbb"` in the places where other tracks have numbers: in `keys`, `base`, the `shape` of a `pulse`, and in `drive`. They stand for the three channels `r`, `g`, `b` (-1 to 0) and `glowR`, `glowG`, `glowB` (0 to 1), which can also be used one at a time, for `wave` or `noise`.
+- The result is colour x `color` + `glow`, from 0 to 1. The alpha stays. When several sources change one channel, they add up.
+- Neighbouring layers with different colours are separate draw calls on the web, but not in Unity.
+
+### 2.17 hair: chains that move as one mass
+
+Chains swing each by itself, so long hair made of three of them tears into three ropes. A mass moves them together, keeps their roots on the head and can keep them off the face. Use it for hair and for skirts. Single ribbons, cords and a few loose locks stay plain chains.
+
+```jsonc
+"hair": {
+  "back":  { "chains": ["backR", "backC", "backL"], "feel": "long light silky" },
+  "locks": { "chains": ["lockR", "lockL"], "feel": "silky", "avoid": [[841, 500, 90, 105]] },
+  "skirt": { "chains": ["hemR", "hemC", "hemL"], "feel": "cloth stiff", "freq": 2 }
+}
+```
+
+- **chains**: one or more, all with the same parent. A chain belongs to one mass at most. Its `spring` keeps only `gravity` and `stretch`; `check` warns about other keys there, since they do nothing.
+- **feel**: words, in any order. They only multiply or add to the numbers below, and `info` shows what they came to.
+- **avoid**: ellipses `[x, y, rx, ry]` on the parent, for example the face. A chain whose root is left of the middle does not come further into it from the left than it is drawn, and the same on the right. Chains may hang in front of the ellipse as drawn.
+- Any number beside `feel` wins over the words:
+
+| Key | Default | Range | Meaning |
+|---|---|---|---|
+| `freq` | 1.35 / √(length of the chains ÷ length of the parent bone) | 0.05 to 12 | how fast the whole swings, in Hz. The parent is taken for the head; for a skirt on a long body bone give it yourself |
+| `damping` | 0.3 | 0 to 3 | 0 swings on, 1 stops at once |
+| `swing` | 0.85 | 0 to 20 | how far it lags when the parent moves |
+| `hang` | 0.35 + 0.25 × the same ratio, at most 0.85 | 0 to 1 | at the tip: 1 hangs down when the head tilts, 0 follows the head. The root always follows |
+| `together` | 0.75 | 0 to 1 | 1: all chains alike, 0: each by itself, a little faster or slower than the next |
+| `open` | 0.3 | 0 to 4 | how much it spreads when it falls or swings |
+| `reach` | 50 | 1 to 80 | the farthest a link bends from its place, in degrees. It slows down on the way there |
+| `wind` | 8 | -90 to 90 | degrees the tip bends at wind 1 |
+| `air` | 1 | 0 to 4 | how much it trails while the parent moves along steadily |
+
+| Word | What it does |
+|---|---|
+| `long` / `short` | `freq` × 0.85 / `freq` × 1.2, `reach` × 0.7 |
+| `heavy` | `freq` × 0.9, `swing` × 0.8, `damping` + 0.06, `wind` × 0.6, `open` × 0.6, `hang` + 0.1 |
+| `light` | `swing` × 1.15, `wind` × 1.7, `air` × 1.5, `open` × 1.5 |
+| `silky` | `damping` − 0.06, `together` + 0.13 |
+| `stiff` | `freq` × 1.5, `swing` × 0.6, `hang` × 0.3, `reach` × 0.5, `open` × 0.5 |
+| `bouncy` / `calm` | `freq` × 1.15, `damping` × 0.55, `open` × 1.4 / `damping` + 0.2, `swing` × 0.8 |
+| `tight` / `loose` | `together` + 0.2, `open` × 0.4 / `together` − 0.3, `open` × 1.3 |
+| `cloth` | `together` + 0.15, `damping` + 0.08, `air` × 1.6, `open` × 1.6 |
+
+The chains keep their names, bones and channels (2.2). The whole mass listens to the mean of `freq`, `damping`, `swing` and `wind` of its chains, so set them on all of them; `rot` and `mix` act on one chain.
+
+The mass swings in three shapes: to one side, an S and a ripple, each a spring of its own. Everything 2.2 and 4 say about rest, jumps, `Physics` and clothes holds for it too. Chains that clothes switch off leave the others undisturbed.
+
+## 3. Order of computation
+
+Each step (1/120 s) does the following.
+
+1. Evaluates the clips to get the values of controls and channels. On each lane the clips that are changing over are blended, and the lanes are stacked from the lowest up. What `Set` and the expressions hold is added. Whatever is off in the current outfit loses its channel values.
+2. Finds where each form is on its grid, taking one step of its `spring` if it has one, then computes bone matrices, parents first. A form first moves the pivots it lists. If the parent has a volume, the child's pivot is pushed along with it.
+   A helper is computed after every bone it follows. The order is: position and scale of `react` → `bend` → `place` → `spring` → `rotate` → `aim` → angle of `react` and its own `rot`.
+3. For an IK limb, computes the target first, then the angles and the lengthening of both bones together when the first bone's turn comes. Children of a lengthened bone inherit its position but not its size.
+4. Integrates the angle and length of every chain bone. The target angle is `(1 − hang) × parent angle − hang × figure angle + rot`, and the pivot's velocity and acceleration, wind and gravity come in as forces. Length is the same spring under the force along the link. Wind and gravity are relative to the screen. Forces are divided by the **length of the whole chain**, not of the link; divided by the link, they would be amplified like a whip toward the tip. Anything too stiff or too strong to follow in one step is weakened while keeping its resting place, so no allowed value diverges. With `root`, `hang` is less and the spring stiffer toward the root. Chains in a mass (2.17) skip all this: when the first of them comes up, the mass takes one exact step of each of its springs and places all links.
+5. Takes the step of the springs of forms that read a swing, now that the chains have their place.
+
+When drawing, the position of each vertex is found in the order **warps, shapes, forms and openings → the layer's own movement (2.16) → lattices, innermost first → volume push → weighted sum of bones**. Springs, also those of forms, are drawn between their last two steps, and a form without a spring reads the swing of the chain as it is drawn.
+
+Chains and soft masses switched on by a change of clothes are placed at rest in that pose before the next step begins.
+
+## 4. Runtime API (C#)
 
 ```csharp
-var rig  = Rig.Load(jsonText, imageAlphaLoader);  // 실패하면 rig.Issues에 모든 문제가 담긴다
+var rig  = Rig.Load(jsonText, imageAlphaLoader);  // on failure rig.Issues holds every problem
 var skel = new Skel(rig);
-skel.Event += e => Sound(e.Name);                 // 동작의 events(2.6.1). Ended는 반복하지 않는 동작이 끝났을 때
-skel.Play("idle", fade: 0.3f);                    // lane, add로 겹친다(2.6.2). Stop, Strength, PlayingOn도 있다
-skel.Set("blink", 1f);                            // 동작 위에 더해진다
+skel.Event += e => Sound(e.Name);                 // events of a clip (2.6.1). Ended: when a clip that does not loop has ended
+skel.Play("idle", fade: 0.3f);                    // lane and add put clips on top of each other (2.6.2). Also Stop, Strength, PlayingOn
+skel.Set("blink", 1f);                            // added on top of the clip
+skel.Set("body.glow", "#ffffff");                 // a colour (2.16). null releases it
 skel.Update(deltaTime);
-skel.Moved(dx, dy)                                // 캐릭터 자체가 자기 축으로 이동한 픽셀. 머리카락이 뒤처진다. 한 Update에 500px를 넘으면 순간 이동으로 본다
-skel.Turned(degrees, x, y)                        // 캐릭터 자체가 캔버스의 (x, y)를 중심으로 시계 방향으로 돈 각도. 뼈 각도는 그대로이고
-                                                  // 머리카락은 뒤처졌다가 화면 아래로 늘어진다. 한 Update에 90도를 넘으면 순간 이동으로 본다
-skel.Settle(time)                                 // 물리가 안정된 상태로 레인 0을 그 시각에 놓는다. 캐릭터 각도는 남는다
-skel.ResetPhysics()                               // 시각은 두고 물리만 지금 자세에서 멈춘 상태로. 순간 이동했거나 다시 나타났을 때
-skel.Physics = SkelPhysics.Hold                   // Run 기본, Hold 지금 모양으로 굳어 부모를 따라감, Off mix -1처럼 뻣뻣함. Run으로 돌아올 때 튀지 않는다
-skel.MoveTo("footR", x, y)                        // 뼈의 회전축을 캔버스 좌표로 옮긴다
-                                                  // 동작도 움직이는 뼈를 고정하려면 매 프레임 Update(dt), MoveTo, Update(0)
-skel.OutOfReach(ik)                               // 목표가 닿는 범위를 벗어난 픽셀. stretch가 있으면 늘어나고도 모자란 만큼
-skel.Lengthened(ik)                               // 늘어난 정도. 0은 원래 길이, 0.5는 1.5배
-skel.Wear("outfit", "casual")                    // null이나 "none"이면 벗는다. 딸린 뼈와 물리는 다음 Update부터
-skel.Worn("outfit"); skel.Visible(layer); skel.Active(bone) // Active는 지금 의상에서 움직이는 뼈나 IK인지
-skel.Vertices(layer)                              // 캔버스 픽셀 좌표 xy 배열
-skel.DrawOrder; skel.OrderVersion                 // 뒤에서 앞으로 레이어 번호. 바뀔 때마다 OrderVersion이 커진다
-skel.Hit(x, y)                                    // 그 자리의 맨 위 영역 이름. 없으면 null. 하나만 보려면 Inside("head", x, y)
-skel.Area("head")                                 // 영역 윤곽의 xy 배열
-skel.Point("hand", out x, out y, out angle)       // 부착 점의 자리와 방향
+skel.Moved(dx, dy)                                // pixels the figure itself moved along its own axes. Hair lags. More than 500 px in one Update counts as a teleport
+skel.Turned(degrees, x, y)                        // degrees the figure itself turned clockwise about (x, y) on the canvas. Bone angles stay;
+                                                  // hair lags, then hangs toward the bottom of the screen. More than 90 degrees in one Update counts as a teleport
+skel.Settle(time)                                 // places lane 0 at that time with physics at rest. The angle of the figure is kept
+skel.ResetPhysics()                               // keeps the time and puts physics at rest in the current pose. For after a teleport or reappearing
+skel.Physics = SkelPhysics.Hold                   // Run is the default, Hold freezes the current shape and follows the parent, Off is stiff like mix -1. No jump when going back to Run
+skel.MoveTo("footR", x, y)                        // moves a bone's pivot to canvas coordinates
+                                                  // to pin a bone that the clip moves too, every frame: Update(dt), MoveTo, Update(0)
+skel.OutOfReach(ik)                               // pixels by which the target is out of reach. With stretch, what is missing even at full length
+skel.Lengthened(ik)                               // how much longer it is. 0 is the original length, 0.5 is 1.5 times
+skel.Wear("outfit", "casual")                     // null or "none" takes it off. Bones and physics that come with it follow at the next Update
+skel.Worn("outfit"); skel.Visible(layer); skel.Active(bone) // Active: whether a bone or IK moves in the current outfit
+skel.Face("smile")                                // an expression (2.14). Also one group and a time: Face("wink", "eyes", 0.1f). null leaves it to the clips
+skel.FaceNow()                                    // the expression that is drawn now. With several groups, name one: FaceNow("eyes")
+skel.Vertices(layer)                              // array of xy in canvas pixels
+skel.DrawOrder; skel.OrderVersion                 // layer numbers from back to front. OrderVersion grows with every change
+skel.Hit(x, y)                                    // name of the topmost area there, or null. For one area: Inside("head", x, y)
+skel.Area("head")                                 // array of xy of the outline
+skel.Point("hand", out x, out y, out angle)       // place and direction of an attachment point
 ```
 
 ### Unity
 
-`unity/` 폴더가 그대로 패키지다. 코어 소스도 이 안에 있고 명령줄 도구가 같은 파일을 빌드한다.
+The `unity/` folder is the package as it is. The core source is inside it, and the command line builds the same files.
 
-1. 프로젝트의 `Packages/manifest.json`에 `"com.skel2d.runtime": "file:<unity 폴더 경로>"`를 넣는다.
-2. `rig.json`과 레이어 폴더를 `Assets` 아래로 복사한다. 레이어 대신 `skel atlas`가 만든 파일들을 넣어도 된다.
-3. `rig.json`을 고르고 메뉴 **Assets > Skel2D > Make Prefab**을 누른다. 레이어가 있으면 아틀라스를 새로 묶는다. 다시 눌러도 프리팹에 설정한 값은 남는다. 화면 없이 할 때는 `-executeMethod Skel2D.EditorTools.SkelImport.FromCommandLine -skelRig Assets/이름/rig.json`을 쓴다.
+1. Put `"com.woora.runtime": "file:<path to the unity folder>"` in the project's `Packages/manifest.json`.
+2. Copy `rig.json` and the layer folder under `Assets`. The files made by `woora atlas` can go in instead of the layers.
+3. Select `rig.json` and choose **Assets > Woora > Make Prefab**. If the layers are there, the atlas is packed anew. Running it again keeps the values set on the prefab. Without a window, use `-executeMethod Woora.EditorTools.SkelImport.FromCommandLine -wooraRig Assets/Name/rig.json`.
 
-프리팹의 `SkelPlayer`에서 `Play("idle")`, `Set("blink", 1)`, `Wear("outfit", "navy")`, `MoveTo("footR", 월드 좌표)`를 부른다. 실행 중에 `rig`을 바꿨으면 `Build()`를 부른다. 원점은 캔버스 아래쪽 가운데다. 처음 입을 옷은 인스펙터의 `outfits`에 적는다.
+On the prefab's `SkelPlayer`, call `Play("idle")`, `Set("blink", 1)`, `Wear("outfit", "navy")` and `MoveTo("footR", world position)`. If you change `rig` while playing, call `Build()`. The origin is the bottom centre of the canvas. Set what is worn at first in `outfits` in the inspector, and the first expression in `faces`, which covers those of the clips; `Face("smile")` changes it.
 
-- **레인**: `Play("wave", 0.2f, lane: 1)`, `Stop(1)`, `Strength(1, 0.5f)`. `Play`와 `Stop`의 시간을 생략하면 0.2초다.
-- **이벤트**: 인스펙터의 `onEvent`에 연결하거나(이름만 받는다) 코드에서 `Event`와 `Ended`를 듣는다. 리그를 다시 만들어도 끊기지 않으므로 `Skel`이 아니라 `SkelPlayer`의 것을 쓴다.
-- **부착 점**: 빈 오브젝트에 `SkelPoint`를 붙이고 점 이름을 적으면 매 프레임 그 자리와 방향에 놓인다. 칼은 그 자식으로 둔다. 점에서 조금 띄우려면 자식을 옮긴다. 캐릭터의 자식이 아니어도 되지만, 그 캐릭터가 다른 `SkelPoint`에 실려 움직이면(말 탄 사람의 칼) 한 프레임 늦을 수 있으므로 캐릭터의 자식으로 둔다. `SkelArea`도 같다.
-- **충돌 영역**: `SkelArea`는 영역 윤곽을 `PolygonCollider2D`에 넣는다. 눌린 곳만 알면 될 때는 콜라이더 없이 `player.Hit(월드 좌표)`를 부른다.
-- **그리는 순서**가 바뀌면 메시의 삼각형을 다시 늘어놓는다. 스텐실로 잘리는 레이어들이 순서 때문에 떨어지면 드로콜이 그만큼 늘어난다.
+- **Lanes**: `Play("wave", 0.2f, lane: 1)`, `Stop(1)`, `Strength(1, 0.5f)`. Without a time, `Play` and `Stop` take 0.2 s.
+- **Events**: connect `onEvent` in the inspector (it gets only the name), or listen to `Event` and `Ended` in code. Use those of `SkelPlayer`, not of `Skel`: they stay connected when the rig is built again.
+- **Attachment points**: put `SkelPoint` on an empty object and enter the name of the point, and it is placed there, turned the same way, every frame. Make the sword its child, and move the child to set it off a little. It need not be a child of the figure, but if that figure itself rides on another `SkelPoint` (the sword of someone on a horse), it can be a frame late, so make it one. The same goes for `SkelArea`.
+- **Hit areas**: `SkelArea` puts the outline of an area in a `PolygonCollider2D`. If you only need to know what was touched, call `player.Hit(world position)` without a collider.
+- When the **drawing order** changes, the triangles of the mesh are rearranged. If layers cut with a stencil are separated by it, there are more draw calls.
 
-오브젝트를 옮기거나 돌리면 머리카락이 뒤처졌다가 화면 아래로 늘어진다.
+When the object is moved or turned, hair lags, then hangs toward the bottom of the screen.
 
-- `inertia`는 이동을 느끼는 정도다. 회전에는 걸리지 않는다. 회전을 느끼지 않게 하려면 `feelTurning`을 끈다.
-- 각도는 월드 XY 평면에서 잰다. 카메라가 +z를 본다고 가정한다. 똑바로 선 캐릭터를 좌우로 뒤집는 것(음수 배율, y축 180도)은 회전이 아니다. 기울어진 채 뒤집으면 순간 이동으로 본다.
-- 순간 이동한 뒤에는 `ResetPhysics()`를 부른다. 그 이동과 회전은 느끼지 않는다. `Physics`로 `Run`, `Hold`, `Off`를 고른다.
+- `inertia` is how strongly movement is felt. It does not affect turning. To not feel turning, switch off `feelTurning`.
+- Angles are measured in the world XY plane, assuming the camera looks along +z. Mirroring an upright figure (negative scale, 180 degrees about y) is not a turn. Mirroring it while tilted counts as a teleport.
+- After a teleport, call `ResetPhysics()`; that move and turn are not felt. Choose `Run`, `Hold` or `Off` with `Physics`.
 
-### 아틀라스
+### Atlas
 
-`skel atlas rig.json`은 레이어 그림을 모두 `atlas_0.png`(넘치면 `atlas_1.png`…) 한 장에 모으고 `atlas.json`을 쓴다. 리그는 바꾸지 않는다. 가로세로는 2의 거듭제곱이다. 그렇지 않으면 Unity가 밉맵 있는 텍스처를 압축하지 않는다. `--pot 0`은 더 빽빽하게 묶는다.
+`woora atlas rig.json` gathers all layer pictures on one `atlas_0.png` (then `atlas_1.png` and so on) and writes `atlas.json`. It does not change the rig. Width and height are powers of two; otherwise Unity does not compress a texture with mipmaps. `--pot 0` packs tighter.
 
 ```jsonc
-{ "skel2dAtlas": 1, "pages": [{ "image": "atlas_0.png", "size": [2048, 1536] }],
+{ "wooraAtlas": 1, "pages": [{ "image": "atlas_0.png", "size": [2048, 1536] }],
   "images": { "face.png": { "page": 0, "at": [4, 4], "size": [401, 429], "grid": [17, 18], "cells": "ff3c…" } } }
 ```
 
-- 그림 둘레에 `pad` 픽셀을 비우고, 투명한 곳의 색은 가까운 불투명한 색으로 채워 가장자리에 검은 테가 생기지 않게 한다.
-- `cells`는 메시 격자에서 그림이 있는 칸이다(칸마다 1비트, 16진수). 첫 칸이 첫 글자의 가장 높은 비트다. 덕분에 Unity에서 텍스처를 읽지 않고도 같은 메시를 만든다. 한 그림을 격자가 다른 레이어들이 함께 쓰면 그림은 한 번만 넣고, 다른 격자는 `"layers": { "이름": { "grid", "cells" } }`에 적는다.
-- 그릴 때는 화면에 보이는 레이어를 순서대로 메시 하나에 모은다. 한 장짜리 아틀라스면 캐릭터 하나가 드로콜 하나다.
-- `clip`은 자르는 레이어의 메시에 잘리는 레이어의 좌표를 실어 셰이더에서 알파를 곱한다. 잘리는 레이어가 volume 없는 뼈 하나에 고정돼 있고 워프와 shape이 없으면 명령줄 렌더러와 똑같이 부드럽게 잘린다. 그렇지 않으면 스텐실로 자르며, 경계가 딱딱해지고 드로콜이 네 번쯤 늘어난다. 눈동자에는 자기 뼈를 따로 준다.
+- `pad` pixels around each picture are left free, and transparent areas take the colour of the nearest opaque one, so no dark fringe appears at the edges.
+- `cells` are the cells of the mesh grid that contain picture (one bit each, in hexadecimal). The first cell is the highest bit of the first digit. This lets Unity build the same mesh without reading the texture. When layers with different grids share a picture, it is packed once and the other grids go in `"layers": { "name": { "grid", "cells" } }`.
+- A cell of a sheet (2.14) is listed under a name of its own, such as `mouths.png/4x2/5` or `mouths.png/100,0,50,30`.
+- Visible layers are gathered in order into one mesh. With a one-page atlas, one figure is one draw call.
+- For `clip`, the mesh of the cutting layer carries the coordinates of the cut layer, and the shader multiplies the alpha. If the cut layer is fixed to a single bone without a volume and has no warp, shape, form, opening or lattice, it is cut as smoothly as in the command-line renderer. Otherwise it is cut with a stencil: the edge is hard and there are about four more draw calls. Give each iris its own bone.
+- `blend`: `add` shares the draw call of the normal layers around it, so it costs nothing. `multiply` and `screen` need a blend state of their own: layers of the same mode that follow each other are one draw call, and the layers after them start another. One shadow in the middle of a figure makes three draw calls out of one, two shadows in a row still three.
+- With an opaque background and gamma colour space, Unity gives the same picture as the command line, to 1 step of 255. In linear colour space, Unity applies the same formulas to linear light, so half transparent edges, `add` and `screen` look a little different; this is so for `normal` too. In a transparent render texture, `screen` is as on the command line, but `multiply` and `add` do not change the alpha: where nothing is below, `multiply` draws nothing, and `add` leaves only light, which shows once the texture is drawn over something as premultiplied colour.
 
-## 5. 명령
+## 5. Commands
 
-| 명령 | 하는 일 |
+| Command | What it does |
 |---|---|
-| `skel import 그림.psd -o 폴더` | 레이어를 PNG로 꺼내고 시작용 리그를 쓴다 |
-| `skel check rig.json` | 형식 오류와 리깅 문제를 JSON으로 알려 준다 |
-| `skel info rig.json` | 이름, 채널, 범위를 요약한다 |
-| `skel view rig.json --set head.turn=12 --show bones,grid` | 자세 한 장을 그린다 |
-| `skel range rig.json` | 컨트롤마다, 그리고 어느 컨트롤도 움직이지 않는 shape마다 최소·중간·최대를 한 장에 그린다 |
-| `skel sheet rig.json --clip idle --frames 12` | 동작을 한 장에 늘어놓는다 |
-| `skel trace rig.json --clip idle` | 뼈 끝의 이동 범위, 속도, 이음매 오차를 숫자와 궤적 그림으로 낸다 |
-| `skel shake rig.json` | 캐릭터를 통째로 움직여 보고 머리카락의 반응을 숫자와 그림으로 낸다 |
-| `skel video rig.json --clip idle -o idle.mp4` | 영상 또는 투명 PNG 묶음을 만든다 |
-| `skel looks rig.json` | 묶음마다 모든 의상을 한 장에 그린다 |
-| `skel atlas rig.json` | 레이어를 아틀라스로 묶는다 |
+| `woora import picture.psd -o folder` | writes the layers as PNG and a starter rig |
+| `woora review rig.json` | `check`, `range`, `sheet`, `trace` and `shake` in one go: one report and one picture |
+| `woora diff before.json after.json` | tells what looks or moves differently after an edit, and what does not |
+| `woora check rig.json` | reports format errors and rigging problems as JSON |
+| `woora info rig.json` | summarises names, channels and ranges |
+| `woora view rig.json --set head.turn=12 --show bones,grid` | draws one pose |
+| `woora range rig.json` | draws each control, and each shape that no control moves, at minimum, middle and maximum in one picture |
+| `woora forms rig.json` | draws every look of each form, opening and lattice on its grid, and tells which ones are written, mirrored or a sum, and how far the chains swing that a form reads |
+| `woora sheet rig.json --clip idle --frames 12` | lays a clip out in one picture |
+| `woora trace rig.json --clip idle` | gives the range, speed and loop seam of bone tips as numbers and a picture of their paths |
+| `woora shake rig.json` | moves the whole figure and gives the response of the hair as numbers and a picture |
+| `woora video rig.json --clip idle -o idle.mp4` | makes a video (`.mp4`, `.webm` with transparency, `.gif`) or, for `-o folder/`, a set of transparent PNGs. `--show` draws the same overlays as in `view` |
+| `woora looks rig.json` | draws every outfit and every expression of each group in one picture |
+| `woora atlas rig.json` | packs the layers into an atlas |
 
-그리는 명령에는 모두 `--wear outfit=casual,hat=none`을 줄 수 있다. `--show ik`는 팔다리와 목표를, `--show helpers`는 보조 관절과 그것이 따라가는 뼈, `--show areas`는 영역과 점, `--show vertices`는 메시 정점을 표시한다. 지금 의상에서 꺼진 것은 그리지 않는다.
+Every command that draws accepts `--wear outfit=casual,hat=none` and `--face smile`, or for each group `--face eyes=wink,mouth=smile`. `--show ik` marks limbs and targets, `--show helpers` the helper joints and the bones they follow, `--show areas` the areas and points, `--show vertices` the mesh vertices, and `--show forms` the points of the forms. What is off in the current outfit is not drawn.
 
-동작을 쓰는 명령에는 `--over wave,nod:add`로 레인 1, 2, …의 동작을 겹친다. `view --hit 320,160`은 그 자리의 영역을 알려 준다. `trace`와 `info`는 이벤트의 시각을, `info`는 `order` 키의 시각과 옵션의 `with`도 낸다.
+Commands that use a clip accept `--over wave,nod:add` for clips on lanes 1, 2 and so on. `view --hit 320,160` names the area at that place. `trace` and `info` give the times of events; `info` also gives the times of `order` keys and the `with` of each option, and for rigs that use them the cells of sheets and the faces.
 
-`shake`는 멈춘 자세에서 세 가지를 해 본다. `step`은 옆으로 빠르게 한 걸음, `hop`은 뛰었다가 착지, `tilt`는 발을 중심으로 15도 기울였다 되돌리기다. `--clip`을 주면 동작 중에 한다. 그림에서 카메라는 캐릭터를 따라가되 기울지는 않는다. 사슬과 `spring`이 있는 보조 관절마다 나오는 값은 다음과 같다.
+`review` is the quickest way to look at a whole rig. Its picture shows the rest pose, every control at both ends, each shape that no control moves, the corners of forms with two controls, every expression, the outermost looks of a swing, the peak of each shake and eight moments of every clip. The report has the issues of `check`, the points that move most in each clip, and for each chain the shake that moves it most. It looks at one outfit: choose it with `--wear`. `notWorn` names chains that move only in other clothes. Narrow it with `--clip idle,wave`. Use the single commands to look closer.
 
-- `lag`, `peakAt`: 물리가 없을 때의 자리에서 끝이 가장 멀어진 거리(px)와 그 시각. 동작이나 바람이 있으면 그것 때문에 벌어진 거리도 들어간다
-- `stretch`: 마디가 가장 줄고 늘어난 정도(%)
-- `swings`: 움직임이 끝난 뒤 제자리를 지나친 횟수
-- `settle`: 움직임이 끝난 뒤 멈추기까지 걸린 초. 10초 안에 멈추지 않으면 null
-- `folds`: 움직이는 동안 접히거나 찢어진 레이어와 가장 심한 시각
+`diff` compares two rigs with the same canvas at rest, with every control at both ends, in every outfit, with every expression, and at 24 moments of every clip. Controls, clips and shakes are also tried in the clothes that have a `with`. The same rig always moves the same way, so every difference comes from the edit.
 
-`view --set gravity=-1`처럼 중력을 바꿔 볼 수 있다. `range --only gravity,lockR.wind`는 전역 채널과 사슬 채널도 그린다.
+- `changed`: poses and clips that differ, with the worst moment, the share of pixels, the box around them, and the layers that moved and how far (px). `unchanged` lists the rest
+- `swings`: chains that answer a shake differently, as [before, after]
+- `events`, `areasAndPoints`: events, areas and attachment points that differ. The pictures do not show them, so a pose can be under `unchanged` all the same
+- `forms`: forms that now follow something else or have another `spring`, as [before, after]
+- `added`, `removed`, `newPictures`, `clipLengths`: what is in only one of the rigs, layers with another picture, and clips that have another length or loop differently
+- `notComparable`: layers whose mesh changed, so only their pixels are compared
+- `faceSettings`: groups of faces whose `default`, `fade` or `blink` changed. Left out when there are none
+- A layer counts as moved from 0.05 px, and a pixel as different from 3 steps of 255. Things that happen only between the 24 moments can be missed
 
-`check`가 찾는 리깅 문제: 이어지지 않는 반복, 컨트롤 양 끝과 동작 중에 접히거나 찢어지는 레이어(워프가 있는 레이어는 일부러 접으므로 제외), 레이어가 묶이지 않은 사슬, 아무 데도 쓰이지 않는 보조 관절, 가장자리가 잘린 레이어 그림, 동작 중에 목표에 닿지 못하는 팔다리, 절대 보이지 않는 레이어, 자르는 레이어 없이 보이는 레이어. 새 기능에서는 다음도 찾는다.
+Pictures missing next to one rig are taken from the other, so the version before an edit can be a lone file: `git show HEAD:hero/rig.json > before.json`, then `woora diff before.json hero/rig.json`.
 
-- `order`: 원래 순서와 늘 같은 것, 앞 키와 순서가 같은 키, 자르는 레이어보다 뒤로 간 레이어
-- `areas`: 캔버스 밖의 영역, 자기 자신과 엇갈리는 윤곽
-- `shapes`: 1에서 접히는 것, 아무것도 옮기지 않는 것, 점보다 더 밀리는 것, 메시 칸보다 촘촘한 점
-- `with`: 레이어를 움직이는 뼈가 꺼진 채 레이어가 보이는 의상. 동작과 컨트롤은 `with`가 있는 옷을 입은 채로도 해 본다
+`shake` tries three things from a resting pose. `step` is a quick step sideways, `hop` a jump and landing, and `tilt` a lean of 15 degrees about the feet and back. With `--clip` it does them during the clip. In the picture the camera follows the figure but does not tilt. For each chain and each helper with a `spring` it gives:
 
-예제는 `danmu`(물리, 의상 교체, 눈썹·어깨·옷깃·소매의 보조 관절), `examples/walker`(IK로 걷기), `examples/bear`(보조 관절), `examples/robot`(레인, 이벤트, 그리는 순서, 영역과 점, 뼈가 딸린 의상, 늘어나는 팔, shape)이다.
+- `lag`, `peakAt`: the farthest the tip gets (px) from where it would be without physics, and when. With a clip or wind, the distance they cause is included
+- `stretch`: the most any link shortened and lengthened (%)
+- `swings`: how many times it passed its place after the movement ended
+- `settle`: seconds from the end of the movement until it rests. null if it does not rest within 10 seconds
+- `folds`: layers that folded or tore during the movement, and the worst moment
 
-결과는 모두 JSON으로 나온다. 실패하면 종료 코드가 0이 아니다. `skel test`는 답을 아는 작은 리그로 코어를 검증한다. 빌드에는 Unity에 들어 있는 컴파일러를 쓰므로 따로 설치할 것이 없다.
+Try a different gravity with `view --set gravity=-1`. `range --only gravity,lockR.wind` draws global and chain channels too.
 
-## 6. v1에 넣지 않는 것
+Rigging problems that `check` finds: loops that do not close, layers that fold or tear at either end of a control or during a clip (layers with a warp are left out, since they fold on purpose), chains with no layer bound to them, helpers that nothing uses, layer pictures cut off at an edge, limbs that cannot reach their target during a clip, layers that can never be seen, and layers shown without the layer that cuts them. For the newer features it also finds:
 
-사람용 편집기, Spine·Live2D 파일 호환, 뼈가 셋 이상인 IK, 머리카락 충돌, 실행 중에 다른 파일의 의상 불러오기. 필요해지면 형식 버전을 올려 추가한다.
+- `order`: a key with the same order as the one before it, one that is always the original order, and a layer behind the one that cuts it
+- `areas`: areas off the canvas and outlines that cross themselves
+- `shapes`: those that fold at 1, that move nothing, that push farther than their points, and points closer together than the mesh
+- `forms`: looks that fold (also those that are a sum), keys that their control never reaches, keys for a swing that no clip and no shake gets half way to, layers that the form never moves, and points closer together than the mesh
+- `faces`: expressions that fold, that change nothing or that show a layer which stays invisible, a `blink` that is never used, and keys of a clip that change nothing. Layers that can never be seen are looked for in clothes and faces together
+- `with`: outfits in which a layer shows while the bone that moves it is off. Clips and controls are also tried in the clothes that have a `with`
+
+The examples are `examples/claude` (one clip for each big feature, on one picture), `danmu` (physics, outfits, and helpers for brows, shoulders, collar and sleeves), `examples/walker` (walking with IK), `examples/bear` (helpers) and `examples/robot` (lanes, events, drawing order, areas and points, outfits with bones, arms that lengthen, and shapes).
+
+All results are JSON. On failure the exit code is not 0. `woora test` verifies the core with small rigs whose answers are known. Building needs the .NET SDK, 8 or newer, on Linux, macOS or Windows (`woora.cmd` in cmd and PowerShell). On a Mac without the SDK, the compiler that comes with Unity is used; setting `WOORA_UNITY` picks it even when there is an SDK.
+
+## 6. Not in v1
+
+An editor for people, Spine and Live2D file compatibility, IK with three or more bones, hair collision, and loading outfits from another file at runtime. When they are needed, the format version goes up.

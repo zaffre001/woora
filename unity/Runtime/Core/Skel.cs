@@ -2,7 +2,7 @@
 using System;
 using System.Collections.Generic;
 
-namespace Skel2D
+namespace Woora
 {
     /// <summary>x' = A x + C y + Tx, y' = B x + D y + Ty</summary>
     public struct Mat
@@ -35,7 +35,7 @@ namespace Skel2D
             manual = new float[rig.ChannelCount + rig.Controls.Count];
             rot = new float[n]; StartPlay();
             sinT = new float[n]; cosT = new float[n]; sinN = new float[n]; cosN = new float[n];
-            StartPhysics(); StartIk(); StartHelpers(); StartSkins(); StartOrder(); StartAreas();
+            StartPhysics(); StartHair(); StartIk(); StartHelpers(); StartSkins(); StartOrder(); StartAreas(); StartForms(); StartLattices();
             verts = new float[rig.Layers.Count][]; dirty = new bool[verts.Length];
             for (int i = 0; i < verts.Length; i++) verts[i] = new float[2 * rig.Layers[i].Count];
             Refresh();
@@ -53,7 +53,7 @@ namespace Skel2D
         public void Settle(float at = 0, float seconds = 0)
         {
             Land(); primed = false; Dress(); carry = 0; Array.Clear(angle, 0, angle.Length); Array.Clear(speed, 0, speed.Length);
-            float enough = EndFades(at); if (seconds <= 0) seconds = enough;
+            float enough = EndFades(at); EndFaces(); if (seconds <= 0) seconds = enough;
             int n = (int)MathF.Round(seconds / Step);
             var was = Release(); for (int i = n; i > 0; i--) { Rewind((i - 1) * Step); Simulate(); } Physics = was;
             Rewind(0); Refresh();
@@ -67,7 +67,7 @@ namespace Skel2D
             for (int left = (int)((carry + 1e-6f) / Step); left > 0; left--)
             {
                 originX += pushX / left; originY += pushY / left; pushX -= pushX / left; pushY -= pushY / left;
-                StepTurn(); carry -= Step; StepVoices();
+                StepTurn(); carry -= Step; StepVoices(); StepFaces();
                 Simulate();
             }
             if (carry < 0) carry = 0;
@@ -81,15 +81,15 @@ namespace Skel2D
             Array.Clear(Channels, 0, Channels.Length); Array.Clear(controls, 0, controls.Length);
             MixVoices(ahead);
             for (int i = 0; i < manual.Length; i++) if (manual[i] != 0) Put(i, manual[i]);
-            driven = 0;
+            driven = 0; if (faces.Length > 0) MixFaces(ahead);
             for (int i = 0; i < controls.Length; i++)
             {
-                var c = Rig.Controls[i]; float v = Math.Min(c.Max, Math.Max(c.Min, controls[i]));
+                var c = Rig.Controls[i]; float v = Math.Min(c.Max, Math.Max(c.Min, controls[i])); controls[i] = v;
                 if (v != 0) foreach (var (ch, g) in c.Drive) { Channels[ch] += v * g; if (ch == Rig.WindChannel) driven += v * g; }
             }
             if (muted) Mute();
         }
-        static float Ease(float u) { u = Math.Min(1, Math.Max(0, u)); return u * u * (3 - 2 * u); }
+        internal static float Ease(float u) { u = Math.Min(1, Math.Max(0, u)); return u * u * (3 - 2 * u); }
         void Put(int target, float v) { if (target < Rig.ChannelCount) Channels[target] += v; else controls[target - Rig.ChannelCount] += v; }
 
         /// <summary>Wind at a place: the same gust arrives later further to the right and nearer the tip.</summary>
@@ -106,17 +106,16 @@ namespace Skel2D
             Dress();
             Evaluate(carry); Pose(false, primed ? carry / Step : 1);
             posed++; // areas are worked out again when asked for
-            for (int i = 0; i < dirty.Length; i++) dirty[i] = true; PickOrder();
+            for (int i = 0; i < dirty.Length; i++) dirty[i] = true; PickOrder(); if (faces.Length > 0) PickFaces();
         }
 
         void Pose(bool simulate, float blend)
         {
-            const float Rad = MathF.PI / 180;
+            const float Rad = MathF.PI / 180; if (Rig.Forms.Count > 0) { PickForms(false, simulate, blend); BendLattices(false, simulate); }
             foreach (int i in Rig.Order)
             {
                 var b = Rig.Bones[i]; int c = i * Rig.PerBone, p = b.Parent;
-                float lx = b.X, ly = b.Y; // pivot in the parent's picture space
-                if (p >= 0 && Rig.Bones[p].Volume != null) Shift(p, b.X, b.Y, b.DepthInParent, ref lx, ref ly);
+                Pivot(b, out float lx, out float ly);
                 if (b.Chain == null) { lx += Channels[c + 1]; ly += Channels[c + 2]; }
                 float gx = lx, gy = ly, parentRot = 0; Mat m;
                 if (p >= 0) { gx = World[p].X(lx, ly); gy = World[p].Y(lx, ly); parentRot = rot[p]; }
@@ -124,15 +123,15 @@ namespace Skel2D
                 if (b.Chain != null)
                 {
                     rigid[i] = (b.Link == 0 ? parentRot : rigid[p]) + r;
-                    float target = (1 - b.Chain.Spring.Hang) * parentRot + r; if (figure != 0) target -= b.Chain.Spring.Hang * figure;
-                    if (simulate) Swing(b, i, gx, gy, target);
+                    float target = (1 - b.Hang) * parentRot + r; if (figure != 0) target -= b.Hang * figure;
+                    if (simulate) { if (b.Chain.Mass != null) SwingMass(b, i, p, parentRot); else Swing(b, i, gx, gy, target); }
                     // drawn a little behind the last step, so that uneven frame times stay smooth
                     float a = simulate ? angle[i] : prevAngle[i] + (angle[i] - prevAngle[i]) * blend, e = simulate ? stretch[i] : prevStretch[i] + (stretch[i] - prevStretch[i]) * blend;
                     if (!simulate)
                     {
-                        if (!primed) a = target; else if (turn != 0 && Physics == SkelPhysics.Run) a -= turn; // the figure has already turned on screen
+                        if (!primed) a = target; else if (turn != 0 && Physics == SkelPhysics.Run) a -= turn * b.Lags; // the figure has already turned on screen
                         // only drawn, so that the springs go on underneath
-                        float mix = Physics == SkelPhysics.Off ? 0 : 1 + Math.Min(0, Math.Max(-1, ChainChannel(b, Rig.ChainMix)));
+                        float mix = MixOf(b);
                         if (mix != 1) { a = rigid[i] + mix * (a - rigid[i]); e *= mix; }
                     }
                     rot[i] = a; float s = MathF.Sin(a), k = MathF.Cos(a);
@@ -170,6 +169,16 @@ namespace Skel2D
                 m.Tx = gx - m.A * b.X - m.C * b.Y; m.Ty = gy - m.B * b.X - m.D * b.Y;
                 World[i] = m;
             }
+            if (lateForms) { PickForms(true, simulate, blend); BendLattices(true, simulate); }
+        }
+
+        /// <summary>Where a bone's pivot is now in the picture space of its parent.</summary>
+        void Pivot(Bone b, out float x, out float y)
+        {
+            x = b.X; y = b.Y; int p = b.Parent;
+            for (int k = 0; k < b.Forms.Count; k++) AddForm(b.Forms[k], ref x, ref y);
+            if (b.Lattice != null) Bend(b.Lattice, ref x, ref y);
+            if (p >= 0 && Rig.Bones[p].Volume != null) Shift(p, x, y, b.DepthInParent, ref x, ref y);
         }
 
         /// <summary>Move a picture point as the surface of bone b's volume turns and nods.</summary>
@@ -182,7 +191,7 @@ namespace Skel2D
 
         // ---- output ----
 
-        public float Alpha(Layer l) => Visible(l) ? Math.Min(1, Math.Max(0, 1 + Channels[l.AlphaChannel])) : 0;
+        public float Alpha(Layer l) => Visible(l) ? Math.Min(1, Math.Max(0, (l.Hidden ? 0 : 1) + Channels[l.AlphaChannel])) : 0;
 
         /// <summary>Where a point that is drawn at (x, y) on this bone is now.</summary>
         public void BonePoint(int bone, float x, float y, out float ox, out float oy)
@@ -197,15 +206,19 @@ namespace Skel2D
         {
             var o = verts[l.Index]; if (!dirty[l.Index]) return o;
             dirty[l.Index] = false; var rest = l.Rest;
-            if (l.Shapes.Count > 0) // o holds the shaped picture until each vertex is posed
+            if (l.Shapes.Count + l.Forms.Count > 0) // o holds the shaped picture until each vertex is posed
             {
                 Array.Copy(rest, o, o.Length); rest = o;
                 foreach (var s in l.Shapes) { float v = Channels[s.Channel]; if (v != 0) for (int k = 0; k < s.At.Length; k++) { o[2 * s.At[k]] += v * s.Dx[k]; o[2 * s.At[k] + 1] += v * s.Dy[k]; } }
+                foreach (var f in l.Forms) AddForm(f, o);
             }
+            bool moved = Motion(l, out var own); var lattice = l.Lattice != null && Any(l.Lattice, bent) ? l.Lattice : null;
             for (int i = 0; i < l.Count; i++)
             {
                 float x = rest[2 * i], y = rest[2 * i + 1], ox = 0, oy = 0;
                 for (int w = 0; w < l.Warps.Count; w++) { float v = Channels[l.Warps[w].Channel]; if (v != 0) y += v * l.Warps[w].Dy[i]; }
+                if (moved) { float px = x; x = own.X(px, y); y = own.Y(px, y); }
+                if (lattice != null) Bend(lattice, ref x, ref y);
                 for (int k = 4 * i; k < 4 * i + 4; k++)
                 {
                     float w = l.Weight[k]; if (w == 0) break;
