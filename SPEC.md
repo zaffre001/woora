@@ -831,7 +831,7 @@ skel.Swap(skel.Rig.Without("party"));             // and without the outfit agai
 
 The `unity/` folder is the package as it is. The core source is inside it, and the command line builds the same files.
 
-1. Put `"com.woora.runtime": "https://github.com/zaffre001/woora.git?path=/unity#v0.1.1"` in the project's `Packages/manifest.json`. The part after `#` is the release. To use a copy on the disk, write `"file:<path to the unity folder>"` instead. Unity adds its Burst package by itself.
+1. Put `"com.woora.runtime": "https://github.com/zaffre001/woora.git?path=/unity#v0.2.0"` in the project's `Packages/manifest.json`. The part after `#` is the release. To use a copy on the disk, write `"file:<path to the unity folder>"` instead. Unity adds its Burst package by itself.
 2. Copy `rig.json` and the layer folder under `Assets`. The files made by `woora atlas` can go in instead of the layers.
 3. Select `rig.json` and choose **Assets > Woora > Make Prefab**. If the layers are there, the atlas is packed anew. Running it again keeps the values set on the prefab. Without a window, use `-executeMethod Woora.EditorTools.SkelImport.FromCommandLine -wooraRig Assets/Name/rig.json`.
 
