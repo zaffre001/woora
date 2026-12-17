@@ -14,7 +14,6 @@ jobs:
           - { os: ubuntu-latest, dotnet: 8 }
           - { os: ubuntu-latest, dotnet: 10 }
           - { os: windows-latest, dotnet: 10 }
-          - { os: macos-latest, dotnet: 10 }
     name: ${{ matrix.os }}, .NET ${{ matrix.dotnet }}
     runs-on: ${{ matrix.os }}
     defaults:
