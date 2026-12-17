@@ -1,0 +1,17 @@
+#!/bin/bash
+# Builds the tool when its sources changed, then runs it. Uses the compiler inside Unity, or an installed .NET SDK.
+set -e
+here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"; out="$here/.build"; name=skel; main=Skel2D.Cli.Program; src=("$here/unity/Runtime/Core" "$here/cli")
+if [ "$1" = test ]; then name=test; main=Skel2D.Tests.Tests; src+=("$here/tests"); shift; fi
+dll="$out/$name.dll"
+if [ -z "$SKEL_UNITY" ]; then SKEL_UNITY="$(ls -d /Applications/Unity/Hub/Editor/*/Unity.app/Contents 2>/dev/null | sort -V | tail -1)"; fi
+dotnet="$SKEL_UNITY/NetCoreRuntime/dotnet"; csc="$SKEL_UNITY/DotNetSdkRoslyn/csc.dll"
+if [ ! -x "$dotnet" ] || [ ! -f "$csc" ]; then echo '{"error": "no C# compiler found: install Unity, or set SKEL_UNITY to .../Unity.app/Contents"}'; exit 1; fi
+if [ ! -f "$dll" ] || [ -n "$(find "${src[@]}" -name '*.cs' -newer "$dll" -print -quit)" ]; then
+  mkdir -p "$out"; fx="$(ls -d "$SKEL_UNITY"/NetCoreRuntime/shared/Microsoft.NETCore.App/* | sort -V | tail -1)"; refs=()
+  for f in "$fx"/System*.dll "$fx"/Microsoft*.dll "$fx"/netstandard.dll "$fx"/mscorlib.dll; do case "$f" in *Native*) ;; *) refs+=("-r:$f");; esac; done
+  "$dotnet" "$csc" -nologo -noconfig -nostdlib -langversion:9 -optimize+ -warnaserror- -nowarn:1701,1702 -main:$main -out:"$dll.tmp" "${refs[@]}" "${src[@]/%//*.cs}" >&2 || { rm -f "$dll.tmp"; exit 1; }
+  v="$(basename "$fx")"; printf '{"runtimeOptions":{"tfm":"net6.0","framework":{"name":"Microsoft.NETCore.App","version":"%s"},"configProperties":{"System.Globalization.Invariant":true}}}' "$v" > "$out/$name.runtimeconfig.json"
+  mv "$dll.tmp" "$dll"
+fi
+exec "$dotnet" "$dll" "$@"

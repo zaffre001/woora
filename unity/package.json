@@ -1,0 +1,8 @@
+{
+  "name": "com.skel2d.runtime",
+  "version": "0.1.0",
+  "displayName": "Skel2D",
+  "description": "Plays skel2d rigs (rig.json + atlas). The core is the same C# the skel command line uses.",
+  "unity": "2021.3",
+  "dependencies": { "com.unity.modules.imageconversion": "1.0.0" }
+}

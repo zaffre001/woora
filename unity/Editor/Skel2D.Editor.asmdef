@@ -1,0 +1,1 @@
+{ "name": "Skel2D.Editor", "references": ["Skel2D"], "includePlatforms": ["Editor"] }

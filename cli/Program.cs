@@ -1,0 +1,364 @@
+// skel: make, check and draw skel2d rigs from the command line. Results are JSON on stdout.
+using System;
+using System.Collections.Generic;
+using System.Diagnostics;
+using System.Globalization;
+using System.IO;
+using System.Linq;
+using System.Text;
+
+namespace Skel2D.Cli
+{
+    sealed class Fail : Exception { public Fail(string m) : base(m) { } }
+
+    static partial class Program
+    {
+        const string Help = @"skel <command> <rig.json> [options]
+
+  import <file.psd | folder of PNGs> -o <folder>   write layer PNGs and a starter rig
+  check  <rig>                                     format errors and rigging problems
+  info   <rig>                                     names, channels, ranges
+  view   <rig>  [--set a=1,b=2] [--clip c --t s]   one pose            -> view.png
+  range  <rig>  [--only a,b]                       each control at min, half and max -> range.png
+  sheet  <rig>  --clip c [--frames 12]             a clip laid out     -> sheet.png
+  trace  <rig>  --clip c [--points a,b] [--gain 4] paths, speeds, loop seam -> trace.png
+  video  <rig>  --clip c [--fps 30] [--loops 1]    .mp4, .webm (transparent) or folder/ of PNGs
+  looks  <rig>                                     every outfit side by side -> looks.png
+  atlas  <rig>  [-o folder] [--max 4096] [--pad 4] all layers on as few pages as possible; --pot 0 packs tighter,
+                                                   but Unity then leaves the page uncompressed
+
+Shared options
+  -o <path>            output file
+  --crop x,y,w,h       part of the canvas, in picture pixels
+  --size <px>          output width (per cell for range and sheet)
+  --bg <rrggbb|none>   background, default ffffff
+  --layers a,b         draw only these layers      --hide a,b   leave these out
+  --wear outfit=casual,hat=none                    what to wear
+  --show bones,names,grid,mesh,volume,ik           overlays (view)";
+
+        static Dictionary<string, string> opt = new Dictionary<string, string>();
+        static readonly string[] Known = { "o", "set", "clip", "t", "only", "frames", "points", "gain", "fps", "loops", "crop", "size", "bg", "layers", "hide", "show", "wear", "max", "pad", "pot" };
+
+        static int Main(string[] argv)
+        {
+            CultureInfo.DefaultThreadCurrentCulture = CultureInfo.CurrentCulture = CultureInfo.InvariantCulture;
+            Console.OutputEncoding = new UTF8Encoding(false);
+            try
+            {
+                var pos = new List<string>();
+                for (int i = 0; i < argv.Length; i++)
+                {
+                    if (argv[i].Length > 1 && argv[i][0] == '-' && !char.IsDigit(argv[i][1]))
+                    {
+                        string k = argv[i].TrimStart('-'); if (k == "help" || k == "h") { Console.WriteLine(Help); return 0; }
+                        if (!Known.Contains(k)) throw new Fail($"unknown option {argv[i]}. {Names.Hint(k, Known)}");
+                        if (i + 1 >= argv.Length) throw new Fail($"{argv[i]} needs a value"); opt[k] = argv[++i];
+                    }
+                    else pos.Add(argv[i]);
+                }
+                if (pos.Count < 2) { Console.WriteLine(Help); return pos.Count == 0 ? 0 : 2; }
+                switch (pos[0])
+                {
+                    case "import": return Import(pos[1]);
+                    case "check": return Check(pos[1]);
+                    case "info": return Info(pos[1]);
+                    case "view": return ViewCmd(pos[1]);
+                    case "range": return Range(pos[1]);
+                    case "sheet": return Sheet(pos[1]);
+                    case "trace": return Trace(pos[1]);
+                    case "video": return Video(pos[1]);
+                    case "looks": return Looks(pos[1]);
+                    case "atlas": return AtlasCmd(pos[1]);
+                    default: throw new Fail($"unknown command \"{pos[0]}\". {Names.Hint(pos[0], new[] { "import", "check", "info", "view", "range", "sheet", "trace", "video", "looks", "atlas" })}");
+                }
+            }
+            catch (Exception e) when (e is Fail || e is ArgumentException || e is IOException || e is InvalidDataException || e is UnauthorizedAccessException) { Out(new { error = e.Message }); return 1; }
+        }
+
+        // ---- options ----
+        static string Opt(string k, string def = null) => opt.TryGetValue(k, out var v) ? v : def;
+        static float Num(string k, float def, float min, float max)
+        {
+            if (!opt.TryGetValue(k, out var s)) return def;
+            if (!float.TryParse(s, out var v) || v < min || v > max) throw new Fail($"--{k} must be a number in {min}..{max}, got \"{s}\""); return v;
+        }
+        static string[] List(string k) => opt.TryGetValue(k, out var s) ? s.Split(',').Select(x => x.Trim()).Where(x => x.Length > 0).ToArray() : null;
+        static float[] Bg() { var s = Opt("bg", "ffffff").TrimStart('#'); if (s == "none") return null; if (s.Length != 6 || !int.TryParse(s, NumberStyles.HexNumber, null, out var v)) throw new Fail("--bg must be rrggbb or none"); return new[] { (v >> 16) / 255f, (v >> 8 & 255) / 255f, (v & 255) / 255f }; }
+
+        // ---- loading ----
+        static string file; static Dictionary<string, Picture> pics = new Dictionary<string, Picture>();
+        static Rig rig; static Raster raster;
+        static Picture Pic(string image) { if (!pics.TryGetValue(image, out var p)) pics[image] = p = Png.Read(Path.Combine(Path.GetDirectoryName(Path.GetFullPath(file)), imagesDir, image)); return p; }
+        static string imagesDir = "";
+        static void Load(string path, bool strict = true)
+        {
+            if (!File.Exists(path)) throw new Fail($"no file at {path}");
+            file = path; string text = File.ReadAllText(path);
+            try { if (Json.Parse(text) is JObj o && o.Map.TryGetValue("images", out var d) && d is string s) imagesDir = s; } catch (FormatException) { }
+            rig = Rig.Load(text, i => Pic(i).Alpha());
+            if (strict && !rig.Ok) { Out(new { ok = false, issues = rig.Issues.Select(Show) }); Environment.Exit(1); }
+            if (!rig.Ok) return;
+            raster = new Raster(rig, Pic);
+            foreach (var k in new[] { "layers", "hide" })
+            {
+                var l = List(k); if (l == null) continue;
+                foreach (var n in l) if (!rig.Layers.Any(x => x.Name == n)) throw new Fail($"--{k}: no layer named \"{n}\". {Names.Hint(n, rig.Layers.Select(x => x.Name))}");
+                if (k == "layers") raster.Only = new HashSet<string>(l); else raster.Hide = new HashSet<string>(l);
+            }
+        }
+        static object Show(Issue i) => i.Hint == null ? new { level = i.Level, at = i.Path, message = i.Message } : (object)new { level = i.Level, at = i.Path, message = i.Message, hint = i.Hint };
+        static View Frame(float width)
+        {
+            var v = new View { W = rig.Width, H = rig.Height }; var c = List("crop");
+            if (c != null) { if (c.Length != 4 || c.Any(x => !float.TryParse(x, out _))) throw new Fail("--crop must be x,y,w,h"); var f = c.Select(float.Parse).ToArray(); if (f[2] < 1 || f[3] < 1) throw new Fail("--crop width and height must be at least 1"); v.X = f[0]; v.Y = f[1]; v.W = f[2]; v.H = f[3]; }
+            v.Scale = Num("size", width > 0 ? width : v.W, 8, 8192) / v.W; return v;
+        }
+        static string ClipName()
+        {
+            var c = Opt("clip"); if (c == null) { if (rig.Clips.Count == 1) return rig.Clips.Keys.First(); throw new Fail("--clip is required. clips: " + (rig.Clips.Count == 0 ? "none in this rig" : string.Join(", ", rig.Clips.Keys))); }
+            if (!rig.Clips.ContainsKey(c)) throw new Fail($"no clip named \"{c}\". clips: {string.Join(", ", rig.Clips.Keys)}"); return c;
+        }
+        static Skel Posed(bool needClip)
+        {
+            var s = new Skel(rig); var set = List("set");
+            if (set != null) foreach (var p in set) { var kv = p.Split('='); if (kv.Length != 2 || !float.TryParse(kv[1], out var v)) throw new Fail($"--set expects name=value, got \"{p}\""); s.Set(kv[0].Trim(), v); }
+            WearOption(s);
+            if (needClip || Opt("clip") != null) s.Play(ClipName());
+            return s;
+        }
+        static string Save(Picture p, string def) { string o = Opt("o", def); Png.Write(o, p); return o; }
+
+        // ---- commands ----
+        static int Import(string src)
+        {
+            string dir = Opt("o") ?? throw new Fail("import needs -o <folder>"); var layers = new List<PsdLayer>(); int W, H;
+            if (Directory.Exists(src))
+            {
+                W = H = 0;
+                foreach (var f in Directory.GetFiles(src, "*.png").OrderBy(x => x, StringComparer.Ordinal)) { var p = Png.Read(f); W = Math.Max(W, p.W); H = Math.Max(H, p.H); layers.Add(new PsdLayer { Name = Path.GetFileNameWithoutExtension(f), Image = p }); }
+                if (layers.Count == 0) throw new Fail("the folder has no PNG files");
+            }
+            else if (File.Exists(src)) layers = Psd.Read(src, out W, out H); else throw new Fail($"no file or folder at {src}");
+            string rigPath = Path.Combine(dir, "rig.json"); bool keep = File.Exists(rigPath);
+            Directory.CreateDirectory(Path.Combine(dir, "layers")); var used = new HashSet<string>(); var rows = new List<string>(); var list = new List<object>(); var empty = new List<string>();
+            foreach (var l in layers)
+            {
+                string name = l.Name.Replace('.', '_').Trim(); if (name.Length == 0) name = "layer"; string u = name; for (int k = 2; !used.Add(u); k++) u = $"{name} {k}";
+                var b = l.Image.Bounds(); if (b == null) { empty.Add(u); continue; }
+                string png = string.Concat(u.Select(c => Path.GetInvalidFileNameChars().Contains(c) || c == ' ' || c == '/' ? '_' : c)) + ".png";
+                Png.Write(Path.Combine(dir, "layers", png), l.Image.Cut(b[0], b[1], b[2], b[3])); int x = l.X + b[0], y = l.Y + b[1];
+                rows.Add($"    {{ \"name\": {Quote(u)}, \"image\": {Quote(png)}, \"at\": [{x}, {y}], \"bind\": \"root\" }}"); list.Add(new { name = u, image = png, at = new[] { x, y }, size = new[] { b[2], b[3] }, hidden = l.Hidden });
+            }
+            if (!keep) File.WriteAllText(rigPath, $"{{\n  \"skel2d\": 1,\n  \"canvas\": [{W}, {H}],\n  \"images\": \"layers\",\n  \"bones\": {{\n    \"root\": {{ \"at\": [{W / 2}, {H}] }}\n  }},\n  \"layers\": [\n{string.Join(",\n", rows)}\n  ]\n}}\n");
+            Out(new { rig = rigPath, rigWritten = !keep, canvas = new[] { W, H }, emptyLayersSkipped = empty, layersBackToFront = list }); return 0;
+        }
+        static string Quote(string s) { var b = new StringBuilder(); Write(b, s, 0); return b.ToString(); }
+
+        static int Info(string path)
+        {
+            Load(path);
+            Out(new
+            {
+                canvas = new[] { rig.Width, rig.Height },
+                bones = rig.Bones.Where(b => b.Chain == null).Select(b => new { name = b.Name, parent = b.Parent < 0 ? null : rig.Bones[b.Parent].Name, channels = string.Join(" ", Rig.BoneChannels.Take(b.Volume == null ? 5 : 7)) }),
+                chains = rig.Chains.Select(c => new { name = c.Name, parent = rig.Bones[rig.Bones[c.First].Parent].Name, bones = c.Count, length = MathF.Round(c.Length), channels = "rot" }),
+                layers = rig.Layers.Select(l => new { name = l.Name, at = new[] { l.X, l.Y }, size = new[] { l.W, l.H }, vertices = l.Count, boundTo = string.Join(" ", Bound(l)), clip = l.Clip < 0 ? null : rig.Layers[l.Clip].Name }),
+                ik = InfoIk(),
+                skins = InfoSkins(),
+                warps = rig.Warps,
+                controls = rig.Controls.Where(c => !c.Name.Contains('.')).Select(c => new { name = c.Name, range = new[] { c.Min, c.Max } }),
+                clips = rig.Clips.Values.Select(c => new { name = c.Name, length = c.Length, loop = c.Loop, tracks = string.Join(" ", c.Tracks.Select(t => t.Name)) })
+            });
+            return 0;
+        }
+        static IEnumerable<string> Bound(Layer l) { var s = new List<string>(); for (int i = 0; i < 4 * l.Count; i++) if (l.Weight[i] > 0.001f) { var b = rig.Bones[l.BoneIx[i]]; string n = b.Chain?.Name ?? b.Name; if (!s.Contains(n)) s.Add(n); } return s; }
+
+        static int Check(string path)
+        {
+            Load(path, false); var issues = rig.Issues.ToList();
+            void Add(string at, string m, string hint = null) => issues.Add(new Issue { Level = "warning", Path = at, Message = m, Hint = hint });
+            if (rig.Ok)
+            {
+                var bound = new HashSet<string>(rig.Layers.SelectMany(Bound));
+                foreach (var c in rig.Chains) if (!bound.Contains(c.Name)) Add("chains." + c.Name, "no layer is bound to this chain");
+                CheckIk((a, m, h) => Add(a, m, h)); CheckSkins((a, m, h) => Add(a, m, h));
+                foreach (var l in rig.Layers)
+                {
+                    var p = Pic(l.Image); int L = 0, R = 0, T = 0, B = 0;
+                    for (int y = 0; y < p.H; y++) { if (l.X <= 0 && p.Px[4 * y * p.W + 3] > 128) L++; if (l.X + p.W >= rig.Width && p.Px[4 * (y * p.W + p.W - 1) + 3] > 128) R++; }
+                    for (int x = 0; x < p.W; x++) { if (l.Y <= 0 && p.Px[4 * x + 3] > 128) T++; if (l.Y + p.H >= rig.Height && p.Px[4 * ((p.H - 1) * p.W + x) + 3] > 128) B++; }
+                    // a long straight run of opaque pixels along the layer's own box means the picture was cut there
+                    for (int y = 0, n = 0, m = 0; y < p.H; y++) { if (p.Px[4 * y * p.W + 3] > 200) n++; if (p.Px[4 * (y * p.W + p.W - 1) + 3] > 200) m++; if (y == p.H - 1) { if (n > Math.Max(24, p.H / 8)) L = Math.Max(L, n); if (m > Math.Max(24, p.H / 8)) R = Math.Max(R, m); } }
+                    var e = new List<string>(); if (L > 8) e.Add($"left (x={l.X})"); if (R > 8) e.Add($"right (x={l.X + p.W})"); if (T > 8) e.Add($"top (y={l.Y})"); if (B > 8) e.Add($"bottom (y={l.Y + p.H})");
+                    if (e.Count > 0) Add("layers." + l.Name, "the picture is cut off straight at its " + string.Join(", ", e), "keep these edges outside the frame, or they show when the layer moves");
+                }
+                foreach (var c in rig.Controls.Where(c => !c.Name.Contains('.')))
+                    foreach (var v in new[] { c.Min, c.Max })
+                    {
+                        if (v == 0) continue; var s = new Skel(rig); s.Set(c.Name, v); s.Settle(); Folds(s, $"controls.{c.Name}", $"at {v}", Add);
+                    }
+                foreach (var c in rig.Clips.Values)
+                {
+                    var s = new Skel(rig); s.Play(c.Name); s.Settle(); var first = Points(s, Tracked(null)); int n = 24; bool told = false;
+                    for (int f = 1; f <= n; f++) { for (float left = c.Length / n; left > 0; left -= 0.1f) s.Update(Math.Min(0.1f, left)); if (!told) told = Folds(s, $"clips.{c.Name}", $"at {c.Length * f / n:0.##}s", Add); }
+                    if (!c.Loop) continue; var last = Points(s, Tracked(null)); float worst = 0; for (int i = 0; i < first.Length; i++) worst = Math.Max(worst, Dist(first[i], last[i]));
+                    if (worst > 0.5f) Add($"clips.{c.Name}", $"the loop does not close: {worst:0.0}px apart", "springs may need more damping");
+                }
+            }
+            Out(new { ok = rig.Ok, errors = issues.Count(i => i.Level == "error"), warnings = issues.Count(i => i.Level != "error"), issues = issues.Select(Show) });
+            return rig.Ok ? 0 : 1;
+        }
+        static bool Folds(Skel s, string at, string when, Action<string, string, string> add)
+        {
+            bool any = false;
+            foreach (var l in rig.Layers)
+            {
+                if (l.Warps.Count > 0) continue; var v = s.Vertices(l); int bad = 0; float wx = 0, wy = 0;
+                for (int t = 0; t < l.Tris.Length; t += 3)
+                {
+                    int a = l.Tris[t], b = l.Tris[t + 1], c = l.Tris[t + 2];
+                    float A(float[] p) => (p[2 * b] - p[2 * a]) * (p[2 * c + 1] - p[2 * a + 1]) - (p[2 * b + 1] - p[2 * a + 1]) * (p[2 * c] - p[2 * a]);
+                    float r = A(v) / A(l.Rest); if (r < 0.15f || r > 4) { bad++; wx = l.Rest[2 * a]; wy = l.Rest[2 * a + 1]; }
+                }
+                if (bad == 0) continue; any = true; add(at, $"layer \"{l.Name}\" folds or tears {when}: {bad} triangles, near ({wx:0}, {wy:0})", "use a wider fade, smaller angles or fewer chain bones");
+            }
+            return any;
+        }
+
+        static int ViewCmd(string path)
+        {
+            Load(path); var s = Posed(false); s.Settle(Num("t", 0, 0, 3600)); var v = Frame(0); var p = raster.Draw(s, v, Bg());
+            var show = List("show"); if (show != null) Overlay(p, s, v, show);
+            Out(new { image = Save(p, "view.png"), size = new[] { p.W, p.H } }); return 0;
+        }
+        static readonly uint[] Hue = { 0xE6194B, 0x3CB44B, 0x0082C8, 0xF58231, 0x911EB4, 0x008080, 0xF032E6, 0x808000, 0x9A6324, 0x000080 };
+        static void Overlay(Picture p, Skel s, View v, string[] show)
+        {
+            foreach (var x in show) if (!new[] { "bones", "names", "grid", "mesh", "volume", "ik" }.Contains(x)) throw new Fail($"--show: unknown overlay \"{x}\". use bones, names, grid, mesh, volume, ik");
+            var pen = new Pen(p); float X(float x) => (x - v.X) * v.Scale; float Y(float y) => (y - v.Y) * v.Scale;
+            if (show.Contains("grid"))
+            {
+                float step = new float[] { 10, 20, 50, 100, 200, 500 }.First(q => q * v.Scale >= 55 || q == 500);
+                for (float x = MathF.Ceiling(v.X / step) * step; x < v.X + v.W; x += step) { pen.Line(X(x), 0, X(x), p.H, 0x0060FF, 1, 0.45f); pen.Text(X(x) + 3, 2, x.ToString(), 0xFFFFFF, 1); }
+                for (float y = MathF.Ceiling(v.Y / step) * step; y < v.Y + v.H; y += step) { pen.Line(0, Y(y), p.W, Y(y), 0x0060FF, 1, 0.45f); pen.Text(2, Y(y) + 3, y.ToString(), 0xFFFFFF, 1); }
+            }
+            if (show.Contains("mesh"))
+                foreach (var l in rig.Layers.Where(l => l.Count > 0 && (raster.Only == null || raster.Only.Contains(l.Name)) && (raster.Hide == null || !raster.Hide.Contains(l.Name))))
+                { var q = s.Vertices(l); for (int t = 0; t < l.Tris.Length; t += 3) for (int e = 0; e < 3; e++) { int a = l.Tris[t + e], b = l.Tris[t + (e + 1) % 3]; if (a < b) pen.Line(X(q[2 * a]), Y(q[2 * a + 1]), X(q[2 * b]), Y(q[2 * b + 1]), Hue[l.Index % Hue.Length], 0.6f, 0.6f); } }
+            if (show.Contains("volume"))
+                foreach (var b in rig.Bones.Where(b => b.Volume != null))
+                    for (int i = 0; i < 48; i++) { float a0 = i * MathF.PI / 24, a1 = (i + 1) * MathF.PI / 24; var m = s.World[b.Index]; float x0 = b.Volume.Cx + b.Volume.Rx * MathF.Cos(a0), y0 = b.Volume.Cy + b.Volume.Ry * MathF.Sin(a0), x1 = b.Volume.Cx + b.Volume.Rx * MathF.Cos(a1), y1 = b.Volume.Cy + b.Volume.Ry * MathF.Sin(a1); pen.Line(X(m.X(x0, y0)), Y(m.Y(x0, y0)), X(m.X(x1, y1)), Y(m.Y(x1, y1)), 0x00A0A0, 2); }
+            if (show.Contains("ik")) OverlayIk(pen, s, X, Y);
+            if (show.Contains("bones") || show.Contains("names"))
+            {
+                int hue = 0; string last = null;
+                foreach (var b in rig.Bones)
+                {
+                    string g = b.Chain?.Name ?? b.Name; if (g != last) { hue++; last = g; } uint c = Hue[hue % Hue.Length];
+                    s.BonePoint(b.Index, b.X, b.Y, out var x0, out var y0); s.BonePoint(b.Index, b.TipX, b.TipY, out var x1, out var y1);
+                    pen.Line(X(x0), Y(y0), X(x1), Y(y1), 0xFFFFFF, 5, 0.8f); pen.Line(X(x0), Y(y0), X(x1), Y(y1), c, 2.5f); pen.Circle(X(x0), Y(y0), 4.5f, c);
+                    if (show.Contains("names") && b.Link == 0) pen.Text(X(x0) + 7, Y(y0) - 6, g, c, 2, 0xFFFFFF);
+                }
+            }
+        }
+
+        static int Range(string path)
+        {
+            Load(path); var only = List("only"); var names = only ?? rig.Controls.Where(c => !c.Name.Contains('.')).Select(c => c.Name).ToArray(); if (names.Length == 0) throw new Fail("the rig has no controls; use --only channel,channel");
+            var rows = new List<(string n, float[] v)>();
+            foreach (var n in names)
+            {
+                if (!rig.Targets.TryGetValue(n, out int t)) throw new Fail($"nothing named \"{n}\". {Names.Hint(n, rig.Targets.Keys)}");
+                float lo = -10, hi = 10; if (t >= rig.ChannelCount && !n.Contains('.')) { var c = rig.Controls[t - rig.ChannelCount]; lo = c.Min; hi = c.Max; } else if (rig.Warps.Contains(n)) { lo = 0; hi = 1; } else if (n.EndsWith(".sx") || n.EndsWith(".sy")) { lo = -0.1f; hi = 0.1f; } else if (n.EndsWith(".alpha")) { lo = -1; hi = 0; } else if (n == "wind") { lo = -1; hi = 1; }
+                rows.Add((n, lo < 0 && hi > 0 ? new[] { lo, lo / 2, 0, hi / 2, hi } : new[] { lo, lo + (hi - lo) * .25f, (lo + hi) / 2, lo + (hi - lo) * .75f, hi }));
+            }
+            var v = Frame(300); int w = v.PxW, h = v.PxH; var sheet = new Picture(w * 5 + 24, (h + 24) * rows.Count); var pen = new Pen(sheet); pen.Fill(0x303030);
+            for (int r = 0; r < rows.Count; r++) for (int i = 0; i < 5; i++)
+                { var s = Posed(false); s.Set(rows[r].n, rows[r].v[i]); s.Settle(); pen.Paste(raster.Draw(s, v, Bg()), i * (w + 6), r * (h + 24) + 20); pen.Text(i * (w + 6) + 4, r * (h + 24) + 4, $"{rows[r].n} = {rows[r].v[i]:0.##}", 0xFFFFFF, 2); }
+            Out(new { image = Save(sheet, "range.png"), size = new[] { sheet.W, sheet.H }, rows = rows.Select(r => new { name = r.n, values = r.v }) }); return 0;
+        }
+
+        static int Sheet(string path)
+        {
+            Load(path); var s = Posed(true); var c = rig.Clips[s.Playing]; int n = (int)Num("frames", 12, 1, 200); var v = Frame(300); int w = v.PxW, h = v.PxH;
+            int cols = Math.Min(n, Math.Max(1, (int)MathF.Round(MathF.Sqrt(n * 1.6f * h / w)))), rows = (n + cols - 1) / cols; var sheet = new Picture(cols * (w + 6) - 6, rows * (h + 22)); var pen = new Pen(sheet); pen.Fill(0x303030); s.Settle();
+            for (int i = 0; i < n; i++) { if (i > 0) Run(s, c.Length / n); int x = i % cols * (w + 6), y = i / cols * (h + 22); pen.Paste(raster.Draw(s, v, Bg()), x, y + 18); pen.Text(x + 4, y + 3, $"{c.Length * i / n:0.00}s", 0xFFFFFF, 2); }
+            Out(new { image = Save(sheet, "sheet.png"), size = new[] { sheet.W, sheet.H }, columns = cols }); return 0;
+        }
+        static void Run(Skel s, float seconds) { int k = Math.Max(1, (int)MathF.Ceiling(seconds / 0.05f)); for (int i = 0; i < k; i++) s.Update(seconds / k); }
+
+        // ---- trace ----
+        static List<(string name, int bone, float x, float y)> Tracked(string[] only)
+        {
+            var r = new List<(string, int, float, float)>();
+            foreach (var b in rig.Bones)
+            {
+                if (b.Chain != null && b.Link != b.Chain.Count - 1) continue; string n = b.Chain?.Name ?? b.Name;
+                if (only != null && !only.Contains(n)) continue; r.Add((n, b.Index, b.TipX, b.TipY));
+            }
+            if (only != null) foreach (var o in only) if (!r.Any(q => q.Item1 == o)) throw new Fail($"--points: no bone or chain named \"{o}\""); return r;
+        }
+        static float[][] Points(Skel s, List<(string name, int bone, float x, float y)> t) => t.Select(q => { s.BonePoint(q.bone, q.x, q.y, out var x, out var y); return new[] { x, y }; }).ToArray();
+        static float Dist(float[] a, float[] b) => MathF.Sqrt((a[0] - b[0]) * (a[0] - b[0]) + (a[1] - b[1]) * (a[1] - b[1]));
+
+        static int Trace(string path)
+        {
+            Load(path); var s = Posed(true); var c = rig.Clips[s.Playing]; var pts = Tracked(List("points")); int n = Math.Max(2, (int)MathF.Round(c.Length * 60)); float gain = Num("gain", 4, 0.1f, 100), dt = c.Length / n;
+            s.Settle(); var v = Frame(720); var still = raster.Draw(s, v, Bg()); var P = new List<float[][]> { Points(s, pts) }; for (int f = 0; f < n; f++) { s.Update(dt); P.Add(Points(s, pts)); }
+            int w = still.W, gh = 46; var o = new Picture(w, still.H + pts.Count * gh); var pen = new Pen(o); pen.Fill(0xFFFFFF); pen.Paste(still, 0, 0); for (int y = 0; y < still.H; y++) for (int x = 0; x < w; x++) { int q = 4 * (y * w + x); for (int k = 0; k < 3; k++) o.Px[q + k] = (byte)(255 - (255 - o.Px[q + k]) / 3); }
+            var rows = new List<object>(); var ch = new Dictionary<string, float[]>();
+            for (int i = 0; i < pts.Count; i++)
+            {
+                uint col = Hue[i % Hue.Length]; var xs = P.Select(p => p[i][0]).ToArray(); var ys = P.Select(p => p[i][1]).ToArray(); float mx = xs.Average(), my = ys.Average(), sp = 0, ac = 0;
+                for (int f = 1; f <= n; f++) { sp = Math.Max(sp, Dist(P[f][i], P[f - 1][i]) / dt); if (f < n) { float ax = (xs[f + 1] - 2 * xs[f] + xs[f - 1]) / dt / dt, ay = (ys[f + 1] - 2 * ys[f] + ys[f - 1]) / dt / dt; ac = Math.Max(ac, MathF.Sqrt(ax * ax + ay * ay)); } }
+                for (int f = 1; f <= n; f++) pen.Line((mx + gain * (xs[f - 1] - mx) - v.X) * v.Scale, (my + gain * (ys[f - 1] - my) - v.Y) * v.Scale, (mx + gain * (xs[f] - mx) - v.X) * v.Scale, (my + gain * (ys[f] - my) - v.Y) * v.Scale, col, 2);
+                float y0 = still.H + i * gh + gh / 2f, amp = Math.Max(1, Math.Max(xs.Max() - xs.Min(), ys.Max() - ys.Min())) / 2; pen.Line(0, still.H + i * gh, w, still.H + i * gh, 0xCCCCCC, 1);
+                float cx = (xs.Max() + xs.Min()) / 2, cy = (ys.Max() + ys.Min()) / 2; for (int f = 1; f <= n; f++) { float a = 150 + (w - 155f) * (f - 1) / n, b = 150 + (w - 155f) * f / n; pen.Line(a, y0 + (ys[f - 1] - cy) / amp * 18, b, y0 + (ys[f] - cy) / amp * 18, 0xB0B0B0, 1.5f); pen.Line(a, y0 + (xs[f - 1] - cx) / amp * 18, b, y0 + (xs[f] - cx) / amp * 18, col, 2); }
+                pen.Text(4, y0 - 14, pts[i].name, col, 2, 0xFFFFFF); pen.Text(4, y0 + 6, $"x {xs.Max() - xs.Min():0.0}  y {ys.Max() - ys.Min():0.0} px", 0x555555, 1, 0xFFFFFF);
+                rows.Add(new { name = pts[i].name, moveX = R(xs.Max() - xs.Min()), moveY = R(ys.Max() - ys.Min()), peakSpeed = R(sp), peakAccel = R(ac), seam = c.Loop ? R(Dist(P[0][i], P[n][i])) : (float?)null });
+            }
+            Out(new { clip = c.Name, length = c.Length, units = "canvas px, seconds", note = $"paths are drawn {gain}x larger; graphs: colour = x, grey = y, each scaled to fit", image = Save(o, "trace.png"), points = rows }); return 0;
+        }
+        static float R(float f) => MathF.Round(f * 100) / 100;
+
+        static int Video(string path)
+        {
+            Load(path); var s = Posed(true); var c = rig.Clips[s.Playing]; string o = Opt("o", c.Name + ".mp4"); float fps = Num("fps", 30, 1, 240); int loops = (int)Num("loops", 1, 1, 100), n = (int)MathF.Round(c.Length * fps) * loops;
+            bool folder = o.EndsWith("/") || Path.GetExtension(o) == "", webm = o.EndsWith(".webm"); var v = Frame(0); int w = v.PxW, h = v.PxH; var bg = opt.ContainsKey("bg") || !(folder || webm) ? Bg() : null;
+            if (!folder) { w += w & 1; h += h & 1; v.W = w / v.Scale; v.H = h / v.Scale; }
+            s.Settle(); Process ff = null; var dir = Path.GetDirectoryName(Path.GetFullPath(o)); Directory.CreateDirectory(dir);
+            if (!folder)
+            {
+                var a = new ProcessStartInfo("ffmpeg") { RedirectStandardInput = true, RedirectStandardError = true, UseShellExecute = false };
+                foreach (var x in $"-v error -y -f rawvideo -pix_fmt rgba -s {w}x{h} -r {fps} -i - -an".Split(' ')) a.ArgumentList.Add(x);
+                foreach (var x in (webm ? "-c:v libvpx-vp9 -pix_fmt yuva420p -crf 20 -b:v 0" : "-c:v libx264 -pix_fmt yuv420p -crf 14 -preset slow -movflags +faststart").Split(' ')) a.ArgumentList.Add(x); a.ArgumentList.Add(o);
+                try { ff = Process.Start(a); } catch (System.ComponentModel.Win32Exception) { throw new Fail("ffmpeg is not installed; use -o folder/ to write PNG frames instead"); }
+            }
+            var err = ff?.StandardError.ReadToEndAsync();
+            try { for (int f = 0; f < n; f++) { var p = raster.Draw(s, v, bg); if (folder) Png.Write(Path.Combine(o, $"{f:0000}.png"), p); else ff.StandardInput.BaseStream.Write(p.Px, 0, p.Px.Length); s.Update(1 / fps); } ff?.StandardInput.Close(); }
+            catch (IOException) when (ff != null) { }
+            if (ff != null) { ff.WaitForExit(); if (ff.ExitCode != 0) throw new Fail("ffmpeg failed: " + err.Result.Trim()); }
+            Out(new { output = o, frames = n, fps, size = new[] { w, h } }); return 0;
+        }
+
+        // ---- JSON output ----
+        static void Out(object o) { var b = new StringBuilder(); Write(b, o, 0); Console.WriteLine(b); }
+        static void Write(StringBuilder b, object o, int ind)
+        {
+            switch (o)
+            {
+                case null: b.Append("null"); return;
+                case bool v: b.Append(v ? "true" : "false"); return;
+                case string s: b.Append('"'); foreach (char c in s) { if (c == '"' || c == '\\') b.Append('\\').Append(c); else if (c == '\n') b.Append("\\n"); else if (c < 32) b.Append($"\\u{(int)c:x4}"); else b.Append(c); } b.Append('"'); return;
+                case float f: b.Append(f.ToString("0.###")); return;
+                case IFormattable n: b.Append(n.ToString(null, CultureInfo.InvariantCulture)); return;
+                case System.Collections.IEnumerable e:
+                    var items = e.Cast<object>().ToList(); bool flat = items.All(x => x == null || x is string || x is float || x is int); string pad = new string(' ', ind + 2);
+                    b.Append('['); for (int i = 0; i < items.Count; i++) { if (i > 0) b.Append(flat ? ", " : ","); if (!flat) b.Append('\n').Append(pad); Write(b, items[i], ind + 2); } if (!flat) b.Append('\n').Append(' ', ind); b.Append(']'); return;
+            }
+            var ps = o.GetType().GetProperties(); bool top = ind == 0; string q = new string(' ', ind + 2); b.Append('{');
+            for (int i = 0; i < ps.Length; i++) { if (i > 0) b.Append(top ? "," : ", "); if (top) b.Append('\n').Append(q); b.Append('"').Append(ps[i].Name).Append("\": "); Write(b, ps[i].GetValue(o), ind + 2); }
+            if (top) b.Append('\n'); b.Append('}');
+        }
+    }
+}

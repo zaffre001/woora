@@ -1,0 +1,63 @@
+{
+  "skel2d": 1,
+  "canvas": [400, 520],
+  "images": "layers",
+  "notes": "Foot planting with ik. The feet hang from root and the body from hips, so the body can move while the feet stay. The sole is at y = 480. R is the near leg, L the far one; the figure looks to the right.",
+
+  "bones": {
+    "root":   { "at": [200, 480], "tip": [200, 440] },
+    "hips":   { "parent": "root", "at": [200, 282], "tip": [200, 150] },
+    "head":   { "parent": "hips", "at": [202, 136], "tip": [204, 30] },
+    "thighR": { "parent": "hips", "at": [200, 282], "tip": [213.7, 372] },
+    "shinR":  { "parent": "thighR", "at": [213.7, 372], "tip": [184, 458] },
+    "thighL": { "parent": "hips", "at": [200, 282], "tip": [231.6, 367.3] },
+    "shinL":  { "parent": "thighL", "at": [231.6, 367.3], "tip": [224, 458] },
+    // the targets: each foot turns around its ankle
+    "footR":  { "parent": "root", "at": [184, 458], "tip": [226, 476] },
+    "footL":  { "parent": "root", "at": [224, 458], "tip": [266, 476] }
+  },
+
+  "ik": {
+    "legR": { "bones": ["thighR", "shinR"], "target": "footR", "soft": 4 },
+    "legL": { "bones": ["thighL", "shinL"], "target": "footL", "soft": 4 }
+  },
+
+  "layers": [
+    { "name": "thigh L", "image": "thigh_L.png", "at": [176, 258], "bind": "thighL" },
+    { "name": "shin L", "image": "shin_L.png", "at": [211, 353], "bind": "shinL" },
+    { "name": "foot L", "image": "foot_L.png", "at": [202, 444], "bind": "footL" },
+    { "name": "thigh R", "image": "thigh_R.png", "at": [176, 258], "bind": "thighR" },
+    { "name": "shin R", "image": "shin_R.png", "at": [171, 358], "bind": "shinR" },
+    { "name": "foot R", "image": "foot_R.png", "at": [162, 444], "bind": "footR" },
+    { "name": "body", "image": "body.png", "at": [148, 128], "bind": "hips" },
+    { "name": "head", "image": "head.png", "at": [144, 17], "bind": "head" }
+  ],
+
+  "clips": {
+    // only the hips move; the legs follow so that the feet stay
+    "bob": {
+      "length": 2.4,
+      "tracks": {
+        "hips.y": { "base": 9.5, "wave": [[7, 2, 0]] },
+        "hips.x": { "wave": [[8, 1, 0]] },
+        "hips.rot": { "wave": [[2.5, 1, 0.08]] }
+      }
+    },
+    // walking on the spot: the foot slides back flat on the ground, rolls over its toe, and swings forward.
+    // The far foot does the same half a cycle later
+    "step": {
+      "length": 1.2,
+      "tracks": {
+        "hips.y": { "base": 3, "wave": [[3.5, 2, 0.15]] },
+        "hips.x": { "wave": [[1.5, 2, 0.4]] },
+        "hips.rot": { "base": 2.5, "wave": [[1, 2, 0.1]] },
+        "footR.x": { "base": 22, "keys": [[0, 40], [0.22, 14.5], [0.44, -11], [0.52, -18], [0.6, -22], [0.72, -20], [0.9, 14], [1.1, 45]] },
+        "footR.y": { "keys": [[0, -2.5], [0.07, 0], [0.44, 0], [0.52, -4], [0.6, -11], [0.72, -21], [0.86, -29], [1.1, -9]] },
+        "footR.rot": { "keys": [[0, -14], [0.09, 0], [0.44, 0], [0.52, 6], [0.6, 17], [0.72, 40], [0.9, 22], [1.1, -16]] },
+        "footL.x": { "base": -18, "delay": 0.6, "keys": [[0, 40], [0.22, 14.5], [0.44, -11], [0.52, -18], [0.6, -22], [0.72, -20], [0.9, 14], [1.1, 45]] },
+        "footL.y": { "delay": 0.6, "keys": [[0, -2.5], [0.07, 0], [0.44, 0], [0.52, -4], [0.6, -11], [0.72, -21], [0.86, -29], [1.1, -9]] },
+        "footL.rot": { "delay": 0.6, "keys": [[0, -14], [0.09, 0], [0.44, 0], [0.52, 6], [0.6, 17], [0.72, 40], [0.9, 22], [1.1, -16]] }
+      }
+    }
+  }
+}
