@@ -12,7 +12,7 @@ A runtime that moves a layered 2D picture with bones. Its purpose is to let **an
 4. **Every channel is the original picture at 0.** Scale 0.01 is 1% larger; alpha -1 is hidden.
 5. **Loops close by construction.** Waves only take whole cycles, keys are interpolated periodically, and physics runs ahead until it has settled.
 6. **There is one core.** The headless renderer and Unity use the same C# source. The core does not depend on `UnityEngine`.
-7. **Results are deterministic.** Physics runs at a fixed 120 Hz, and the same input gives the same output.
+7. **Results are deterministic.** Physics runs at a fixed 120 Hz, and the same input gives the same output. Between operating systems, the last digits of sines and cosines can differ, which shifts a few pixels by an invisible amount.
 8. **Errors say how to fix them.** They give the place (a JSON path), the reason and similar names. An unknown key is an error, not ignored.
 
 ## 2. File format
