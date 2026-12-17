@@ -11,7 +11,7 @@ namespace Woora
     /// Shows a woora rig as one mesh, so a figure with a one-page atlas is one draw call. The origin is the bottom centre of the canvas.
     /// </summary>
     [ExecuteAlways, DisallowMultipleComponent, RequireComponent(typeof(SortingGroup), typeof(MeshFilter), typeof(MeshRenderer))]
-    public sealed class SkelPlayer : MonoBehaviour
+    public sealed partial class SkelPlayer : MonoBehaviour
     {
         [Serializable] public struct Outfit { public string group; [Tooltip("Empty or none: wear nothing.")] public string option; }
         [Serializable] public struct Expression { public string face, group; }
@@ -67,11 +67,12 @@ namespace Woora
         internal Skel Running => skel;
 
         // Clip.xy: this point in the picture that clips, x = -1 for none, and 8 more for a layer that adds. Clip.zw: 0..1 over the clipped picture's own mesh.
+        // A layer seen outside another has Glow.a below 1: a half, or 0 if it adds. Then Clip.xy may lie anywhere, and Clip.zw is 0..1 over the picture that clips.
         [StructLayout(LayoutKind.Sequential)] struct Vertex { public Vector3 Pos; public Color32 Color; public Vector2 Uv; public Vector4 Clip; public Color32 Glow; }
-        /// <summary>Part of the mesh: the triangles of Shape, showing the picture of Paint. They differ only for a clipped layer.</summary>
-        struct Piece { public Layer Shape, Paint; public int Start; }
+        /// <summary>Part of the mesh: the triangles of Shape, showing the picture of Paint. They differ only for a clipped layer. Hole: what the shader cuts out of it, or null.</summary>
+        struct Piece { public Layer Shape, Paint, Hole; public int Start; }
         struct Run { public Material Mat; public int First, Count; }
-        enum Use { Draw, MaskOn, Masked, MaskOff }
+        enum Use { Draw, MaskOn, Masked, MaskOff, Outside } const int Uses = 5;
         enum Mix { Plain, Light, Multiply, Screen }            // Light: normal and add in one material, for a figure that has add. Any other keeps Plain
 
         Skel skel; Atlas sheet; Mesh mesh; bool stale, arranged, light; Vector3 last; float angle; int side; // where the object was, and how it was turned, when skel was last told
@@ -92,10 +93,15 @@ namespace Woora
 
         void Clear()
         {
+            Release(); if (skel != null) { skel.Event -= Heard; skel.Ended -= Done; } // it may be in the middle of telling
+            skel = null;
+        }
+        /// <summary>Gives back what Lay has made.</summary>
+        void Release()
+        {
             if (mesh != null) { GetComponent<MeshFilter>().sharedMesh = null; Kill(mesh); }
             foreach (var k in held) if (--pool[k].Uses == 0) { Kill(pool[k].Mat); pool.Remove(k); }
-            if (skel != null) { skel.Event -= Heard; skel.Ended -= Done; } // it may be in the middle of telling
-            held.Clear(); mesh = null; skel = null;
+            held.Clear(); mesh = null;
         }
         static void Kill(UnityEngine.Object o) { if (Application.isPlaying) Destroy(o); else DestroyImmediate(o); }
 
@@ -105,29 +111,28 @@ namespace Woora
             if (atlas == null) { Debug.LogError($"{name}: SkelPlayer needs an atlas. Select {rig.name}.json and use Assets > Woora > Make Prefab", this); return; }
             sheet = Atlas.Load(atlas.text); var r = sheet.LoadRig(rig.text);
             foreach (var i in r.Issues) if (i.Level == "error") Debug.LogError($"{rig.name}: {i}", this); else Debug.LogWarning($"{rig.name}: {i}", this);
-            for (int i = 0; i < sheet.Pages.Count; i++)
-            {
-                var t = i < pages.Length ? pages[i] : null; var p = sheet.Pages[i]; if (t != null && Mathf.Abs(t.width * p.H / (float)(t.height * p.W) - 1) < 0.01f) continue;
-                Debug.LogError($"{name}: page {i} should be {p.Image}, {p.W}x{p.H}" + (t == null ? "" : $", but {t.name} is {t.width}x{t.height}. Pack the atlas again"), this); return;
-            }
-            if (!r.Ok) return;
+            string misfit = Misfit(sheet, pages); if (misfit != null) { Debug.LogError($"{name}: {misfit}", this); return; }
+            if (!r.Ok) return; r = Again(r);
             var s = new Skel(r); if (!string.IsNullOrEmpty(clip)) try { s.Play(clip); } catch (ArgumentException e) { Debug.LogError($"{name}: {e.Message}", this); }
             foreach (var o in outfits) try { s.Wear(o.group, string.IsNullOrEmpty(o.option) ? null : o.option); } catch (ArgumentException e) { Debug.LogError($"{name}: {e.Message}", this); }
             foreach (var f in faces) if (!string.IsNullOrEmpty(f.face)) try { s.Face(f.face, string.IsNullOrEmpty(f.group) ? null : f.group, 0); } catch (ArgumentException e) { Debug.LogError($"{name}: {e.Message}", this); }
             last = transform.position; angle = 0; side = 0; Turn(s); s.Settle();
-
-            int n = r.Layers.Count, nv = 0, nt = 0; drawable = new bool[n]; easy = new bool[n]; shown = new bool[n];
+            Lay(r); skel = s; s.Event += Heard; s.Ended += Done; Draw();
+        }
+        /// <summary>Makes the mesh and all that has the size of a rig.</summary>
+        void Lay(Rig r)
+        {
+            Release(); int n = r.Layers.Count, nv = 0, nt = 0; drawable = new bool[n]; easy = new bool[n]; shown = new bool[n];
             foreach (var l in r.Layers)
             {
                 var m = l.Clip < 0 ? null : r.Layers[l.Clip]; drawable[l.Index] = l.Count > 0 && (m == null || m.Count > 0); if (!drawable[l.Index]) continue;
-                easy[l.Index] = m != null && Rigid(r, l) && PageOf(l) == PageOf(m); nv += l.Count + (m == null ? 0 : m.Count); nt += l.Tris.Length + (m == null ? 0 : m.Tris.Length);
+                easy[l.Index] = m != null && Rigid(r, l.Outside ? m : l) && PageOf(l) == PageOf(m); nv += l.Count + (m == null ? 0 : m.Count); nt += l.Tris.Length + (m == null ? 0 : m.Tris.Length);
             }
-            verts = new Vertex[nv]; tris = new int[nt]; pieces = new Piece[2 * n]; runs = new Run[3 * n]; lists = new Material[3 * n + 1][]; mats = new Material[16 * sheet.Pages.Count]; arranged = false; light = r.Layers.Exists(l => l.Blend == Blend.Add);
+            verts = new Vertex[nv]; tris = new int[nt]; pieces = new Piece[2 * n]; runs = new Run[3 * n]; lists = new Material[3 * n + 1][]; mats = new Material[4 * Uses * sheet.Pages.Count]; arranged = false; light = r.Layers.Exists(l => l.Blend == Blend.Add);
             mesh = new Mesh { name = rig.name, hideFlags = HideFlags.HideAndDontSave, indexFormat = nv > 65535 ? IndexFormat.UInt32 : IndexFormat.UInt16 };
             mesh.MarkDynamic(); mesh.SetVertexBufferParams(nv, Format); mesh.SetVertexBufferData(verts, 0, 0, nv); // Unity reads the buffer before the first Draw fills it
             if (isActiveAndEnabled) GetComponent<MeshFilter>().sharedMesh = mesh; // built while it is off, it is shown once it is on
             var show = GetComponent<MeshRenderer>(); show.shadowCastingMode = ShadowCastingMode.Off; show.receiveShadows = false; show.lightProbeUsage = LightProbeUsage.Off; show.reflectionProbeUsage = ReflectionProbeUsage.Off;
-            skel = s; s.Event += Heard; s.Ended += Done; Draw();
         }
         int PageOf(Layer l) => sheet.Images[l.Image].Page;
         /// <summary>Moves with one bone and never bends, so one matrix says where any point falls in the picture.</summary>
@@ -143,12 +148,12 @@ namespace Woora
         static readonly Dictionary<(Shader, Texture2D, Use, Mix), Shared> pool = new Dictionary<(Shader, Texture2D, Use, Mix), Shared>();
         Material Mat(int page, Use use, Mix mix = Mix.Plain)
         {
-            int i = 16 * page + 4 * (int)mix + (int)use; if (mats[i] != null) return mats[i];
-            var k = (shader != null ? shader : Shader.Find("Woora/Layer"), pages[page], use, mix);
+            int i = Uses * (4 * page + (int)mix) + (int)use; if (mats[i] != null) return mats[i];
+            var k = (shader != null ? shader : Shader.Find("Woora/Layer"), textures[page], use, mix);
             if (!pool.TryGetValue(k, out var p))
             {
-                p = pool[k] = new Shared { Mat = new Material(k.Item1) { name = pages[page].name, mainTexture = pages[page], hideFlags = HideFlags.HideAndDontSave } };
-                if (use == Use.Masked) p.Mat.SetFloat("_StencilComp", (float)CompareFunction.Equal);
+                p = pool[k] = new Shared { Mat = new Material(k.Item1) { name = textures[page].name, mainTexture = textures[page], hideFlags = HideFlags.HideAndDontSave } };
+                if (use == Use.Masked || use == Use.Outside) p.Mat.SetFloat("_StencilComp", (float)(use == Use.Masked ? CompareFunction.Equal : CompareFunction.NotEqual));
                 if (use == Use.MaskOn || use == Use.MaskOff) { p.Mat.EnableKeyword("SKEL_MASK"); p.Mat.SetFloat("_ColorMask", 0); p.Mat.SetFloat("_StencilOp", (float)(use == Use.MaskOn ? StencilOp.Replace : StencilOp.Zero)); }
                 if (mix != Mix.Plain)
                 {
@@ -174,6 +179,7 @@ namespace Woora
                 var l = skel.Rig.Layers[order[i]]; if (!shown[l.Index]) continue; var m = l.Clip < 0 ? null : skel.Rig.Layers[l.Clip];
                 // A clipped layer is drawn on the mesh of the layer that clips it, and the shader multiplies the two alphas.
                 // That needs a rigid layer on the same page. Any other gets a stencil mask, with a harder edge and three more draw calls.
+                // A layer seen outside another keeps its own mesh, since it reaches past the other one, and there it is the other one that must be rigid.
                 int want = m == null || easy[l.Index] ? -1 : m.Index;
                 if (mask != want)
                 {
@@ -181,7 +187,7 @@ namespace Woora
                     if (want >= 0) { Add(m, m, Use.MaskOn); off = runs[runCount - 1]; off.Mat = Mat(PageOf(m), Use.MaskOff); }
                     mask = want;
                 }
-                if (want >= 0) Add(l, l, Use.Masked); else Add(m ?? l, l, Use.Draw);
+                if (want >= 0) Add(l, l, l.Outside ? Use.Outside : Use.Masked); else if (l.Outside) Add(l, l, Use.Draw, m); else Add(m ?? l, l, Use.Draw);
             }
             if (mask >= 0) runs[runCount++] = off;
             mesh.subMeshCount = runCount; var list = lists[runCount] ?? (lists[runCount] = new Material[runCount]);
@@ -189,9 +195,9 @@ namespace Woora
             GetComponent<MeshRenderer>().sharedMaterials = list;
         }
 
-        void Add(Layer shape, Layer paint, Use use)
+        void Add(Layer shape, Layer paint, Use use, Layer hole = null)
         {
-            var mat = Mat(PageOf(paint), use, use == Use.MaskOn ? Mix.Plain : MixOf(paint)); float add = paint.Blend == Blend.Add ? 8 : 0; pieces[pieceCount++] = new Piece { Shape = shape, Paint = paint, Start = vertCount };
+            var mat = Mat(PageOf(paint), use, use == Use.MaskOn ? Mix.Plain : MixOf(paint)); float add = paint.Blend == Blend.Add ? 8 : 0; pieces[pieceCount++] = new Piece { Shape = shape, Paint = paint, Hole = hole, Start = vertCount };
             if (runCount > 0 && runs[runCount - 1].Mat == mat && use != Use.MaskOn) runs[runCount - 1].Count += shape.Tris.Length;
             else runs[runCount++] = new Run { Mat = mat, First = triCount, Count = shape.Tris.Length };
             for (int i = 0; i < shape.Tris.Length; i++) tris[triCount++] = shape.Tris[i] + vertCount;
@@ -239,27 +245,28 @@ namespace Woora
             for (int i = 0; i < pieceCount; i++)
             {
                 var p = pieces[i]; var from = skel.Vertices(p.Shape); int n = p.Shape.Count; var c = tint; c.a *= skel.Alpha(p.Paint); skel.Colors(p.Paint, out float cr, out float cg, out float cb, out float gr, out float gg, out float gb);
-                Color32 glow = new Color(gr * c.r, gg * c.g, gb * c.b, 1); c.r *= cr; c.g *= cg; c.b *= cb; Color32 color = c;
+                Color32 glow = new Color(gr * c.r, gg * c.g, gb * c.b, p.Hole == null ? 1 : p.Paint.Blend == Blend.Add ? 0 : 0.5f); c.r *= cr; c.g *= cg; c.b *= cb; Color32 color = c;
                 for (int j = 0; j < n; j++)
                 {
                     float x = (from[2 * j] - cx) * k, y = (h - from[2 * j + 1]) * k; ref var v = ref verts[p.Start + j]; v.Pos.x = x; v.Pos.y = y; v.Color = color; v.Glow = glow;
                     if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y;
                 }
-                if (p.Shape != p.Paint) Project(p, from, n);
+                if (p.Shape != p.Paint || p.Hole != null) Project(p, from, n);
             }
             mesh.SetVertexBufferData(verts, 0, 0, vertCount, 0, MeshUpdateFlags.DontRecalculateBounds | MeshUpdateFlags.DontValidateIndices);
             var b = new Bounds(); if (vertCount > 0) b.SetMinMax(new Vector3(x0, y0), new Vector3(x1, y1)); mesh.bounds = b;
         }
 
-        /// <summary>For each corner of the clipping mesh, where it falls in the clipped picture: back through the matrix of that layer's bone.</summary>
+        /// <summary>For each corner of the clipping mesh, where it falls in the clipped picture: back through the matrix of that layer's bone. With a hole, for each corner of the layer, where it falls in the picture of the hole.</summary>
         void Project(Piece p, float[] from, int n)
         {
-            var l = p.Paint; var m = skel.World[l.BoneIx[0]]; if (skel.Motion(l, out var o)) m = new Mat { A = m.A * o.A + m.C * o.B, B = m.B * o.A + m.D * o.B, C = m.A * o.C + m.C * o.D, D = m.B * o.C + m.D * o.D, Tx = m.X(o.Tx, o.Ty), Ty = m.Y(o.Tx, o.Ty) }; float det = m.A * m.D - m.B * m.C; var e = sheet.Images[l.Image]; var page = sheet.Pages[e.Page];
+            var l = p.Hole ?? p.Paint; var m = skel.World[l.BoneIx[0]]; if (skel.Motion(l, out var o)) m = new Mat { A = m.A * o.A + m.C * o.B, B = m.B * o.A + m.D * o.B, C = m.A * o.C + m.C * o.D, D = m.B * o.C + m.D * o.D, Tx = m.X(o.Tx, o.Ty), Ty = m.Y(o.Tx, o.Ty) }; float det = m.A * m.D - m.B * m.C; var e = sheet.Images[l.Image]; var page = sheet.Pages[e.Page];
             float q = Mathf.Abs(det) < 1e-9f ? 0 : 1 / det, pw = 1f / page.W, ph = 1f / page.H, sw = 1f / (l.W + 2), sh = 1f / (l.H + 2); // a layer's mesh reaches one pixel past its picture
             for (int j = 0; j < n; j++)
             {
                 float x = from[2 * j] - m.Tx, y = from[2 * j + 1] - m.Ty, u = (m.D * x - m.C * y) * q - l.X, w = (m.A * y - m.B * x) * q - l.Y; ref var v = ref verts[p.Start + j];
-                v.Uv.x = (e.X + u) * pw; v.Uv.y = 1 - (e.Y + w) * ph; v.Clip.z = q == 0 ? -1 : (u + 1) * sw; v.Clip.w = (w + 1) * sh;
+                var at = new Vector2((e.X + u) * pw, 1 - (e.Y + w) * ph); if (p.Hole == null) v.Uv = at; else { v.Clip.x = at.x; v.Clip.y = at.y; }
+                v.Clip.z = q == 0 ? -1 : (u + 1) * sw; v.Clip.w = (w + 1) * sh;
             }
         }
     }

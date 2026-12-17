@@ -8,8 +8,8 @@ namespace Woora
     public class Skin
     {
         public string Name; public int[] Show = new int[0], Hide = new int[0]; // layer indices
-        /// <summary>What moves only while such an option is worn. With: bones, helpers, and chains by their first link. Limbs: places in Rig.Iks.</summary>
-        public int[] With = new int[0], Limbs = new int[0];
+        /// <summary>What moves only while such an option is worn. With: bones, helpers, and chains by their first link. Limbs: places in Rig.Iks. Paths: places in Rig.Paths.</summary>
+        public int[] With = new int[0], Limbs = new int[0], Paths = new int[0];
     }
     public class SkinGroup { public string Name; public int Default = -1; public List<Skin> Options = new List<Skin>(); } // Default -1: nothing
 
@@ -60,20 +60,21 @@ namespace Woora
         /// <summary>Bones, helpers, chains and limbs share one set of names, so one list is enough for all of them.</summary>
         void Bring(Skin o, Node list)
         {
-            var bones = new List<int>(); var limbs = new List<int>(); void Add(List<int> to, int i) { if (!to.Contains(i)) to.Add(i); }
+            var bones = new List<int>(); var limbs = new List<int>(); var paths = new List<int>(); void Add(List<int> to, int i) { if (!to.Contains(i)) to.Add(i); }
             foreach (var item in list.Items())
             {
-                string s = item.Str(); if (s == null) { if (!item.Exists) item.Error("a name is required: a bone, helper, chain or IK limb"); continue; }
-                int i = Bones.FindIndex(x => x.Name == s), k = Iks.FindIndex(x => x.Name == s); var ch = Chains.Find(x => x.Name == s);
+                string s = item.Str(); if (s == null) { if (!item.Exists) item.Error("a name is required: a bone, helper, chain, IK limb or path"); continue; }
+                int i = Bones.FindIndex(x => x.Name == s), k = Iks.FindIndex(x => x.Name == s), way = Paths.FindIndex(x => x.Name == s); var ch = Chains.Find(x => x.Name == s);
                 if (ch != null) Add(bones, ch.First);
                 else if (k >= 0) Add(limbs, k);
+                else if (way >= 0) Add(paths, way);
                 else if (i >= 0 && Bones[i].Chain != null) item.Error($"\"{s}\" is one link of the chain \"{Bones[i].Chain.Name}\"", $"name the whole chain: \"{Bones[i].Chain.Name}\"");
                 else if (i >= 0) Add(bones, i);
                 else if (names.TryGetValue(s, out var at) && at.Exists) continue; // a chain that is broken and has said so itself
-                else item.Error($"no bone, helper, chain or IK limb named \"{s}\"", Layers.Exists(x => x.Name == s) ? "it is a layer: list it under show"
-                    : Names.Hint(s, Bones.Where(x => x.Chain == null).Select(x => x.Name).Concat(Chains.Select(x => x.Name)).Concat(Iks.Select(x => x.Name))));
+                else item.Error($"no bone, helper, chain, IK limb or path named \"{s}\"", Layers.Exists(x => x.Name == s) ? "it is a layer: list it under show"
+                    : Names.Hint(s, Bones.Where(x => x.Chain == null).Select(x => x.Name).Concat(Chains.Select(x => x.Name)).Concat(Iks.Select(x => x.Name)).Concat(Paths.Select(x => x.Name))));
             }
-            o.With = bones.ToArray(); o.Limbs = limbs.ToArray();
+            o.With = bones.ToArray(); o.Limbs = limbs.ToArray(); o.Paths = paths.ToArray();
         }
 
         int[] LayerSet(Node list)

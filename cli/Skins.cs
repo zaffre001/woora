@@ -33,26 +33,28 @@ namespace Woora.Cli
             FaceOption(s);
         }
 
-        // ---- what an option brings: a number below the count of bones is a bone, helper or the first link of a chain, the rest are limbs ----
+        // ---- what an option brings: a number below the count of bones is a bone, helper or the first link of a chain, then come the limbs, then the paths ----
 
-        static IEnumerable<int> Brought(Rig r, Skin o) => o.With.Concat(o.Limbs.Select(k => r.Bones.Count + k));
-        static bool Brings(Rig r, Skin o, int t) => t < r.Bones.Count ? Array.IndexOf(o.With, t) >= 0 : Array.IndexOf(o.Limbs, t - r.Bones.Count) >= 0;
+        static IEnumerable<int> Brought(Rig r, Skin o) => o.With.Concat(o.Limbs.Select(k => r.Bones.Count + k)).Concat(o.Paths.Select(k => r.Bones.Count + r.Iks.Count + k));
+        /// <summary>The path that such a number stands for, or null.</summary>
+        static BonePath PathOf(Rig r, int t) => t < r.Bones.Count + r.Iks.Count ? null : r.Paths[t - r.Bones.Count - r.Iks.Count];
+        static bool Brings(Rig r, Skin o, int t) => PathOf(r, t) is BonePath p ? Array.IndexOf(o.Paths, p.Index) >= 0 : t < r.Bones.Count ? Array.IndexOf(o.With, t) >= 0 : Array.IndexOf(o.Limbs, t - r.Bones.Count) >= 0;
         static bool Brings(Rig r) => r.SkinGroups.Any(g => g.Options.Any(o => Brought(r, o).Any()));
-        static string NameOf(Rig r, int t) => t >= r.Bones.Count ? r.Iks[t - r.Bones.Count].Name : r.Bones[t].Chain?.Name ?? r.Bones[t].Name;
+        static string NameOf(Rig r, int t) => PathOf(r, t) is BonePath p ? p.Name : t >= r.Bones.Count ? r.Iks[t - r.Bones.Count].Name : r.Bones[t].Chain?.Name ?? r.Bones[t].Name;
 
         /// <summary>Everything some option brings that has to be on for this to move: itself and what it hangs from.</summary>
         static List<int> Above(Rig r, int t)
         {
             var l = new List<int>(); void Up(int b) { for (; b >= 0; b = r.Bones[b].Parent) Add(b); } void Add(int x) { if (!l.Contains(x) && r.SkinGroups.Any(g => g.Options.Any(o => Brings(r, o, x)))) l.Add(x); }
-            if (t < r.Bones.Count) Up(t); else { Add(t); var k = r.Iks[t - r.Bones.Count]; Up(k.First); Up(k.Second); }
+            if (PathOf(r, t) is BonePath p) { Add(t); foreach (int b in p.Bones) Up(b); } else if (t < r.Bones.Count) Up(t); else { Add(t); var k = r.Iks[t - r.Bones.Count]; Up(k.First); Up(k.Second); }
             return l;
         }
 
         /// <summary>Which bones move when this does: what hangs from it, the helpers that follow it and the limbs that reach for it.</summary>
         static bool[] Stirs(Rig r, int t)
         {
-            var m = new bool[r.Bones.Count]; int limb = t - m.Length;
-            foreach (int i in r.Order) { var b = r.Bones[i]; m[i] = i == t || limb >= 0 && (i == r.Iks[limb].First || i == r.Iks[limb].Second) || b.Parent >= 0 && m[b.Parent] || b.Helper != null && b.Helper.Needs.Any(k => m[k]) || b.Ik != null && m[b.Ik.Target]; }
+            var m = new bool[r.Bones.Count]; var path = PathOf(r, t); int limb = path != null ? -1 : t - m.Length;
+            foreach (int i in r.Order) { var b = r.Bones[i]; m[i] = i == t || limb >= 0 && (i == r.Iks[limb].First || i == r.Iks[limb].Second) || b.Parent >= 0 && m[b.Parent] || b.Helper != null && b.Helper.Needs.Any(k => m[k]) || b.Ik != null && m[b.Ik.Target] || b.Path != null && (b.Path == path || b.Path.Needs.Any(k => m[k])); }
             return m;
         }
 
@@ -66,9 +68,9 @@ namespace Woora.Cli
         static void MustMove(Skel s, string name, string option)
         {
             int dot = name.IndexOf('.'); if (dot >= 0) { if (name.EndsWith(".alpha")) return; name = name.Substring(0, dot); }
-            int t = rig.Bones.FindIndex(b => b.Name == name || b.Chain?.Name == name), k = rig.Iks.FindIndex(x => x.Name == name);
-            if (k >= 0 ? s.Active(rig.Iks[k]) : t < 0 || s.Active(rig.Bones[t])) return;
-            var need = Above(rig, k >= 0 ? rig.Bones.Count + k : t).Select(a => (Func<Skin, bool>)(o => Brings(rig, o, a))).ToArray();
+            int t = rig.Bones.FindIndex(b => b.Name == name || b.Chain?.Name == name), k = rig.Iks.FindIndex(x => x.Name == name), way = rig.Paths.FindIndex(x => x.Name == name);
+            if (way >= 0 ? s.Active(rig.Paths[way]) : k >= 0 ? s.Active(rig.Iks[k]) : t < 0 || s.Active(rig.Bones[t])) return;
+            var need = Above(rig, way >= 0 ? rig.Bones.Count + rig.Iks.Count + way : k >= 0 ? rig.Bones.Count + k : t).Select(a => (Func<Skin, bool>)(o => Brings(rig, o, a))).ToArray();
             var fit = Outfit(rig.SkinGroups, rig.SkinGroups.Select(g => g.Options.Append(Bare).ToList()).ToList(), o => true, need); string wear = fit == null ? "" : Wearing(rig.SkinGroups, fit);
             throw new Fail($"{option}: \"{name}\" does not move in this outfit" + (fit == null ? "" : wear == "" ? "; it does in the default outfit" : $"; it does with --wear {wear}"));
         }
@@ -108,6 +110,7 @@ namespace Woora.Cli
                 if (OnlyWorn(m)) { var b = Outfit(groups, choices, o => !Hides(o, l) && !Shows(o, m), shows, any); if (alone == null || b != null && Changes(groups, b) < Changes(groups, alone)) alone = b; }
                 if (alone == null) continue;
                 string wear = Wearing(groups, alone);
+                if (l.Outside) { add("layers." + l.Name, $"the layer keeps the hole in the shape of \"{m.Name}\" while that layer is hidden: {(wear == "" ? "in the default outfit" : "with " + wear)}", "show and hide the two together, and a copy without the clip instead"); continue; }
                 add("layers." + l.Name, $"the layer is visible while \"{m.Name}\", which it clips to, is hidden: {(wear == "" ? "in the default outfit" : "with " + wear)}", "show and hide the two together");
             }
 
@@ -133,7 +136,7 @@ namespace Woora.Cli
         {
             matters = (g, o) => false; if (!Brings(rig)) return; var groups = rig.SkinGroups;
             var shares = rig.Layers.Select(l => { var d = new Dictionary<int, float>(); for (int i = 0; i < 4 * l.Count; i++) if (l.Weight[i] > 0.001f) { d.TryGetValue(l.BoneIx[i], out var w); d[l.BoneIx[i]] = w + l.Weight[i] / l.Count; } return d; }).ToList();
-            var above = Enumerable.Range(0, rig.Bones.Count + rig.Iks.Count).Select(t => Above(rig, t)).ToList();
+            var above = Enumerable.Range(0, rig.Bones.Count + rig.Iks.Count + rig.Paths.Count).Select(t => Above(rig, t)).ToList();
 
             foreach (var l in rig.Layers)
             {

@@ -12,16 +12,16 @@ namespace Woora
         [Tooltip("A name under points in rig.json.")] public string point = "";
         [Tooltip("Turn along with the point. Off: only the place.")] public bool followRotation = true;
 
-        Skel skel; string named; AttachPoint found;            // what found was looked up for
+        Rig rig; string named; AttachPoint found;            // what found was looked up for
 
         void Reset() { player = GetComponentInParent<SkelPlayer>(); }
         void OnEnable() { if (player == null) player = GetComponentInParent<SkelPlayer>(); named = null; LateUpdate(); }
         void LateUpdate()
         {
             var s = player == null ? null : player.Running; if (s == null || string.IsNullOrEmpty(point)) return;
-            if (s != skel || named != point)
+            if (s.Rig != rig || named != point)
             {
-                skel = s; named = point; found = null;
+                rig = s.Rig; named = point; found = null;
                 if (player.transform.IsChildOf(transform)) { Debug.LogError($"{name}: this object carries the figure, so it cannot follow a point of it", this); return; }
                 try { found = s.Rig.FindPoint(point); } catch (ArgumentException e) { Debug.LogError($"{name}: {e.Message}", this); } // once, not every frame
             }

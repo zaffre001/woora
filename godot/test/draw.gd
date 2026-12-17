@@ -24,6 +24,7 @@ func run():
 		var made := show_figure(words[1], want.get_size()); var figure = made[0]
 		figure.clip = option(words, "--clip")
 		if figure.clip != "": figure.play(figure.clip, 0)
+		if "--with" in words: figure.add_outfit("res://test/rigs/%s/outfit.json" % option(words, "--with").get_base_dir().get_file())
 		for pair in option(words, "--set").split(",", false): figure.set_control(pair.get_slice("=", 0), pair.get_slice("=", 1).to_float())
 		figure.settle(option(words, "--t").to_float())
 		var got: Image = await picture(made[1]); got.save_png("res://test/rigs/%s.got.png" % words[0])

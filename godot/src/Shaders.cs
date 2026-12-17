@@ -8,18 +8,18 @@ namespace Woora.Godot
 
     static class Shaders
     {
-        // CUSTOM0.xy: this point in the picture that clips, or x = -1 for none. z: what is added to the colour, as one number 0xrrggbb. w: 1 marks a layer that covers nothing (add, and the light of screen).
+        // CUSTOM0.xy: this point in the picture that clips, or x = -1 for none. z: what is added to the colour, as one number 0xrrggbb. w: 1 marks a layer that covers nothing (add, and the light of screen), and 2 more one that is seen outside of the picture that clips.
         // CUSTOM1: what the colour is multiplied with. COLOR: the modulate of the node and of those above it.
         const string Body = @"
 uniform sampler2D clip_page : filter_linear_mipmap;
-varying flat vec4 tint; varying flat vec4 glow; varying flat vec4 shade; varying vec2 hole;
+varying flat vec4 tint; varying flat vec4 glow; varying flat vec4 shade; varying flat float away; varying vec2 hole;
 void vertex() {
-	shade = COLOR; tint = CUSTOM1; hole = CUSTOM0.xy;
-	glow = vec4(floor(CUSTOM0.z / 65536.0), floor(mod(CUSTOM0.z, 65536.0) / 256.0), mod(CUSTOM0.z, 256.0), 255.0 * CUSTOM0.w) / 255.0;
+	shade = COLOR; tint = CUSTOM1; hole = CUSTOM0.xy; away = step(1.5, CUSTOM0.w);
+	glow = vec4(floor(CUSTOM0.z / 65536.0), floor(mod(CUSTOM0.z, 65536.0) / 256.0), mod(CUSTOM0.z, 256.0), 255.0 * (CUSTOM0.w - 2.0 * away)) / 255.0;
 }
 void fragment() {
 	vec4 c = texture(TEXTURE, UV); float mask = textureGrad(clip_page, hole, dFdx(hole), dFdy(hole)).a;
-	if (hole.x > -0.5) c.a *= mask;
+	if (hole.x > -0.5) c.a *= away > 0.5 ? 1.0 - mask : mask;
 	c.rgb = clamp(c.rgb * tint.rgb + glow.rgb, 0.0, 1.0) * shade.rgb; c.a *= tint.a * shade.a;
 	";
         static readonly string[] ends =

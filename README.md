@@ -20,6 +20,7 @@ There is no editor for people. The same C# core draws on the command line and pl
 - **IK, eyelid warps, shapes, outfits and texture atlases.** Limbs can lengthen to reach, and outfits can bring their own bones and cloth.
 - **Mouths that open and shut as drawn.** The lips bend between two lines and keep their thickness, and the tongue is uncovered, not squashed.
 - **Grids in grids, and keys for colours.** Lattices bend an area and can sit in one another. Keys move, turn, scale, slant and tint any layer, with the easings of tween libraries.
+- **Paths, holes and clothes from another file.** Bones follow a curve, a layer can be cut away where another one is, and a game can load a new outfit from a file of its own while the figure plays.
 - **Plays in the browser.** The same core as WebAssembly, about 1 MB to download, drawn with WebGL 2. The demo follows your face with the webcam.
 - **Ready for a game.** Play clips on top of each other, hear events, change the drawing order, ask what was hit and attach things to a hand.
 - **Deterministic.** Physics runs at a fixed 120 Hz; the same input gives the same output.

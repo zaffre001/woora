@@ -22,7 +22,7 @@ namespace Woora.Cli
             foreach (var h in rig.Helpers)
             {
                 var b = rig.Bones[h.Bone]; if (bound.Contains(b.Name)) continue;
-                if (rig.Bones.Any(x => x.Parent == h.Bone || x.Ik != null && x.Ik.Target == h.Bone) || rig.Helpers.Any(x => x.Needs.Contains(h.Bone))) continue; // others compute from it
+                if (rig.Bones.Any(x => x.Parent == h.Bone || x.Ik != null && x.Ik.Target == h.Bone) || rig.Helpers.Any(x => x.Needs.Contains(h.Bone)) || rig.Paths.Any(x => x.Needs.Contains(h.Bone))) continue; // others compute from it
                 add("helpers." + b.Name, "no layer is bound to this helper and no bone uses it", "add it to the zones of a layer");
             }
         }

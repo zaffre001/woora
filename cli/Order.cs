@@ -18,7 +18,7 @@ namespace Woora.Cli
                     var o = c.Order[k].Layers; string at = $"clips.{c.Name}.order[{k}]";
                     if (k > 0 && o.SequenceEqual(c.Order[k - 1].Layers)) { add(at, "the key changes nothing: the order is the same as from the key before it", "each key starts again from the rig's order"); continue; }
                     foreach (var l in rig.Layers)
-                        if (l.Clip >= 0 && l.Index > l.Clip && Array.IndexOf(o, l.Index) < Array.IndexOf(o, l.Clip)) // in the rig it is in front
+                        if (l.Clip >= 0 && !l.Outside && l.Index > l.Clip && Array.IndexOf(o, l.Index) < Array.IndexOf(o, l.Clip)) // in the rig it is in front. Outside of it, nothing is covered
                             add(at, $"layer \"{l.Name}\" is now behind \"{rig.Layers[l.Clip].Name}\", which it clips to, and is covered by it", "move the two together");
                 }
         }
