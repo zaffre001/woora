@@ -38,7 +38,10 @@ namespace Woora.Tests
             f.Set("l.alpha", -0.25f); f.Update(0.02f); Ok("adds to the channel", Math.Abs(f.Alpha(l) - 0.25f) < 1e-5f);
             f = Fig(Square, Bind, Controls + "{'by':'c','keys':[{'at':1,'set':{'l.alpha':-1}}]}}"); f.Set("c", 1); f.Update(0); Ok("only channels", f.Alpha(f.Rig.Layers[0]) == 0);
 
+            f = Fig(Square, Bind, ",'shapes':{'s':{'vertices':{'l':[0,0,4,-6,0,0,0,0]}}}"); f.Set("s", 0.5f); f.Update(0); Ok("a shape, vertex by vertex", f.Vertices(f.Rig.Layers[0])[2] == 202 && f.Vertices(f.Rig.Layers[0])[3] == 97);
+
             // mistakes
+            Wrong("a shape with too few", "shapes.s.vertices.l", "4 vertices", Square, Bind, ",'shapes':{'s':{'vertices':{'l':[0,0]}}}");
             void Wrong(string what, string path, string says, string mesh, string layer = "", string rest = "") { var i = Read(mesh, layer, rest).Issues; Ok(what, i.Any(x => x.Level == "error" && x.Path == path && x.Message.Contains(says)), string.Join(" | ", i)); }
             Wrong("no points", "layers[0].mesh.points", "required", "'triangles':[]", Bind + ",'at':[0,0]"); Wrong("no triangles", "layers[0].mesh.triangles", "required", "'points':[0,0],'uv':[0,0]", Bind); Wrong("odd", "layers[0].mesh.points", "pairs", "'points':[0,0,1],'uv':[0,0,1],'triangles':[]", Bind);
             Wrong("no such vertex", "layers[0].mesh.triangles", "no vertex 9", Square.Replace("0,2,3]", "0,2,9]"), Bind); Wrong("not threes", "layers[0].mesh.triangles", "three numbers", Square.Replace("0,2,3]", "0,2]"), Bind); Wrong("uv too short", "layers[0].mesh.uv", "8 numbers", Square.Replace("40,0,40,20", "40,0"), Bind);

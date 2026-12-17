@@ -79,13 +79,11 @@ namespace Woora
                     if (!Layers.Any(l => l.AlphaChannel == t || t >= l.MoveChannel && t < l.MoveChannel + MoveChannels.Length || t >= l.ColorChannel && t < l.ColorChannel + ColorChannels.Length)) f.Value.Error($"a form sets channels of layers only, and \"{f.Key}\" is not one", "use a control to drive it"); else Put(t, x);
                 }
                 void Put(int c, float v) { key.Set[c] = v; if (!channels.Contains(c)) channels.Add(c); }
-                k["set"].Done(); k.Done(); if (a == null) continue; key.A = a[0]; key.B = wide == 2 ? a[1] : 0;
-                if (key.A == 0 && key.B == 0) { at.Error("at 0 is the picture as drawn", "change the mesh, or give a value other than 0"); continue; }
-                var twin = keys.Find(o => o.A == key.A && o.B == key.B); if (twin != null) { at.Error($"{twin.At.Path} is for the same values"); continue; } keys.Add(key); InRange(at, a, form, wide);
+                k["set"].Done(); k.Done(); if (a == null) continue; key.Put(a);
+                if (key.Zero) { at.Error("at 0 is the picture as drawn", "change the mesh, or give a value other than 0"); continue; }
+                var twin = keys.Find(key.Same); if (twin != null) { at.Error($"{twin.At.Path} is for the same values"); continue; } keys.Add(key); InRange(at, a, form, wide);
             }
-            n.Done(); float[] Stops(Func<FormKey, float> of) => keys.Select(of).Append(0).Distinct().OrderBy(v => v).ToArray();
-            form.Stops = new[] { Stops(k => k.A), Stops(k => k.B) }; int nodes = form.Stops[0].Length * form.Stops[1].Length;
-            if (nodes > MaxFormNodes) n["keys"].Error($"{form.Stops[0].Length} x {form.Stops[1].Length} looks are too many", $"a form has up to {MaxFormNodes}, counting those that are put together from a row and a column");
+            n.Done(); Lay(form, keys, n["keys"], "a form"); int nodes = form.Count;
             if (Issues.Count(i => i.Level == "error") > errors || keys.Count == 0) return;
 
             form.Nodes = new FormNode[nodes]; form.PointNames = new string[0]; form.Points = new float[0][]; form.PointMoves = new float[nodes][]; form.Index = Forms.Count; Forms.Add(form);

@@ -59,7 +59,7 @@ namespace Woora
             foreach (var (b, at) in bones) if (!owner.TryAdd(Bones[b], name)) at.Error($"\"{Bones[b].Chain?.Name ?? Bones[b].Name}\" is in the lattice \"{owner[Bones[b]]}\" already", "put one lattice into the other with in"); else Bones[b].Lattice = g;
 
             // the looks: how far each handle goes
-            bool mirror = n["mirror"].Bool(false); var keys = new List<(float a, float b, float[] d, Node at, bool mirrored)>(); if (!n["keys"].Exists) n["keys"].Error("keys is required: how the handles move", "[{ \"at\": 1, \"move\": { \"0,0\": [12, 0], \"*,4\": [0, 5] } }, ...]");
+            bool mirror = n["mirror"].Bool(false); var keys = new List<FormKey>(); if (!n["keys"].Exists) n["keys"].Error("keys is required: how the handles move", "[{ \"at\": 1, \"move\": { \"0,0\": [12, 0], \"*,4\": [0, 5] } }, ...]");
             foreach (var k in n["keys"].Items())
             {
                 var at = ReadAt(k["at"], form, wide); var d = new float[2 * count]; if (!k["move"].Exists) k["move"].Error("move is required: { \"column,row\": [dx, dy] }");
@@ -69,28 +69,17 @@ namespace Woora
                     if (!ok) { m.Value.Error($"expected a handle \"column,row\" from \"0,0\" to \"{g.Cols},{g.Rows}\", got \"{m.Key}\"", "* is for all of them: \"2,*\" is a whole column"); continue; }
                     if (q != null) for (int i = 0; i < count; i++) if ((c < 0 || i % across == c) && (r < 0 || i / across == r)) { d[2 * i] += q[0]; d[2 * i + 1] += q[1]; }
                 }
-                k["move"].Done(); k.Done(); if (at == null) continue; float a = at[0], b = wide == 2 ? at[1] : 0;
-                if (a == 0 && b == 0) { k["at"].Error("at 0 is the picture as drawn", "change the picture, or give a value other than 0"); continue; }
-                int twin = keys.FindIndex(o => o.a == a && o.b == b); if (twin >= 0) { k["at"].Error($"{keys[twin].at.Path} is for the same values"); continue; }
-                keys.Add((a, b, d, k, false)); InRange(k["at"], at, form, wide);
+                k["move"].Done(); k.Done(); if (at == null) continue; var key = new FormKey { At = k, Moves = new[] { d } }; key.Put(at);
+                if (key.Zero) { k["at"].Error("at 0 is the picture as drawn", "change the picture, or give a value other than 0"); continue; }
+                var twin = keys.Find(key.Same); if (twin != null) { k["at"].Error($"{twin.At.Path} is for the same values"); continue; }
+                keys.Add(key); InRange(k["at"], at, form, wide);
             }
-            n.Done(); if (mirror) foreach (var k in keys.ToList()) if (k.a != 0 && !keys.Any(o => o.a == -k.a && o.b == k.b))
-                    { var d = new float[2 * count]; for (int i = 0; i < count; i++) { int from = i - i % across + g.Cols - i % across; d[2 * i] = -k.d[2 * from]; d[2 * i + 1] = k.d[2 * from + 1]; } keys.Add((-k.a, k.b, d, k.at, true)); }
-            form.Stops = new[] { keys.Select(k => k.a).Append(0).Distinct().OrderBy(v => v).ToArray(), keys.Select(k => k.b).Append(0).Distinct().OrderBy(v => v).ToArray() }; int cols = form.Stops[0].Length, rows = form.Stops[1].Length;
-            if (cols * rows > MaxFormNodes) n["keys"].Error($"{cols} x {rows} looks are too many", $"a lattice has up to {MaxFormNodes}, counting those that are put together from a row and a column");
-            if (Failed()) return null; if (keys.All(k => k.d.All(v => v == 0))) n["keys"].Warn("the lattice moves nothing: every dx and dy is 0");
+            n.Done(); if (mirror) foreach (var k in keys.ToList()) if (k.A != 0 && !keys.Any(o => o.A == -k.A && o.B == k.B && o.C == k.C))
+                    { var d = new float[2 * count]; var o = k.Moves[0]; for (int i = 0; i < count; i++) { int from = i - i % across + g.Cols - i % across; d[2 * i] = -o[2 * from]; d[2 * i + 1] = o[2 * from + 1]; } keys.Add(new FormKey { A = -k.A, B = k.B, C = k.C, Moves = new[] { d }, At = k.At, Mirrored = true }); }
+            Lay(form, keys, n["keys"], "a lattice");
+            if (Failed()) return null; if (keys.All(k => k.Moves[0].All(v => v == 0))) n["keys"].Warn("the lattice moves nothing: every dx and dy is 0");
 
-            float[] Edge(int axis, float v)
-            {
-                var on = keys.Where(k => axis == 0 ? k.b == 0 : k.a == 0).Select(k => (at: axis == 0 ? k.a : k.b, k.d)).Append((at: 0f, d: new float[2 * count])).OrderBy(k => k.at).ToList(); int i = on.FindLastIndex(k => k.at <= v);
-                if (i < 0) return on[0].d; if (i == on.Count - 1) return on[i].d; float u = (v - on[i].at) / (on[i + 1].at - on[i].at); return on[i].d.Zip(on[i + 1].d, (p, q) => p + u * (q - p)).ToArray();
-            }
-            form.Nodes = new FormNode[cols * rows]; var move = new float[cols * rows][];
-            for (int r = 0; r < rows; r++) for (int c = 0; c < cols; c++)
-                {
-                    float a = form.Stops[0][c], b = form.Stops[1][r]; int at = c + r * cols; if (a == 0 && b == 0) continue; int k = keys.FindIndex(q => q.a == a && q.b == b);
-                    form.Nodes[at] = k < 0 ? FormNode.Sum : keys[k].mirrored ? FormNode.Mirrored : FormNode.Written; move[at] = k >= 0 ? keys[k].d : Edge(0, a).Zip(Edge(1, b), (p, q) => p + q).ToArray();
-                }
+            form.Nodes = new FormNode[form.Count]; var move = Fill(form, keys, k => k.Moves[0], 2 * count);
             form.Lattice = g; g.Use = new FormUse { Form = form, At = Enumerable.Range(0, count).ToArray(), Move = move };
             form.PointNames = Enumerable.Range(0, count).Select(i => $"{i % across},{i / across}").ToArray(); form.Points = Enumerable.Range(0, count).Select(i => new[] { g.X + g.W * (i % across) / g.Cols, g.Y + g.H * (i / across) / g.Rows }).ToArray(); form.PointMoves = move;
             form.Index = Forms.Count; Forms.Add(form); g.Index = Lattices.Count; Lattices.Add(g);

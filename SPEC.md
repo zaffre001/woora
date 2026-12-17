@@ -112,6 +112,20 @@ The bones are named `lockR_1` to `lockR_5`. Bend one link with `lockR_2.rot`. Th
   - `{ "outside": "hat" }`: shown only outside it, such as hair that must not come through a hat, or a sleeve behind a half transparent glass. The alpha is multiplied by 1 - that of the other layer, so all of the layer is there where the other one does not reach or is empty.
   - Only the shape of the other layer counts, not whether it is seen: it cuts in the same way when it is hidden, not worn or faded by `.alpha`. So hair cut by a hat keeps the hole when the hat comes off. For that outfit, show a copy of the hair without the clip.
 - **cell**: shows one part of a sheet instead of the whole picture: `"grid": [4, 2], "cell": 5` or `"cell": [x, y, width, height]` (2.14).
+- **mesh** can also be written vertex by vertex, as a converter does with a mesh made in another program (`woora convert`). By hand it is hardly ever worth it.
+
+```jsonc
+{ "name": "leg", "image": "leg.png",
+  "mesh": {
+    "points": [100, 100, 200, 100, 200, 200],     // x, y of each vertex on the canvas, in the rest pose
+    "uv": [0, 0, 40, 0, 40, 20],                  // the place of each in the picture, in px of the picture. Left out: its place less "at"
+    "triangles": [0, 1, 2],                       // three vertices each, counted from 0
+    "bones": ["hip", "shin"],                     // these two in place of "bind"
+    "weights": [[0, 1], [0, 1], [0, 0.3, 1, 0.7]] // for each vertex [number in bones, share, ...], up to four bones
+  } }
+```
+
+  The picture may lie turned, stretched or mirrored in such a mesh, and `at` is needed only without `uv`. `check` does not look for folds in it. In Unity it is always clipped with the stencil (section 4).
 - **hidden**: for a second drawing of the same part. One drawing of an arm turns well by some 30 degrees. Folded much further it looks like a hose, and it can never point at the viewer. So draw the raised arm too, give it its own bones, mark it `hidden`, and change over with a control while the arm moves fast:
 
 ```jsonc
@@ -431,16 +445,18 @@ The name is the channel. 0 is the original picture and 1 the shape as written; b
 - It is an error if the vertex is farther away than one mesh cell, or if two entries mean the same vertex.
 - Changing `mesh` changes where the vertices are. Only single cells bend, so use `points` for smooth deformations.
 
+- For a layer with a written mesh (2.3) it can also be a plain list for all its vertices, in their order: `"vertices": { "leg": [0, 0, 4, -6, 0, 0] }`.
+
 `points` and `vertices` in one shape add up. Inside a volume, the depth of the original place is kept. `check` reports layers that fold or tear at 1.
 
-### 2.12 forms: a look for each value of one or two controls
+### 2.12 forms: a look for each value of one to three controls
 
 Writes how the picture looks at chosen values of a control, as with the key forms of Live2D. Between those values one look goes over into the next. Use it when every angle of a face should have its own outline, which the push by depth of `volume` cannot give.
 
 ```jsonc
 "forms": {
   "face look": {
-    "by": ["turn", "nod"],             // one or two controls or channels
+    "by": ["turn", "nod"],             // one to three controls or channels
     "layers": ["face", "nose", "mouth", "eyewhite L", "iris L"],   // layers that change together
     "bones": ["earring"],              // optional: bones and chains carried along by their pivot
     "points": { "chin": [841, 588], "cheekR": [781, 540], "cheekL": [901, 540], "nose": [841, 536] },
@@ -458,11 +474,22 @@ Writes how the picture looks at chosen values of a control, as with the key form
 - **points** name places of the picture. A key says how far each goes, in px from the picture as drawn. **A point that a key leaves out is held still.** Around the points the picture follows smoothly, as with the `points` of a shape (2.11).
 - 0 (or `[0, 0]`) is the picture as drawn and needs no key. With one control `at` may be a plain number.
 - The values in `at` make a grid. Inside a cell the four corners are mixed in proportion; past the last key the look stays. **A combination without a key is the sum of its row and its column**, so start with the keys on the two axes and add a corner only where the sum looks wrong.
-- A mirrored look gives way to a key written for the same values. The second control is never mirrored.
+- With three controls `at` has three numbers, and the looks fill a block instead of a sheet. A combination of two that has no key is the sum of the two. Where all three act without a key, what each two of them do together counts, also as it was written: `turn` + `nod`, plus `turn` + `tilt`, plus `nod` + `tilt`, less what each does alone. So write the keys of one, then of two, and those of all three only where that still looks wrong.
+- A mirrored look gives way to a key written for the same values. Only the first control is mirrored.
 - A control may have no channel of its own: `"turn": { "range": [-14, 14], "drive": {} }`. `by` also takes a channel such as `head.turn`, with its value after clips, controls and outfits.
 - `bones` moves a pivot by as much as the picture moves there, and all that hangs from it goes along, chains with their springs. A layer that hangs from a listed bone must not be in `layers` too, or it would move twice. Helpers and the bones of an IK limb cannot be listed.
 - Several forms, shapes and warps that move the same place add up. If the bone has a `volume`, its push is added on top. For full control leave the volume out, or give the layers `"depth": { "offset": 0, "dome": 0 }`.
-- Up to 256 points and 81 looks in one form. `woora forms` draws all looks on their grid, and `view --show forms` the points.
+- Up to 256 points and 81 looks in one form, or 343 with three controls (7 x 7 x 7). Each look is kept for every vertex, so use a third control only for layers where it changes what the other two do. `woora forms` draws all looks on their grid, sheet by sheet for a third control, and `view --show forms` the points.
+
+A key can also say where every single vertex of a written mesh (2.3) goes, and set channels of layers (2.16, and `.alpha`). Such a form has no `layers`, `points`, `bones`, `radius` and `mirror`:
+
+```jsonc
+"look": { "by": ["turn", "nod"], "keys": [
+  { "at": [14, 0], "vertices": { "leg": [0, 0, 4, -6, 0, 0] }, "set": { "leg.alpha": -0.5, "cheeks.color": "#ff9090" } }
+] }
+```
+
+`set` also works alone and for any layer. It is mixed between the looks like the vertices and is added to what clips and controls do, so a layer can fade in over a part of the range of a control.
 
 Physics can move a form too, in two ways.
 
@@ -479,7 +506,7 @@ Physics can move a form too, in two ways.
 - The stiff chain follows its parent and bends by `.rot`, so neither of these is a swing. Wind, gravity, inertia and `hang` are: a lock that hangs straight down from a head tilted by 10 swings by -10.
 - It is read from the pose after physics, as it is drawn. So `mix` -0.5 halves it, and it is 0 with `mix` -1, with physics Off, and while the chain is off in the current outfit. It is not the channel `bangs.swing`, which makes the chain swing more or less.
 - A form that reads a swing cannot list `bones`, as they are posed before the chain swings.
-- **spring**: `freq` (0.25 to 12 Hz, default 3) and `damping` (0 to 3, default 0.5) mean the same as in chains. Both values of `by` get the spring. Overshoot past the last key keeps the look of that key. Bones in `bones` lag along with the picture.
+- **spring**: `freq` (0.25 to 12 Hz, default 3) and `damping` (0 to 3, default 0.5) mean the same as in chains. Every value of `by` gets the spring. Overshoot past the last key keeps the look of that key. Bones in `bones` lag along with the picture.
 - `Settle` and `ResetPhysics` settle it as they do the springs of chains. With physics Hold it stays as far from the value as it is, and with Off it follows at once. Moving or turning the whole figure reaches it only through a chain that it reads, and a change of clothes does not set it off.
 - `woora forms` also tells how far the clips and shakes make each such chain swing. Write keys for angles that it reaches. To show a look it bends the chain by `.rot` to that angle.
 
@@ -578,7 +605,7 @@ A lattice lays a grid of handles over the picture. Moving handles bends everythi
 ```jsonc
 "lattices": {
   "head box": {
-    "by": "turn",                      // one or two controls or channels, as in forms
+    "by": "turn",                      // one to three controls or channels, as in forms
     "box": [700, 330, 280, 290],       // [x, y, width, height] in the picture
     "size": [4, 4],                    // cells across and down, 1 to 16. Default [4, 4], which has 5 x 5 handles
     "layers": ["face", "nose"],
@@ -597,7 +624,7 @@ A lattice lays a grid of handles over the picture. Moving handles bends everythi
 - A handle is `"column,row"`, counted from 0 at the top left. `*` is for all of them: `"0,*"` is the left edge, `"*,*"` the whole lattice. Moves that meet in one handle add up.
 - A layer is in one lattice, and through `in` in all those around it. The innermost bends first, and the next one takes each place from where it is by then. So the inner keys are written for the picture as drawn, whatever the outer one does.
 - Each handle goes exactly where it is told, and a smooth curve runs between them, without creases. What is even stays even: a stretch or a slant stays straight. Beyond the box everything moves as much as the nearest edge, so let the box hold its layers.
-- `by`, `spring`, missing combinations of two controls, and `{ "swing": chain }` work as in forms (2.12). Several looks on the same place: give each control a lattice of its own with the same `box` and put them into each other.
+- `by`, `spring`, missing combinations of controls, and `{ "swing": chain }` work as in forms (2.12). Several looks on the same place: give each control a lattice of its own with the same `box` and put them into each other.
 - A layer that hangs from a listed bone must not be listed too, also not in an inner lattice: it would move twice. A lattice that reads a swing cannot move bones.
 - Use forms to say where named places such as the chin go, and lattices to bend an area as a whole or in steps from large to small. Both may act on one layer: forms, shapes and warps first, then lattices.
 - `--show forms` draws the bent grid with the names of its handles, and `woora forms` every look. `check` warns when the mesh of a layer is too coarse for the cells.
@@ -868,7 +895,7 @@ $Hero.add_outfit("user://party/outfit.json")        # an outfit file (2.19). Giv
 - `cells` are the cells of the mesh grid that contain picture (one bit each, in hexadecimal). The first cell is the highest bit of the first digit. This lets Unity build the same mesh without reading the texture. When layers with different grids share a picture, it is packed once and the other grids go in `"layers": { "name": { "grid", "cells" } }`.
 - A cell of a sheet (2.14) is listed under a name of its own, such as `mouths.png/4x2/5` or `mouths.png/100,0,50,30`.
 - Visible layers are gathered in order into one mesh. With a one-page atlas, one figure is one draw call.
-- For `clip`, the mesh of the cutting layer carries the coordinates of the cut layer, and the shader multiplies the alpha. If the cut layer is on the same page, is fixed to a single bone without a volume and has no warp, shape, form, opening or lattice, it is cut as smoothly as in the command-line renderer. Otherwise it is cut with a stencil: the edge is hard and there are about four more draw calls. Give each iris its own bone.
+- For `clip`, the mesh of the cutting layer carries the coordinates of the cut layer, and the shader multiplies the alpha. If the cut layer is on the same page, is fixed to a single bone without a volume and has no written mesh, warp, shape, form, opening or lattice, it is cut as smoothly as in the command-line renderer. Otherwise it is cut with a stencil: the edge is hard and there are about four more draw calls. Give each iris its own bone.
 - For `"clip": { "outside": … }` it is the cutting layer that must be fixed to a single bone in this way, again on the same page; the cut layer may bend. Then the layer is drawn on its own mesh with smooth edges and costs no draw call. Otherwise the stencil is used, with the same hard edge and draw calls: it cuts where the alpha of the cutting layer is at least one half.
 - `blend`: `add` shares the draw call of the normal layers around it, so it costs nothing. `multiply` and `screen` need a blend state of their own: layers of the same mode that follow each other are one draw call, and the layers after them start another. One shadow in the middle of a figure makes three draw calls out of one, two shadows in a row still three.
 - With an opaque background and gamma colour space, Unity gives the same picture as the command line, to 1 step of 255. In linear colour space, Unity applies the same formulas to linear light, so half transparent edges, `add` and `screen` look a little different; this is so for `normal` too. In a transparent render texture, `screen` is as on the command line, but `multiply` and `add` do not change the alpha: where nothing is below, `multiply` draws nothing, and `add` leaves only light, which shows once the texture is drawn over something as premultiplied colour.
@@ -878,6 +905,7 @@ $Hero.add_outfit("user://party/outfit.json")        # an outfit file (2.19). Giv
 | Command | What it does |
 |---|---|
 | `woora import picture.psd -o folder` | writes the layers as PNG and a starter rig, and names what it could not take over (below) |
+| `woora convert hero.json -o folder` | turns Spine exports into rigs, a file or everything in a folder at once. Each figure gets a folder of its own (below) |
 | `woora review rig.json` | `check`, `range`, `sheet`, `trace` and `shake` in one go: one report and one picture |
 | `woora diff before.json after.json` | tells what looks or moves differently after an edit, and what does not |
 | `woora check rig.json` | reports format errors and rigging problems as JSON |
@@ -906,13 +934,20 @@ What `import` does with a PSD (8-bit RGB):
 
 The opacity of a folder is given to each layer in it, so where its layers overlap, more shows through than in the painting program. If `rig.json` is there already, only the PNGs are written: `clip` and `hidden` are then in the report alone.
 
+`convert` reads Spine JSON of 3.8 to 4.3 and `.skel` of 4.0 to 4.2, with the `.atlas` and its pictures beside it, or loose PNGs. It has been tried on real files of 4.2 only. One unit becomes one pixel, and the result is an ordinary rig that knows nothing of Spine. `lost` lists what could not be taken over, and `compared` gives how far the vertices are from the source, at most and on average, in pixels.
+
+- Bones, slot pictures, meshes, skins, clips, events, points and bounding boxes become their counterparts. A second bone named `... slant` appears where a bone is stretched along a slant, and shapes named `... mend` keep meshes in place.
+- IK, transform and path constraints are written into the clips as keys. The clips look the same, but a limb no longer reaches for its target in a game: add `ik` for that. Physics, sliders and picture sequences are left out.
+- Skins in folders (`hair/red`) become one group for each folder, others the group `skin`. Where two groups have the same part, the one with fewer parts wins. A full outfit that is worn by default is taken off with `none`.
+- A clip is marked `loop` when its last pose meets its first. Change it in the rig if it should play once.
+
 Every command that draws accepts `--wear outfit=casual,hat=none` and `--face smile`, or for each group `--face eyes=wink,mouth=smile`. `--show ik` marks limbs and targets, `--show paths` the curves, their points and the bones on them, `--show helpers` the helper joints and the bones they follow, `--show areas` the areas and points, `--show vertices` the mesh vertices, and `--show forms` the points of the forms. What is off in the current outfit is not drawn.
 
 `--with gown.json,hat.json` adds outfit files (2.19) to the rig, in this order, for every command that reads a rig. `check rig.json --with gown.json` finds the problems of the outfit together with its rig, and names those of the outfit `gown: ...`. `diff` adds them to both rigs.
 
 Commands that use a clip accept `--over wave,nod:add` for clips on lanes 1, 2 and so on. `view --hit 320,160` names the area at that place. `trace` and `info` give the times of events; `info` also gives the times of `order` keys and the `with` of each option, and for rigs that use them the cells of sheets and the faces.
 
-`review` is the quickest way to look at a whole rig. Its picture shows the rest pose, every control at both ends, each shape that no control moves, the corners of forms with two controls, every expression, the outermost looks of a swing, the peak of each shake and eight moments of every clip. The report has the issues of `check`, the points that move most in each clip, and for each chain the shake that moves it most. It looks at one outfit: choose it with `--wear`. `notWorn` names chains that move only in other clothes. Narrow it with `--clip idle,wave`. Use the single commands to look closer.
+`review` is the quickest way to look at a whole rig. Its picture shows the rest pose, every control at both ends, each shape that no control moves, the corners of forms with two or three controls, every expression, the outermost looks of a swing, the peak of each shake and eight moments of every clip. The report has the issues of `check`, the points that move most in each clip, and for each chain the shake that moves it most. It looks at one outfit: choose it with `--wear`. `notWorn` names chains that move only in other clothes. Narrow it with `--clip idle,wave`. Use the single commands to look closer.
 
 `diff` compares two rigs with the same canvas at rest, with every control at both ends, in every outfit, with every expression, and at 24 moments of every clip. Controls, clips and shakes are also tried in the clothes that have a `with`. The same rig always moves the same way, so every difference comes from the edit.
 
@@ -953,4 +988,4 @@ All results are JSON. On failure the exit code is not 0. `woora test` verifies t
 
 ## 6. Not in v1
 
-An editor for people, Spine and Live2D file compatibility, IK with three or more bones, and hair collision. When they are needed, the format version goes up.
+An editor for people, playing or writing files of Spine and Live2D (`convert` only reads Spine once), IK with three or more bones, and hair collision. When they are needed, the format version goes up.

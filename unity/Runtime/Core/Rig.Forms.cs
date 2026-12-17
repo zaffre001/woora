@@ -1,11 +1,11 @@
-// Forms: what the picture looks like at chosen values of one or two controls, or of how far a chain swings. Between those values the picture goes from one look to the next.
+// Forms: what the picture looks like at chosen values of one to three controls, or of how far a chain swings. Between those values the picture goes from one look to the next.
 using System;
 using System.Collections.Generic;
 using System.Linq;
 
 namespace Woora
 {
-    /// <summary>Looks on a grid: columns are the stops of the first control or channel, rows those of the second. One of the nodes is 0, 0, the picture as drawn.</summary>
+    /// <summary>Looks on a grid: columns are the stops of the first control or channel, rows those of the second, and with a third there is such a sheet for each of its stops. One of the nodes is 0, the picture as drawn.</summary>
     public sealed class Form
     {
         public string Name; public int Index;
@@ -13,15 +13,18 @@ namespace Woora
         public bool Opening;
         /// <summary>The lattice whose handles it moves, or null.</summary>
         public Lattice Lattice;
-        /// <summary>The one or two controls or channels that choose the look, as names and as numbers of Rig.Targets. A chain that is read by how far it swings is called "swing" and its name.</summary>
+        /// <summary>The one to three controls or channels that choose the look, as names and as numbers of Rig.Targets. A chain that is read by how far it swings is called "swing" and its name.</summary>
         public string[] By; internal int[] Target;
         /// <summary>For each of By the chain whose swing is read, or null. Late: there is one, so the look is known only after the bones are posed.</summary>
         public Chain[] Swings; internal bool Late;
         /// <summary>Null when the look follows at once.</summary>
         public FormSpring Spring;
-        /// <summary>The values that have a look of their own, rising, with 0 among them. The second list is just 0 when there is one control.</summary>
+        /// <summary>The values that have a look of their own, rising, with 0 among them. Always three lists; those without a control are just 0.</summary>
         public float[][] Stops;
-        /// <summary>For each node, column + row * columns: written in the rig, mirrored from there, or put together from its row and column.</summary>
+        public int Count => Stops[0].Length * Stops[1].Length * Stops[2].Length;
+        /// <summary>The value of one of By at a node.</summary>
+        public float At(int node, int axis) { int cols = Stops[0].Length, rows = Stops[1].Length; return Stops[axis][axis == 0 ? node % cols : axis == 1 ? node / cols % rows : node / cols / rows]; }
+        /// <summary>For each node, column + columns * (row + rows * sheet): written in the rig, mirrored from there, or put together from others.</summary>
         public FormNode[] Nodes;
         public string[] PointNames; public float[][] Points;
         /// <summary>How far each point goes at each node, as x, y pairs.</summary>
@@ -39,10 +42,10 @@ namespace Woora
 
     public sealed partial class Rig
     {
-        public const int MaxFormNodes = 81;
+        public const int MaxFormNodes = 81, MaxFormNodes3 = 343; // the second with three controls
         public readonly List<Form> Forms = new List<Form>();
 
-        sealed class FormKey { public float A, B; public Node At; public List<float[]> Points; public float[][] Moves; public bool Mirrored; public Dictionary<Layer, float[]> Table; public Dictionary<int, float> Set; }
+        sealed class FormKey { public float A, B, C; public bool Zero => A == 0 && B == 0 && C == 0; public float Of(int axis) => axis == 0 ? A : axis == 1 ? B : C; public bool Same(FormKey o) => A == o.A && B == o.B && C == o.C; public void Put(float[] at) { A = at[0]; B = at.Length > 1 ? at[1] : 0; C = at.Length > 2 ? at[2] : 0; }  public Node At; public List<float[]> Points; public float[][] Moves; public bool Mirrored; public Dictionary<Layer, float[]> Table; public Dictionary<int, float> Set; }
 
         void ReadForm(string name, Node n)
         {
@@ -83,14 +86,12 @@ namespace Woora
                     int i = names.IndexOf(m.Key); if (i < 0) { m.Value.Error($"no point named \"{m.Key}\"", Names.Hint(m.Key, names)); continue; }
                     var d = m.Value.Nums(2, "how far it moves [dx, dy]"); if (d == null) { if (!m.Value.Exists) m.Value.Error("how far it moves [dx, dy] is required"); continue; } key.Points[i][2] = d[0]; key.Points[i][3] = d[1];
                 }
-                k["move"].Done(); k.Done(); if (a == null) continue; key.A = a[0]; key.B = wide == 2 ? a[1] : 0;
-                if (key.A == 0 && key.B == 0) { at.Error("at 0 is the picture as drawn", "change the picture, or give a value other than 0"); continue; }
-                var twin = keys.Find(o => o.A == key.A && o.B == key.B); if (twin != null) { at.Error($"{twin.At.Path} is for the same values"); continue; } keys.Add(key); InRange(at, a, form, wide);
+                k["move"].Done(); k.Done(); if (a == null) continue; key.Put(a);
+                if (key.Zero) { at.Error("at 0 is the picture as drawn", "change the picture, or give a value other than 0"); continue; }
+                var twin = keys.Find(key.Same); if (twin != null) { at.Error($"{twin.At.Path} is for the same values"); continue; } keys.Add(key); InRange(at, a, form, wide);
             }
-            n.Done(); if (mirror) foreach (var k in keys.ToList()) if (k.A != 0 && !keys.Any(o => o.A == -k.A && o.B == k.B)) keys.Add(new FormKey { A = -k.A, B = k.B, At = k.At, Points = k.Points, Mirrored = true });
-            float[] Stops(Func<FormKey, float> of) => keys.Select(of).Append(0).Distinct().OrderBy(v => v).ToArray();
-            form.Stops = new[] { Stops(k => k.A), Stops(k => k.B) }; int cols = form.Stops[0].Length, rows = form.Stops[1].Length;
-            if (cols * rows > MaxFormNodes) n["keys"].Error($"{cols} x {rows} looks are too many", $"a form has up to {MaxFormNodes}, counting those that are put together from a row and a column");
+            n.Done(); if (mirror) foreach (var k in keys.ToList()) if (k.A != 0 && !keys.Any(o => o.A == -k.A && o.B == k.B && o.C == k.C)) keys.Add(new FormKey { A = -k.A, B = k.B, C = k.C, At = k.At, Points = k.Points, Mirrored = true });
+            Lay(form, keys, n["keys"], "a form");
             if (Issues.Count(i => i.Level == "error") > errors || keys.Count == 0) return;
 
             // how far every vertex and pivot goes in each written look
@@ -115,7 +116,7 @@ namespace Woora
             if (off > 0.25f * most + 1) places.Warn($"the mesh of layer \"{coarse.Name}\" is too coarse for a radius of {radius:0.#}px: \"{worst}\" ends up {off:0.#}px off", Finer(coarse, radius));
 
             // every node of the grid: as written, or the look of its column plus the look of its row
-            form.Nodes = new FormNode[cols * rows]; var all = sets.Select((s, i) => Fill(form, keys, k => k.Moves[i], s.Length)).ToList();
+            form.Nodes = new FormNode[form.Count]; var all = sets.Select((s, i) => Fill(form, keys, k => k.Moves[i], s.Length)).ToList();
             FormUse Use(int s)
             {
                 var at = Enumerable.Range(0, sets[s].Length / 2).Where(i => all[s].Any(m => m != null && Math.Abs(m[2 * i]) + Math.Abs(m[2 * i + 1]) > 1e-4f)).ToArray(); if (at.Length == 0) return null;
@@ -129,24 +130,38 @@ namespace Woora
                 else if (layer) layers[s].l.Forms.Add(use); else { Bones[bones[s - layers.Count].b].Forms.Add(use); form.Bones.Add(bones[s - layers.Count].b); }
             }
         }
-        /// <summary>The numbers of every node of the grid: as written, or those of its column plus those of its row. Null at 0.</summary>
+        /// <summary>Finds the stops of the grid from the keys. False when there are too many looks.</summary>
+        static bool Lay(Form form, List<FormKey> keys, Node at, string what)
+        {
+            float[] Stops(Func<FormKey, float> of) => keys.Select(of).Append(0).Distinct().OrderBy(v => v).ToArray();
+            form.Stops = new[] { Stops(k => k.A), Stops(k => k.B), Stops(k => k.C) }; int most = form.By.Length > 2 ? MaxFormNodes3 : MaxFormNodes; if (form.Count <= most) return true;
+            at.Error($"{string.Join(" x ", form.Stops.Take(Math.Max(2, form.By.Length)).Select(s => s.Length))} looks are too many", $"{what} has up to {most}, counting those that are put together from others"); return false;
+        }
+        /// <summary>The numbers of every node of the grid: as written, or put together from what each control does alone and each two of them do. Null at 0.</summary>
         static float[][] Fill(Form form, List<FormKey> keys, Func<FormKey, float[]> of, int size)
         {
-            int cols = form.Stops[0].Length, rows = form.Stops[1].Length; var all = new float[cols * rows][];
-            FormKey Key(float a, float b) => keys.Find(k => k.A == a && k.B == b);
+            int cols = form.Stops[0].Length, rows = form.Stops[1].Length; var all = new float[form.Count][];
+            FormKey Key(float a, float b, float c) => keys.Find(k => k.A == a && k.B == b && k.C == c);
             float[] Blend(float[] x, float u, float[] y, float v) { var o = new float[size]; for (int i = 0; i < size; i++) o[i] = (x == null ? 0 : u * x[i]) + (y == null ? 0 : v * y[i]); return o; }
-            float[] Edge(int axis, float at) // along the row or column through 0, where only some stops may have a look
+            float[] Edge(int axis, float at) // along the line through 0, where only some stops may have a look
             {
-                var on = keys.Where(k => axis == 0 ? k.B == 0 : k.A == 0).Select(k => (at: axis == 0 ? k.A : k.B, m: of(k))).Append((at: 0f, m: (float[])null)).OrderBy(k => k.at).ToList();
+                var on = keys.Where(k => Enumerable.Range(0, 3).All(i => i == axis || k.Of(i) == 0)).Select(k => (at: k.Of(axis), m: of(k))).Append((at: 0f, m: (float[])null)).OrderBy(k => k.at).ToList();
                 int i = on.FindLastIndex(k => k.at <= at); if (i < 0) return Blend(on[0].m, 1, null, 0); if (i == on.Count - 1) return Blend(on[i].m, 1, null, 0);
                 float u = (at - on[i].at) / (on[i + 1].at - on[i].at); return Blend(on[i].m, 1 - u, on[i + 1].m, u);
             }
-            for (int r = 0; r < rows; r++) for (int c = 0; c < cols; c++)
-                {
-                    float a = form.Stops[0][c], b = form.Stops[1][r]; int at = c + r * cols; if (a == 0 && b == 0) continue; var k = Key(a, b);
-                    form.Nodes[at] = k == null ? FormNode.Sum : k.Mirrored ? FormNode.Mirrored : FormNode.Written;
-                    all[at] = k != null ? of(k) : Blend(Edge(0, a), 1, Edge(1, b), 1);
-                }
+            for (int at = 0; at < all.Length; at++)
+            {
+                float a = form.At(at, 0), b = form.At(at, 1), c = form.At(at, 2); if (a == 0 && b == 0 && c == 0) continue; var k = Key(a, b, c);
+                form.Nodes[at] = k == null ? FormNode.Sum : k.Mirrored ? FormNode.Mirrored : FormNode.Written; if (k != null) { all[at] = of(k); continue; }
+                int away = (a != 0 ? 1 : 0) + (b != 0 ? 1 : 0) + (c != 0 ? 1 : 0); if (away < 3) all[at] = c == 0 ? Blend(Edge(0, a), 1, Edge(1, b), 1) : b == 0 ? Blend(Edge(0, a), 1, Edge(2, c), 1) : Blend(Edge(1, b), 1, Edge(2, c), 1);
+            }
+            // where all three act: what each two of them do, less what each does alone, which is in two of those. Without looks for two it is the sum of the three
+            int zero = Array.IndexOf(form.Stops[0], 0), one = Array.IndexOf(form.Stops[1], 0), two = Array.IndexOf(form.Stops[2], 0);
+            for (int at = 0; at < all.Length; at++)
+            {
+                if (all[at] != null || form.Nodes[at] != FormNode.Sum) continue; int x = at % cols, y = at / cols % rows, z = at / cols / rows; float[] Of(int i, int j, int k) => all[i + cols * (j + rows * k)]; var o = all[at] = new float[size];
+                float[] ab = Of(x, y, two), ac = Of(x, one, z), bc = Of(zero, y, z), a = Of(x, one, two), b = Of(zero, y, two), c = Of(zero, one, z); for (int i = 0; i < size; i++) o[i] = ab[i] + ac[i] + bc[i] - a[i] - b[i] - c[i];
+            }
             return all;
         }
         /// <summary>layers and bones of a form or lattice.</summary>
@@ -174,23 +189,23 @@ namespace Woora
                 if (Enumerable.Range(0, 4 * l.Count).Any(i => l.Weight[i] > 0 && Under(l.BoneIx[i], b))) { at.Error($"layer \"{l.Name}\" hangs from \"{Bones[b].Chain?.Name ?? Bones[b].Name}\", which this {what} moves too, so it would move twice", "list only one of them"); break; }
         }
         /// <summary>by and spring: what chooses the look. Returns how many values that takes.</summary>
-        int ReadAxes(Node n, Form form)
+        int ReadAxes(Node n, Form form, int most = 3)
         {
             var by = n["by"]; var axes = by.IsArr ? by.Items() : new List<Node> { by };
-            if (!by.Exists) by.Error("by is required: the control or channel that chooses the look, or two of them", "\"by\": [\"turn\", \"nod\"], or { \"swing\": chain } for how far a chain swings");
-            else if (axes.Count == 0 || axes.Count > 2) by.Error($"expected one or two controls or channels, got {axes.Count}", "looks that a third one changes go in a form of their own: forms add up");
+            if (!by.Exists) by.Error("by is required: the control or channel that chooses the look, or a list of them", "\"by\": [\"turn\", \"nod\"], or { \"swing\": chain } for how far a chain swings");
+            else if (axes.Count == 0 || axes.Count > most) by.Error($"expected one {(most == 2 ? "or two" : "to three")} controls or channels, got {axes.Count}", most == 2 ? "what a third one changes goes in a form of its own: forms and openings add up" : "looks that a fourth one changes go in a form of their own: forms add up");
             form.Swings = new Chain[axes.Count]; form.By = axes.Select((a, i) => ReadBy(a, out form.Swings[i])).ToArray(); form.Late = form.Swings.Any(c => c != null); form.Target = axes.Select((a, i) => form.By[i] == null || a.IsObj ? -1 : Target(form.By[i], a)).ToArray(); 
-            if (form.By.Length == 2 && form.By[0] != null && form.By[0] == form.By[1]) axes[1].Error($"\"{form.By[1]}\" is there twice");
+            for (int i = 1; i < form.By.Length; i++) if (form.By[i] != null && Array.IndexOf(form.By, form.By[i]) < i) axes[i].Error($"\"{form.By[i]}\" is there twice");
 
             var sp = n["spring"];
             if (sp.Exists) { if (!sp.IsObj) sp.Error("expected { freq, damping }", "{} takes the defaults"); else { form.Spring = new FormSpring { Freq = sp["freq"].Num(3, 0.25f, 12), Damping = sp["damping"].Num(0.5f, 0, 3) }; sp.Done(); } }
-            return Math.Min(2, axes.Count);
+            return Math.Min(most, axes.Count);
         }
         /// <summary>The values that a look is for, or null.</summary>
         float[] ReadAt(Node at, Form form, int wide)
         {
-            float[] a = null; string what = wide == 2 ? $"[{form.By[0]}, {form.By[1]}]" : $"a value of {form.By.FirstOrDefault()}";
-            if (!at.Exists) at.Error($"at is required: {what}"); else if (wide == 2) a = at.Nums(2, what); else a = at.IsArr ? at.Nums(1, what) : new[] { at.Num(0, -1e6f, 1e6f) }; return a;
+            float[] a = null; string what = wide > 1 ? $"[{string.Join(", ", form.By.Take(wide))}]" : $"a value of {form.By.FirstOrDefault()}";
+            if (!at.Exists) at.Error($"at is required: {what}"); else if (wide > 1) a = at.Nums(wide, what); else a = at.IsArr ? at.Nums(1, what) : new[] { at.Num(0, -1e6f, 1e6f) }; return a;
         }
         void InRange(Node at, float[] a, Form form, int wide)
         {

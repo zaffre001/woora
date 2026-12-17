@@ -16,7 +16,7 @@ namespace Woora
             {
                 if (g.Form.Late != late || simulate && late && g.Form.Spring == null) continue;
                 var o = handles[g.Index]; Array.Clear(o, 0, o.Length); int across = g.Cols + 1, w = g.Cols + 3; bool any = false;
-                for (int k = 4 * g.Form.Index, end = k + 4; k < end; k++)
+                for (int k = Corners * g.Form.Index, end = k + Corners; k < end; k++)
                 {
                     float s = formShare[k]; if (s == 0) continue; var m = g.Use.Move[formNode[k]]; if (m == null) continue; any = true;
                     for (int i = 0; i < m.Length; i += 2) { int c = i / 2 % across, r = i / 2 / across, at = 2 * ((r + 1) * w + c + 1); o[at] += s * m[i]; o[at + 1] += s * m[i + 1]; }

@@ -79,7 +79,7 @@ namespace Woora
             foreach (var f in old.Rig.Forms)
             {
                 var now = Rig.Forms.Find(x => x.Name == f.Name); if (now == null || f.Spring == null || now.Spring == null || !now.By.SequenceEqual(f.By)) continue;
-                for (int k = 0; k < 2; k++) { int a = 2 * f.Index + k, b = 2 * now.Index + k; formAt[b] = old.formAt[a]; prevFormAt[b] = old.prevFormAt[a]; formSpeed[b] = old.formSpeed[a]; formOffset[b] = old.formOffset[a]; }
+                for (int k = 0; k < 3; k++) { int a = 3 * f.Index + k, b = 3 * now.Index + k; formAt[b] = old.formAt[a]; prevFormAt[b] = old.prevFormAt[a]; formSpeed[b] = old.formSpeed[a]; formOffset[b] = old.formOffset[a]; }
             }
             if (old.heldSwing.Length > 0 && heldSwing.Length > 0) foreach (var c in old.Rig.Chains) { var now = Rig.Chains.Find(x => x.Name == c.Name); if (now != null) heldSwing[now.First] = old.heldSwing[c.First]; }
         }

@@ -55,6 +55,12 @@ namespace Woora
             foreach (var f in n.Fields())
             {
                 var l = ShapeLayer(f.Key, f.Value); var taken = new Dictionary<int, string>(); var items = f.Value.Items(); entries++;
+                if (l != null && l.Written && items.Count > 0 && items[0].IsNum) // every vertex in the order of the mesh
+                {
+                    var d = Flat(f.Value, "how far each vertex goes [dx, dy, dx, dy, ...]"); if (d == null) continue;
+                    if (d.Length != 2 * l.Count) { f.Value.Error($"layer \"{l.Name}\" has {l.Count} vertices, which takes {2 * l.Count} numbers, got {d.Length}"); continue; }
+                    var m = of(l); for (int i = 0; i < d.Length; i++) { m[i] += d[i]; any |= d[i] != 0; } continue;
+                }
                 if (items.Count == 0 && (f.Value.IsArr || !f.Value.Exists)) f.Value.Error("lists no vertex", "[[x, y, dx, dy], ...]");
                 foreach (var item in items)
                 {
