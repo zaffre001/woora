@@ -64,7 +64,7 @@ namespace Skel2D
             int b = p.Bone; var m = World[b]; float px = p.X, py = p.Y, dx = p.Dx, dy = p.Dy;
             if (Rig.Bones[b].Volume != null) { Shift(b, p.X, p.Y, p.Z, ref px, ref py); dy = dy * cosN[b] - dx * sinT[b] * sinN[b]; dx *= cosT[b]; } // turns like something stiff that is fixed to the body
             x = m.X(px, py); y = m.Y(px, py);
-            float u = m.A * dx + m.C * dy, v = m.B * dx + m.D * dy; // through scaling and mirroring too
+            m = frame[b]; float u = m.A * dx + m.C * dy, v = m.B * dx + m.D * dy; // through scaling and mirroring too, but like a hand it does not skew with a limb that has lengthened
             angle = u * u + v * v > 1e-12f ? MathF.Atan2(v, u) * (180 / MathF.PI) : 180 / MathF.PI * rot[b] + p.Angle; // squashed flat: no way to see it
         }
     }

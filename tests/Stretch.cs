@@ -15,6 +15,14 @@ namespace Skel2D.Tests
                 + "'toe':{'parent':'shin','at':[200,300]},'nail':{'parent':'toe','at':[230,310]},'patch':{'parent':'thigh','at':[220,140]},'foot':{'parent':'root','at':[200,300]}},"
                 + "'helpers':{'band':{'parent':'shin','at':[210,250],'rotate':{'thigh':0.5}}},'chains':{'c':{'parent':'shin','path':[[200,300],[200,360]],'bones':2,'spring':{'hang':0}}},'ik':{'leg':{'bones':['thigh','shin'],'target':'foot'" + ik + "}}");
             string[] limb = { "thigh", "shin" };
+
+            // a point on a lengthened bone goes with it, but does not skew: it keeps the angle that a hand there has
+            foreach (int a in new[] { 0, 37, 90, -120 })
+            {
+                var s = Make(Leg(",'stretch':0.5") + J(",'points':{'p':{'bone':'shin','at':[215,250],'angle':" + a + "}}")); s.MoveTo("foot", 330, 370); s.Update(0.1f); Ok("the leg is longer", s.Lengthened(s.Rig.Iks[0]) > 0.2f);
+                var m = s.World[s.Rig.Bones.Find(b => b.Name == "toe").Index]; s.Point("p", out float x, out float y, out float angle); var on = At(s, "shin", 215, 250);
+                Near($"angle {a} on a longer leg", MathF.IEEERemainder(angle - a - MathF.Atan2(m.B, m.A) * 180 / MathF.PI, 360), 0, 0.01f); Near("the place goes along", Math.Abs(x - on[0]) + Math.Abs(y - on[1]), 0, 0.001f);
+            }
             Mat M(Skel s, string bone) => s.World[s.Rig.Bones.Find(b => b.Name == bone).Index];
             float Apart(float[] p, float[] q) => MathF.Sqrt((p[0] - q[0]) * (p[0] - q[0]) + (p[1] - q[1]) * (p[1] - q[1]));
             float Gap(Skel s, string last, string target) { var t = s.Rig.Bones.Find(b => b.Name == target); return Apart(At(s, last, t.X, t.Y), At(s, target, t.X, t.Y)); }

@@ -54,14 +54,14 @@ namespace Skel2D.Tests
             s.Play("d"); s.Update(1 / 60f); Ok("nor another clip with the same order", s.OrderVersion == 1 && Drawn(s) == Arm); s.Play("c"); s.Update(1 / 60f); Ok("going back counts", s.OrderVersion == 2 && Drawn(s) == Plain);
             s.Settle(); s.Update(0.1f); long bytes = GC.GetAllocatedBytesForCurrentThread(); for (int i = 0; i < 400; i++) s.Update(1 / 60f); Ok("changing the order allocates nothing", GC.GetAllocatedBytesForCurrentThread() == bytes && s.OrderVersion > 4);
 
-            // during a fade the clip that makes up half or more decides
+            // during a fade the clip with the largest share decides
             string fade = "\"plain\":{\"length\":1},\"arm\":" + OrderClip("[[0,{\"arm\":{\"behind\":\"body\"}}]]") + ",\"hat\":" + OrderClip("[[0,{\"hat\":{\"behind\":\"legs\"}}]]");
             s = Make(Ordered(fade)); void Fade(string from, string to, float until) { s.Play(from); s.Settle(); s.Play(to, 1); s.Update(0.0001f); for (int i = 0; i < 10; i++) s.Update(until / 10); }
             Fade("arm", "hat", 0.4f); Same("first half of a fade", Drawn(s), Arm); Fade("arm", "hat", 0.6f); Same("second half", Drawn(s), Hat);
             Fade("arm", "plain", 0.4f); Same("fading to a clip without keys", Drawn(s), Arm); Fade("arm", "plain", 0.6f); Same("ends in the rig's order", Drawn(s), Plain);
             Fade("plain", "arm", 0.4f); Same("fading from a clip without keys", Drawn(s), Plain); Fade("plain", "arm", 0.6f); Same("takes over half way", Drawn(s), Arm);
             Fade("arm", "hat", 0.2f); s.Settle(); Same("settling finishes the fade", Drawn(s), Hat);
-            Fade("arm", "hat", 0.5f); s.Play("plain", 0.1f); s.Update(0.04f); Same("nobody has half", Drawn(s), Plain);
+            Fade("arm", "hat", 0.5f); s.Play("plain", 0.1f); s.Update(0.04f); Same("when nobody has half, the largest share decides", Drawn(s), Hat);
 
             // drawing
             string Solo(string layers, string order) => layers + ",\"clips\":{\"c\":" + OrderClip(order) + "}";
