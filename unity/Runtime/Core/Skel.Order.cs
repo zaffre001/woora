@@ -17,12 +17,13 @@ namespace Skel2D
         /// <summary>Called at the end of every Refresh, when the voices have their shares.</summary>
         void PickOrder()
         {
-            // an order cannot be blended, so one clip decides: in the highest lane that has one, the clip with the largest share
+            // an order cannot be blended, so one clip decides: the one with the largest share, in the highest lane that has an order and counts at least half
             Voice top = null;
             for (int i = 0; i < voices.Count;)
             {
-                var most = voices[i]; int lane = most.Lane; for (; i < voices.Count && voices[i].Lane == lane; i++) if (voices[i].Weight > most.Weight) most = voices[i];
-                if (most.Clip.Order != null) top = most;
+                Voice most = null; int lane = voices[i].Lane; float sum = 0;
+                for (; i < voices.Count && voices[i].Lane == lane; i++) { var v = voices[i]; if (v.Clip == Silence) continue; sum += v.Weight; if (most == null || v.Weight > most.Weight) most = v; }
+                if (most?.Clip.Order != null && sum * strength[lane] >= 0.4999f) top = most;
             }
             var now = top?.Clip.OrderAt(top.Time + carry) ?? plain; if (now == order) return;
             bool same = true; for (int i = 0; i < now.Length; i++) same &= now[i] == order[i];

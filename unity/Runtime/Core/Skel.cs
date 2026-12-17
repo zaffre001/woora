@@ -33,7 +33,7 @@ namespace Skel2D
             Rig = rig; int n = rig.Bones.Count;
             World = new Mat[n]; Channels = new float[rig.ChannelCount]; controls = new float[rig.Controls.Count];
             manual = new float[rig.ChannelCount + rig.Controls.Count];
-            rot = new float[n];
+            rot = new float[n]; StartPlay();
             sinT = new float[n]; cosT = new float[n]; sinN = new float[n]; cosN = new float[n];
             StartPhysics(); StartIk(); StartHelpers(); StartSkins(); StartOrder(); StartAreas();
             verts = new float[rig.Layers.Count][]; dirty = new bool[verts.Length];
@@ -49,15 +49,14 @@ namespace Skel2D
         }
         public void ClearSet() { Array.Clear(manual, 0, manual.Length); }
 
-        /// <summary>Jump to a time with the springs already settled into the clip's rhythm.</summary>
+        /// <summary>Jump to a time with the springs already settled into the clip's rhythm. Lanes above 0 stay at their own time. No event is told.</summary>
         public void Settle(float at = 0, float seconds = 0)
         {
             Land(); primed = false; carry = 0; Array.Clear(angle, 0, angle.Length); Array.Clear(speed, 0, speed.Length);
-            var lead = Lead; if (lead != null) { lead.Fade = 0; voices.RemoveRange(1, voices.Count - 1); } // a jump does not stop half way between two clips
-            bool loop = lead != null && lead.Clip.Loop; if (seconds <= 0) seconds = lead == null ? 6 : loop ? lead.Clip.Length * MathF.Ceiling(Math.Max(8, 2 * lead.Clip.Length) / lead.Clip.Length) : 4;
+            float enough = EndFades(at); if (seconds <= 0) seconds = enough;
             int n = (int)MathF.Round(seconds / Step);
-            var was = Release(); for (int i = n; i > 0; i--) { if (lead != null) lead.Time = loop ? at - (i - 1) * Step : at; Simulate(); } Physics = was;
-            if (lead != null) lead.Time = at; Refresh();
+            var was = Release(); for (int i = n; i > 0; i--) { Rewind((i - 1) * Step); Simulate(); } Physics = was;
+            Rewind(0); Refresh();
         }
 
         public void Update(float dt)
@@ -71,8 +70,7 @@ namespace Skel2D
                 Simulate();
             }
             if (carry < 0) carry = 0;
-            foreach (var v in voices) if (v.Clip.Loop && v.Time >= v.Clip.Length) v.Time -= v.Clip.Length * MathF.Floor(v.Time / v.Clip.Length);
-            Refresh();
+            WrapVoices(); Refresh(); Listen(); Tell();
         }
 
         // ---- evaluation ----

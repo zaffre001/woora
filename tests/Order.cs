@@ -63,6 +63,12 @@ namespace Skel2D.Tests
             Fade("arm", "hat", 0.2f); s.Settle(); Same("settling finishes the fade", Drawn(s), Hat);
             Fade("arm", "hat", 0.5f); s.Play("plain", 0.1f); s.Update(0.04f); Same("when nobody has half, the largest share decides", Drawn(s), Hat);
 
+            // lanes: the highest one with an order decides, as long as it counts for half
+            void Over(string low, string high) { s = new Skel(s.Rig); s.Play(low); s.Play(high, 0, 1); s.Update(0.01f); }
+            Over("arm", "hat"); Same("the upper lane decides", Drawn(s), Hat); s.Strength(1, 0.4f); s.Update(0); Same("a weak lane does not", Drawn(s), Arm); s.Strength(1, 1); s.Update(0);
+            s.Stop(1, 1); s.Update(0.25f); Same("a lane going out still does", Drawn(s), Hat); for (int i = 0; i < 2; i++) s.Update(0.2f); Same("until it is half gone", Drawn(s), Arm);
+            Over("arm", "plain"); Same("a lane without an order leaves it to the one below", Drawn(s), Arm); s.Play("hat", 1, 2); s.Update(0.2f); Same("a lane coming in", Drawn(s), Arm); for (int i = 0; i < 2; i++) s.Update(0.2f); Same("once it is half there", Drawn(s), Hat);
+
             // drawing
             string Solo(string layers, string order) => layers + ",\"clips\":{\"c\":" + OrderClip(order) + "}";
             Picture Paint(byte r, byte g, byte b) { var p = Solid(100, 100, 255); for (int i = 0; i < p.Px.Length; i += 4) { p.Px[i] = r; p.Px[i + 1] = g; p.Px[i + 2] = b; } return p; }

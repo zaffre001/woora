@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Runtime.InteropServices;
 using UnityEngine;
+using UnityEngine.Events;
 using UnityEngine.Rendering;
 
 namespace Skel2D
@@ -24,10 +25,20 @@ namespace Skel2D
         public float pixelsPerUnit = 100, speed = 1;
         [Tooltip("How much moving this object swings hair and cloth.")] public float inertia = 1;
         [Tooltip("Turning this object swings hair and cloth too, and they hang toward the world's down.")] public bool feelTurning = true;
+        [Tooltip("Called with the name of every event of the clips that play.")] public UnityEvent<string> onEvent = new UnityEvent<string>();
 
         /// <summary>The running figure: Skel.Set("blink", 1), Skel.Play("idle", 0.3f) ...</summary>
         public Skel Skel { get { if (skel == null) Build(); return skel; } }
-        public void Play(string name, float fade = 0.2f) => Skel.Play(name, fade);
+        /// <summary>Start a clip. Lanes above 0 play on top of it: they cover the channels their clip has tracks for, or with add only add to them.</summary>
+        public void Play(string name, float fade = 0.2f, int lane = 0, bool add = false) => Skel.Play(name, fade, lane, add);
+        public void Stop(int lane = 0, float fade = 0.2f) => Skel.Stop(lane, fade);
+        /// <summary>How much a whole lane counts, 0..1.</summary>
+        public void Strength(int lane, float value) => Skel.Strength(lane, value);
+        /// <summary>Skel.Event and Skel.Ended, but these listeners stay when the figure is built again, which makes a new Skel.</summary>
+        public event Action<SkelEvent> Event;
+        public event Action<string, int> Ended;
+        void Heard(SkelEvent e) { Event?.Invoke(e); onEvent?.Invoke(e.Name); }
+        void Done(string clip, int lane) { Ended?.Invoke(clip, lane); }
         public void Set(string name, float value) => Skel.Set(name, value);
         /// <summary>Change one group of clothes. null or "none" takes it off.</summary>
         public void Wear(string group, string option) => Skel.Wear(group, option);
@@ -74,6 +85,7 @@ namespace Skel2D
         {
             if (mesh != null) { GetComponent<MeshFilter>().sharedMesh = null; Kill(mesh); }
             foreach (var k in held) if (--pool[k].Uses == 0) { Kill(pool[k].Mat); pool.Remove(k); }
+            if (skel != null) { skel.Event -= Heard; skel.Ended -= Done; } // it may be in the middle of telling
             held.Clear(); mesh = null; skel = null;
         }
         static void Kill(UnityEngine.Object o) { if (Application.isPlaying) Destroy(o); else DestroyImmediate(o); }
@@ -104,7 +116,7 @@ namespace Skel2D
             mesh = new Mesh { name = rig.name, hideFlags = HideFlags.HideAndDontSave, indexFormat = nv > 65535 ? IndexFormat.UInt32 : IndexFormat.UInt16 };
             mesh.MarkDynamic(); mesh.SetVertexBufferParams(nv, Format); GetComponent<MeshFilter>().sharedMesh = mesh;
             var show = GetComponent<MeshRenderer>(); show.shadowCastingMode = ShadowCastingMode.Off; show.receiveShadows = false; show.lightProbeUsage = LightProbeUsage.Off; show.reflectionProbeUsage = ReflectionProbeUsage.Off;
-            skel = s; Draw();
+            skel = s; s.Event += Heard; s.Ended += Done; Draw();
         }
         int PageOf(Layer l) => sheet.Images[l.Image].Page;
         /// <summary>Moves with one bone and never bends, so one matrix says where any point falls in the picture.</summary>
@@ -179,7 +191,7 @@ namespace Skel2D
         {
             Turn(Skel); // first: Moved is along the axes the figure has after it
             var d = transform.InverseTransformVector(transform.position - last) * (pixelsPerUnit * inertia); last = transform.position;
-            Skel.Moved(d.x, -d.y); Skel.Update(seconds * speed); Draw();
+            Skel.Moved(d.x, -d.y); Skel.Update(seconds * speed); if (skel != null) Draw(); // a listener may have switched this object off
         }
 
         /// <summary>Tell the springs how far the object has turned about the figure's origin since the last time. False if it has not.</summary>

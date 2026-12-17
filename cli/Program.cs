@@ -36,7 +36,7 @@ Shared options
   --bg <rrggbb|none>   background, default ffffff
   --layers a,b         draw only these layers      --hide a,b   leave these out
   --wear outfit=casual,hat=none                    what to wear
-  --over wave,nod      clips on the lanes above --clip
+  --over wave,nod:add  clips on the lanes above --clip, lowest first; :add adds to what is below instead of covering it
   --show bones,names,grid,mesh,volume,ik,helpers,areas,vertices   overlays (view)
   --hit x,y            name the area at this place of the canvas (view)";
 
@@ -129,7 +129,7 @@ Shared options
             if (set != null) foreach (var p in set) { var kv = p.Split('='); if (kv.Length != 2 || !float.TryParse(kv[1], out var v)) throw new Fail($"--set expects name=value, got \"{p}\""); s.Set(kv[0].Trim(), v); }
             WearOption(s);
             if (needClip || Opt("clip") != null) s.Play(ClipName());
-            PlayOver(s); return s;
+            PlayOver(s, needClip ? 0 : Num("t", 0, 0, 3600)); return s;
         }
         static string Save(Picture p, string def) { string o = Opt("o", def); Png.Write(o, p); return o; }
 
@@ -337,7 +337,7 @@ Shared options
         static int Trace(string path)
         {
             Load(path); var s = Posed(true); var c = rig.Clips[s.Playing]; var pts = Tracked(List("points")); int n = Math.Max(2, (int)MathF.Round(c.Length * 60)); float gain = Num("gain", 4, 0.1f, 100), dt = c.Length / n;
-            s.Settle(); var v = Frame(720); var still = raster.Draw(s, v, Bg()); var P = new List<float[][]> { Points(s, pts) }; for (int f = 0; f < n; f++) { s.Update(dt); P.Add(Points(s, pts)); }
+            s.Settle(); var events = Hear(s, c); var v = Frame(720); var still = raster.Draw(s, v, Bg()); var P = new List<float[][]> { Points(s, pts) }; for (int f = 0; f < n; f++) { s.Update(dt); P.Add(Points(s, pts)); }
             int w = still.W, gh = 46; var o = new Picture(w, still.H + pts.Count * gh); var pen = new Pen(o); pen.Fill(0xFFFFFF); pen.Paste(still, 0, 0); for (int y = 0; y < still.H; y++) for (int x = 0; x < w; x++) { int q = 4 * (y * w + x); for (int k = 0; k < 3; k++) o.Px[q + k] = (byte)(255 - (255 - o.Px[q + k]) / 3); }
             var rows = new List<object>(); var ch = new Dictionary<string, float[]>();
             for (int i = 0; i < pts.Count; i++)
@@ -350,7 +350,7 @@ Shared options
                 pen.Text(4, y0 - 14, pts[i].name, col, 2, 0xFFFFFF); pen.Text(4, y0 + 6, $"x {xs.Max() - xs.Min():0.0}  y {ys.Max() - ys.Min():0.0} px", 0x555555, 1, 0xFFFFFF);
                 rows.Add(new { name = pts[i].name, moveX = R(xs.Max() - xs.Min()), moveY = R(ys.Max() - ys.Min()), peakSpeed = R(sp), peakAccel = R(ac), seam = c.Loop ? R(Dist(P[0][i], P[n][i])) : (float?)null });
             }
-            Out(new { clip = c.Name, length = c.Length, units = "canvas px, seconds", note = $"paths are drawn {gain}x larger; graphs: colour = x, grey = y, each scaled to fit", image = Save(o, "trace.png"), points = rows }); return 0;
+            Out(new { clip = c.Name, length = c.Length, units = "canvas px, seconds", note = $"paths are drawn {gain}x larger; graphs: colour = x, grey = y, each scaled to fit", image = Save(o, "trace.png"), events, points = rows }); return 0;
         }
         static float R(float f) => MathF.Round(f * 100) / 100;
 
