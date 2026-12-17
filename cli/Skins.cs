@@ -25,8 +25,11 @@ namespace Woora.Cli
         /// <summary>Applies --wear group=option,group=none</summary>
         static void WearOption(Skel s)
         {
+            Clothe(s); foreach (var p in List("set") ?? new string[0]) MustMove(s, p.Split('=')[0].Trim(), "--set");
+        }
+        static void Clothe(Skel s)
+        {
             foreach (var p in List("wear") ?? new string[0]) { var kv = p.Split('='); if (kv.Length != 2) throw new Fail($"--wear expects group=option, got \"{p}\""); s.Wear(kv[0].Trim(), kv[1].Trim()); }
-            foreach (var p in List("set") ?? new string[0]) MustMove(s, p.Split('=')[0].Trim(), "--set");
         }
 
         // ---- what an option brings: a number below the count of bones is a bone, helper or the first link of a chain, the rest are limbs ----

@@ -15,7 +15,8 @@ There is no editor for people. The same C# core draws on the command line and pl
 - **Hair and cloth.** Draw a line from root to tip and it becomes a spring chain that lags, stretches and feels wind and gravity.
 - **Head turns from one picture.** A head is treated as a rounded volume, so it turns without drawings for each angle.
 - **Joints that fix themselves.** Helper joints keep elbows from thinning, swell muscles and let soft parts wobble.
-- **IK, eyelid warps, outfits and texture atlases.**
+- **IK, eyelid warps, shapes, outfits and texture atlases.** Limbs can lengthen to reach, and outfits can bring their own bones and cloth.
+- **Ready for a game.** Play clips on top of each other, hear events, change the drawing order, ask what was hit and attach things to a hand.
 - **Deterministic.** Physics runs at a fixed 120 Hz; the same input gives the same output.
 - **Made for an agent's loop.** `review` checks, draws and measures a whole rig in one call, in about half a second for the figure above on an 18-core Mac. `diff` tells exactly what an edit changed.
 - **Errors meant to be acted on.** Each names its place in the file, the reason and similar names.

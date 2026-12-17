@@ -31,22 +31,22 @@ namespace Woora.Cli
         {
             Load(path, false); if (!rig.Ok) { Out(new { ok = false, errors = rig.Issues.Count(i => i.Level == "error"), issues = rig.Issues.Select(Show) }); return 1; }
             const int Cols = 8; var v = Frame(200); int w = v.PxW, h = v.PxH; var bg = Bg(); var clips = Clips(rig);
-            Skel Rest() { var s = new Skel(rig); WearOption(s); s.Settle(); return s; }
-            bool swinging = Swinging(Rest()).Count > 0;
+            Skel Rest() { var s = new Skel(rig); Clothe(s); s.Settle(); return s; }
+            bool swinging = Swinging(Rest()).Count > 0; var still = Swinging(rig).Select(c => c.name).Except(Swinging(Rest()).Select(c => c.name)).ToArray(); // belongs to other clothes
 
             List<Issue> issues = null; List<(string, Picture)> poses = null, shakes = new List<(string, Picture)>(); (List<Moved> moved, List<(string, Picture)> cells)[] clipped = null; (List<Shaken> chains, Dictionary<string, (int bad, float x, float y, float t)> folds)[] shaken = null;
             Together(new Action[]
             {
                 () => issues = Problems(),
-                () => poses = Together(new[] { (name: (string)null, v: 0f) }.Concat(Ends(rig)), e =>
+                () => poses = Together(new[] { (name: (string)null, v: 0f) }.Concat(Ends(rig)).Concat(LooseShapes().Select(n => (name: n, v: 1f))), e =>
                 {
-                    var s = new Skel(rig); WearOption(s); if (e.name != null) s.Set(e.name, e.v); s.Settle();
+                    var s = new Skel(rig); Clothe(s); if (e.name != null) s.Set(e.name, e.v); s.Settle();
                     return (e.name == null ? "at rest" : $"{e.name} {e.v:0.##}", raster.Draw(s, v, bg));
                 }).ToList(),
                 () => clipped = Together(clips, c =>
                 {
                     // as trace measures it, and a picture at every eighth
-                    var s = new Skel(rig); WearOption(s); s.Play(c.Name); s.Settle(); var pts = Tracked(s, null); int n = Math.Max(Cols, (int)MathF.Round(c.Length * 60)); var P = new List<float[][]>(); var cells = new List<(string, Picture)>();
+                    var s = new Skel(rig); Clothe(s); s.Play(c.Name); s.Settle(); var pts = Tracked(s, null); int n = Math.Max(Cols, (int)MathF.Round(c.Length * 60)); var P = new List<float[][]>(); var cells = new List<(string, Picture)>();
                     for (int f = 0; f <= n; f++)
                     {
                         if (f > 0) s.Update(c.Length / n); P.Add(Points(s, pts));
@@ -69,14 +69,14 @@ namespace Woora.Cli
             Out(new
             {
                 ok = true, warnings = issues.Count, issues = issues.Select(Show), image = Save(sheet, "review.png"), size = new[] { sheet.W, sheet.H }, units = "canvas px, seconds",
-                note = "clips: the points that move most, and how far apart the two ends of a loop are. swings: for each chain the shake that moves it most, as in woora shake",
-                clips = clips.Select((c, i) => new { name = c.Name, length = c.Length, loop = c.Loop, seam = c.Loop ? R(clipped[i].moved.Max(m => m.Seam)) : (float?)null, most = clipped[i].moved.OrderByDescending(m => m.X + m.Y).Take(3).Where(m => m.X + m.Y > 0).Select(m => new { name = m.Name, moveX = R(m.X), moveY = R(m.Y), peakSpeed = R(m.Speed) }) }),
+                note = "clips: the points that move most, and how far apart the two ends of a loop are. swings: for each chain the shake that moves it most, as in woora shake. notWorn: chains that move only in other clothes; see them with --wear",
+                clips = clips.Select((c, i) => new { name = c.Name, length = c.Length, loop = c.Loop, seam = c.Loop ? R(clipped[i].moved.Max(m => m.Seam)) : (float?)null, most = clipped[i].moved.OrderByDescending(m => m.X + m.Y).Take(3).Where(m => m.X + m.Y > 0).Select(m => new { name = m.Name, moveX = R(m.X), moveY = R(m.Y), peakSpeed = R(m.Speed) }), events = InfoEvents(c) }),
                 swings = !swinging ? new object[0] : Enumerable.Range(0, shaken[0].chains.Count).Select(k =>
                 {
                     int by = Enumerable.Range(0, Impulses.Length).OrderByDescending(i => shaken[i].chains[k].Lag).First(); var c = shaken[by].chains[k];
                     return (object)new { name = c.Name, by = Impulses[by].Name, lag = R(c.Lag), swings = c.Swings, settle = c.Settle == null ? (float?)null : R(c.Settle.Value) };
                 }).ToArray(),
-                foldsWhenShaken = !swinging ? new object[0] : shaken.SelectMany((r, i) => r.folds.Select(f => (object)new { by = Impulses[i].Name, layer = f.Key, triangles = f.Value.bad, at = R(f.Value.t), near = new[] { MathF.Round(f.Value.x), MathF.Round(f.Value.y) } })).ToArray()
+                notWorn = still, foldsWhenShaken = !swinging ? new object[0] : shaken.SelectMany((r, i) => r.folds.Select(f => (object)new { by = Impulses[i].Name, layer = f.Key, triangles = f.Value.bad, at = R(f.Value.t), near = new[] { MathF.Round(f.Value.x), MathF.Round(f.Value.y) } })).ToArray()
             });
             return 0;
         }

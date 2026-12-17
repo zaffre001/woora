@@ -31,18 +31,21 @@ jobs:
           dotnet --version
       - run: ./woora test
       - name: Check the examples
-        run: for r in danmu examples/bear examples/walker; do ./woora check $r/rig.json; done
+        run: for r in danmu examples/bear examples/walker examples/robot; do ./woora check $r/rig.json; done
       - name: Draw the examples
         run: |
           ./woora sheet danmu/rig.json --clip idle --frames 8 -o renders/danmu.png
           ./woora sheet examples/bear/rig.json --clip flex --frames 8 -o renders/bear.png
           ./woora sheet examples/walker/rig.json --clip step --frames 8 -o renders/walker.png
+          ./woora sheet examples/robot/rig.json --clip walk --over pick --frames 8 -o renders/robot.png
           ./woora review danmu/rig.json -o renders/review.png
       - name: A rig does not differ from itself
         run: |
-          cp danmu/rig.json before.json
-          ./woora diff before.json danmu/rig.json | tee diff.json
-          grep -q '"same": true' diff.json
+          for r in danmu examples/robot; do
+            cp $r/rig.json before.json
+            ./woora diff before.json $r/rig.json | tee diff.json
+            grep -q '"same": true' diff.json
+          done
       - name: Run from cmd
         if: runner.os == 'Windows'
         shell: cmd

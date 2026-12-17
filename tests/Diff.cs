@@ -22,6 +22,11 @@ namespace Woora.Tests
             d = Of(Two("2"), Two("0.8"), true); Ok("but not in motion, and only what hangs on it moves", d.Layers.Count == 1 && d.Layers[0].name == "Q" && d.Layers[0].px > 2 && d.Pixels > 0, string.Join(" ", d.Layers)); Ok("the box lies around it", d.Box != null && d.Box[0] > 100, d.Box == null ? "none" : string.Join(" ", d.Box));
             d = Of(Two("2"), Two("2", "moved"), false); Ok("a layer put elsewhere is seen in the picture", d.Pixels > 0 && d.Box[0] >= 124 && d.Box[2] <= 181, d.Box == null ? "none" : string.Join(" ", d.Box));
 
+            // what no picture shows: an outline and an attachment point
+            string Game(string more) => ("'bones':{'a':{'at':[200,100]}},'layers':[{'name':'P','at':[50,100],'bind':'a'}]," + more).Replace('\'', '"');
+            d = Of(Game("'areas':{'h':{'bind':'a','ellipse':[100,100,40,30]}},'points':{'p':{'bone':'a','at':[100,100],'angle':10}}"), Game("'areas':{'h':{'bind':'a','ellipse':[106,100,40,30]}},'points':{'p':{'bone':'a','at':[100,100],'angle':350}}"), false);
+            Ok("areas and points are compared too", d.Same && d.Marks.Count == 2, string.Join(" ", d.Marks)); Near("an area moved over", d.Marks[0].px, 6, 1e-3f); Near("a point turned, the short way round", d.Marks[1].turn, 20, 1e-3f);
+
             var x1 = Solid(10, 10, 255); var y1 = Solid(10, 10, 255); y1.Px[4 * 23] += 2; Ok("a shade nobody sees does not count", Program.Differ(x1, y1).share == 0);
             y1.Px[4 * 23] += 1; var (share, box) = Program.Differ(x1, y1); Near("one pixel of a hundred", share, 1, 1e-4f); Ok("and where it is", box.SequenceEqual(new[] { 3, 2, 4, 3 }), string.Join(" ", box));
 

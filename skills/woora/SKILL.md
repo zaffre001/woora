@@ -14,9 +14,9 @@ The full format is in `SPEC.md` at the root of the repository. Read section 2 be
 
 1. `woora import art.psd -o hero` (or a folder of PNGs) writes `hero/layers/*.png` and a starter `hero/rig.json`. PNGs that were cropped lose their place on the canvas: set each layer's `at` yourself.
 2. Look at the layers, and read joint positions off the picture in pixels. y grows downward.
-3. Edit `rig.json`. Add one thing at a time: bones, then `bind`, then chains, warps, controls and clips.
+3. Edit `rig.json`. Add one thing at a time: bones, then `bind`, then chains, warps, shapes, controls and clips.
 4. `woora review hero/rig.json -o review.png` after an edit. One call checks the format, draws every control and clip in one picture, and measures clips and hair. Fix all errors, and read every warning.
-5. Before editing a rig that already works, copy it: `cp hero/rig.json before.json`. Afterwards `woora diff before.json hero/rig.json -o diff.png` tells which poses, clips and layers changed and which did not. If something you did not mean to touch is under `changed`, fix it.
+5. Before editing a rig that already works, copy it: `cp hero/rig.json before.json`. Afterwards `woora diff before.json hero/rig.json -o diff.png` tells which poses, clips, layers, events and areas changed and which did not. If something you did not mean to touch is under `changed`, fix it.
 6. Look closer where it matters:
    - `woora view hero/rig.json --set head.turn=12 --show bones -o view.png` for one pose
    - `woora range hero/rig.json -o range.png` for every control at its ends
@@ -33,13 +33,16 @@ Results are JSON on stdout, and the exit code is not 0 on failure.
 - Unknown keys are errors. Comments (`//`) are allowed.
 - Hair cut into several layers needs the same `bind` and `depth` on each, or the cut opens.
 - For an arm or leg drawn as one picture, use `bind` with `limb`, and a helper with `bend` at the joint.
-- Draw a closed eye with a warp, not a second picture.
+- Draw a closed eye with a warp, not a second picture. For a puffed cheek or the corner of a mouth, use a shape.
+- A cape or an antenna that belongs to clothes goes under `with` in its option, so it moves only while worn.
+- `woora view ... --clip walk --over wave` shows one clip on top of another.
 - Do not say a rig works until `check` has no errors and you have looked at the picture from `review`.
 
 ## Examples to copy from
 
 - `examples/bear/rig.json`: elbows, muscles and a soft belly with helper joints
 - `examples/walker/rig.json`: walking with IK
+- `examples/robot/rig.json`: clips on lanes, events, drawing order, hit areas and attachment points, outfits with their own bones, stretching arms and shapes
 - `danmu/rig.json`: hair physics, head turns, blinking and outfits
 
 ## Unity

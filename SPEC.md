@@ -8,7 +8,7 @@ A runtime that moves a layered 2D picture with bones. Its purpose is to let **an
 
 1. **A rig is one text file.** `rig.json` holds the bones, how layers are bound, the physics and the clips.
 2. **Coordinates are pixels of the original picture.** The top left is (0,0) and y grows downward. Use coordinates as you read them off the picture.
-3. **You never write vertices or weights.** The mesh comes from the alpha, the weights from where the bones are.
+3. **You need not write vertices or weights.** The mesh comes from the alpha, the weights from where the bones are. Only when you really need it, shapes (2.11) move single vertices.
 4. **Every channel is the original picture at 0.** Scale 0.01 is 1% larger; alpha -1 is hidden.
 5. **Loops close by construction.** Waves only take whole cycles, keys are interpolated periodically, and physics runs ahead until it has settled.
 6. **There is one core.** The headless renderer and Unity use the same C# source. The core does not depend on `UnityEngine`.
@@ -23,12 +23,12 @@ A runtime that moves a layered 2D picture with bones. Its purpose is to let **an
   "canvas": [1280, 1280],
   "images": "layers",            // folder, relative to this file
   "bones": {...}, "helpers": {...}, "chains": {...}, "layers": [...],
-  "ik": {...}, "skins": {...},
-  "warps": {...}, "controls": {...}, "clips": {...}
+  "ik": {...}, "skins": {...}, "areas": {...}, "points": {...},
+  "warps": {...}, "shapes": {...}, "controls": {...}, "clips": {...}
 }
 ```
 
-Bones, helpers, chains, warps, controls and IK share one set of names, so no two may be the same. Layers have their own, so a `neck` bone and a `neck` layer can exist together. Names cannot contain a dot (`.`).
+Bones, helpers, chains, warps, shapes, controls and IK share one set of names, so no two may be the same. Layers have their own, so a `neck` bone and a `neck` layer can exist together. Areas and points have a set of their own too, shared between the two. Names cannot contain a dot (`.`).
 
 ### 2.1 bones: bones you move yourself
 
@@ -147,7 +147,83 @@ Game code and clips only need to know this name. The value is limited to `range`
 }
 ```
 
-`base`, `wave`, `noise`, `keys` and `pulse` in one track are added together. `delay` (seconds) shifts the whole track later. Keys interpolate as `smooth` (default, no overshoot), `linear` or `step`. A track targets a control, a channel (`head.rot`), a warp (`lidR`), a layer's alpha (`mouth.alpha`), a chain channel (`lockR.mix`), `wind` or `gravity`.
+`base`, `wave`, `noise`, `keys` and `pulse` in one track are added together. `delay` (seconds) shifts the whole track later. Keys interpolate as `smooth` (default, no overshoot), `linear` or `step`. A track targets a control, a channel (`head.rot`), a warp (`lidR`), a shape (`puff`), a layer's alpha (`mouth.alpha`), a chain channel (`lockR.mix`), `wind` or `gravity`.
+
+#### 2.6.1 events: moments the game hears about
+
+```jsonc
+"walk": {
+  "length": 1,
+  "tracks": {...},
+  "events": {
+    "step": [0.35, 0.85],                  // name: list of times (s)
+    "hit": [[0.4, 12], [0.9, "heavy"]]     // one number or text can go with each
+  }
+}
+```
+
+When `Update` passes that time, `skel.Event` tells it once. The pose is not affected.
+
+```csharp
+skel.Event += e => { if (e.Name == "hit") Damage(e.Number); };   // e.Name, e.Clip, e.Lane, e.Time, e.Number, e.Text
+skel.Ended += (clip, lane) => skel.Play("idle", 0.2f, lane);     // once, when a clip that does not loop has ended
+```
+
+- Times run from 0 to `length`, in increasing order within one name. Names cannot contain a dot.
+- A loop tells them on every pass. Its end is the same moment as its start, so a time equal to `length` is an error; write 0. A loop with events cannot be shorter than 1/120 s.
+- An event at time 0 comes with the first `Update` after `Play`.
+- Events, `order` keys and `step` keys written at the same time happen in the same frame. The listener already sees the changed order and pose.
+- Whatever the frame rate, the same events come in order of time. At the same moment, the lower lane comes first. None is missed or repeated, even if a frame is long or the clip is shorter than a frame. One `Update` moves on by 0.25 s at most.
+- They are told at the very end of `Update`, after the pose has been computed. The listener may call `Play`, `Stop`, `Set`, `Wear` and `Settle`. The remaining events of a clip that this replaces or stops are not told.
+- A clip that is fading out and a lane at strength 0 tell neither events nor `Ended`, and do not catch up later.
+- `Settle` tells nothing. An event at exactly the time it moves to comes with the next `Update`.
+
+`info` shows the events of each clip, and `trace` lists those of one pass in order.
+
+#### 2.6.2 Lanes: clips on top of each other
+
+Plays several clips together, such as waving while walking. Lanes run from 0 to 15, and a higher number lies on top. Nothing has to be written in the rig.
+
+```csharp
+skel.Play("walk", 0.2f);                         // lane 0
+skel.Play("wave", 0.2f, lane: 1);                // covers only what wave has tracks for. The rest goes on as in walk
+skel.Play("breathe", 0.2f, lane: 2, add: true);  // adds to the values below instead of covering them
+skel.Strength(1, 0.5f);                          // strength of the lane, 0 to 1. Stays until changed
+skel.Stop(1, 0.3f);                              // fades out. At once when no time is given
+skel.PlayingOn(1);                               // name of the clip on that lane. null if there is none or it is fading out
+```
+
+- From the lowest lane up, each target becomes `value below × (1 − covering share) + Σ share × value`. A share is the strength of the lane × how far that clip is blended in. A clip played with `add` covers nothing. Controls and wind follow the same rule; wind is blended by its value when it reaches each place. `Set()` is added on top of all lanes.
+- Only targets with the same name cover each other. If the lower clip moves an eyelid with the control `blink` and the upper one moves the same eyelid with the warp `lidR`, they add up.
+- A clip starting on an empty lane fades in from nothing. Only on lane 0 does it appear at once. Calling `Play` or `Stop` again during a change causes no jump.
+- `Stop` with a shorter time on a lane that is already fading out speeds it up. A longer time is ignored.
+- Every lane has its own clock. A clip that does not loop stays in its last pose until it is stopped or replaced. `Playing` and `Time` are those of lane 0.
+- `Settle(at)` finishes every blend and moves only lane 0 to `at`. The other lanes stay at their own times, and physics is settled with all lanes together.
+
+On the command line, `--over wave,nod:add` puts clips on lanes 1, 2 and so on. For commands that draw one pose, `--t` applies to all lanes. `seam` in `trace` compares the start and end of one pass of the `--clip` clip, so with a clip of another length on top it may well not be 0.
+
+#### 2.6.3 order: changing the drawing order
+
+Moves layers in front of or behind others during a clip, as when an arm goes behind the body and comes out again.
+
+```jsonc
+"turn": {
+  "length": 2,
+  "order": [
+    [0.4, { "arm R": { "behind": "body" } }],   // from 0.4 s the right arm is right behind the body
+    [1.2, {}]                                   // from 1.2 s the original order
+  ],
+  "tracks": {...}
+}
+```
+
+- A key is `[time, layers to move]` and sets the whole order until the next key. It does not continue from the key before, but always starts from the rig's `layers`. `{}` is the original order.
+- `behind` is right behind that layer, `front` right in front of it. Use one of the two. Several are moved in the order written. Layers that belong together, such as a sleeve, are written separately: `{ "arm R": { "behind": "body" }, "sleeve R": { "front": "arm R" } }`.
+- Before the first key, a loop uses the order of its last key. A clip that does not loop uses the original order.
+- Orders are not blended; they change at that moment. Choose a time when the two layers do not overlap and nothing seems to pop.
+- While clips change, the clip with the largest share decides. With several lanes, the highest lane with an `order` decides. A lane below half strength, or more than half faded out, does not. If no clip decides, it is the original order.
+- A layer cut by `clip` keeps the shape of the layer that cuts it even when the two are apart in the order. Behind it, it would be covered, so `check` warns. It also warns about a key with the same order as the key before.
+- In code, `skel.DrawOrder` is the current order (layer numbers, back to front), and `skel.OrderVersion` grows each time it changes.
 
 ### 2.7 ik: limbs that reach for a target
 
@@ -157,6 +233,7 @@ Game code and clips only need to know this name. The value is limited to `range`
   "target": "footR",             // the end reaches this bone's pivot
   "bend": 1,                     // optional. 1: the second bone folds clockwise (for a hanging leg, the knee goes right on the screen). Left out: the way it is bent in the picture
   "soft": 12,                    // optional. Straightens slowly over the last pixels so the knee does not snap
+  "stretch": 0.3,                // optional. Lengthens by up to this share when the target is far. 0.3 is 30%. 0 to 2, default 0: does not lengthen
   "mix": 1                       // optional. 0 off, 1 follows fully
 }
 ```
@@ -164,11 +241,14 @@ Game code and clips only need to know this name. The value is limited to `range`
 - The end point is **where the target was in the original picture**. That place is taken as attached to the last bone, so as long as the target does not move, you always get the original picture.
 - If the limb is almost straight in the picture, `check` warns. Move the joint a little toward the side it should bend. A `bend` against the picture is an error.
 - `soft` cannot exceed the length left until the limb is straight in the picture. Just before it is straight, the end lags slightly behind the target.
+- With `stretch`, when the target is farther than the straight limb, both bones lengthen by the same ratio so that the end reaches it. They grow only along the bone; the thickness stays. Within reach it is exactly as without `stretch`.
+- Only pictures bound to those bones lengthen. Bones hanging from them, such as a hand, and chains and helpers keep their size and shape and only move along. A helper with `bend` is part of the limb's picture, so it lengthens with it and the seam fits.
+- With both `soft` and `stretch`, the lag from `soft` is made up by length too, so the end stays on the target. Just before `stretch` is used up, the end slows to a stop.
 - The target must not be a descendant of the limb. To keep a foot on the ground, put the target under `root` and the body elsewhere: the body moves, the foot stays.
-- Move the target bone with `x` and `y`. The channel `legR.mix` is added to the rig's `mix`: 0 as it is, -1 off.
-- A limb of one bone is for aiming (a gaze, a gun barrel).
+- Move the target bone with `x` and `y`. The channel `legR.mix` is added to the rig's `mix`: 0 as it is, -1 off. It scales the lengthening too.
+- A limb of one bone is for aiming (a gaze, a gun barrel). With `stretch` it lengthens up to the target when that is farther than in the picture, and does not shorten when it is nearer.
 - The `rot` of an IK bone is overridden to the degree that IK is on. An IK bone cannot have a volume, and chain bones cannot be used in IK.
-- In a game, `skel.MoveTo("footR", x, y)` places the target in canvas coordinates.
+- In a game, `skel.MoveTo("footR", x, y)` places the target in canvas coordinates. `skel.OutOfReach(ik)` is how many px are still missing at full length, `skel.Lengthened(ik)` the share by which it is longer now.
 
 ### 2.8 skins: changing outfits
 
@@ -184,16 +264,28 @@ Game code and clips only need to know this name. The value is limited to `range`
   "hat": {
     "default": null,
     "options": { "beret": { "show": ["beret"], "hide": ["hair top"] } }   // hide layers are hidden while it is worn
+  },
+  "cloak": {
+    "default": null,
+    "options": { "long": { "show": ["cape"], "with": ["cape", "collar"] } }   // bones, helpers, chains and IK that move only while it is worn
   }
 }
 ```
 
-- The drawing order is set by `layers` alone, so the front and back of one garment can lie on either side of the body.
+- The drawing order is set by `layers` alone, so the front and back of one garment can lie on either side of the body. To change it during a clip, use `order` (2.6.3).
 - A layer listed in the `show` of any option is visible only while that option is worn. A layer listed nowhere is always visible. Several options can use the same layer.
 - `hide` wins over `show`.
 - `none` cannot be an option name. `check` and `looks` assume that a group with a default other than null and two or more options always has one worn.
 - List a layer cut by `clip` in the same option as the layer that cuts it. When the cutting layer is hidden, the cut layer is still drawn inside its shape.
-- All bones and physics are computed whatever is worn, so motion and swaying do not break when clothes change.
+- `with` takes names of bones, helpers, chains and IK. Name a whole chain, not a link (`cape_2`). What is listed in the `with` of any option moves only while that option is worn. Several options can use the same name; wearing any one of them is enough.
+- What is in no `with` is always computed, whatever is worn, so motion and swaying do not break when clothes change.
+- While something is off:
+  - A bone or helper stays attached to its parent as drawn and ignores its own channels. Bones and chains hanging from it are off too.
+  - A chain is stiff, as with `mix` -1 and `rot` 0, and its physics is not computed.
+  - IK turns nothing. The bones of the limb still move by their own channels. If a bone of the limb is off, the IK is off too.
+  - A helper that follows a bone that is off, or an IK whose target is off, sees a bone that rests on its parent.
+- When switched on, chains and soft masses start at rest in the pose, wind and gravity of that moment. They begin to feel the parent's motion over 0.1 s, so they do not jump even during a fast move. If switching on or off moves other bones, the chains hanging from them are carried along without feeling it.
+- What `Wear` changes shows in the pose from the next `Update`. `Update(0)` changes the pose without moving time.
 
 ### 2.9 helpers: joints that move by themselves
 
@@ -230,38 +322,107 @@ Bones that work out their own position and angle from other bones, without being
 - It cannot have a volume or be a bone of an IK limb.
 - Bind soft places with `"zones": { "belly": [x, y, rx, ry] }`. They move less toward the edge of the ellipse, so they deform smoothly without a seam.
 
+### 2.10 areas, points: where things hit and where things attach
+
+**areas** are closed outlines for a game to ask "was it touched or hit here?". **points** are places and directions to attach a sword or an effect. Neither shows in the picture.
+
+```jsonc
+"areas": {
+  "head":  { "bind": "head", "ellipse": [320, 160, 108, 96] },        // [x, y, rx, ry]
+  "belly": { "bind": { "base": "body", "zones": { "belly": [320, 420, 130, 125] } }, "ellipse": [320, 415, 85, 80] },
+  "arm":   { "bind": { "base": "upper", "limb": ["elbow", "lower"], "fade": 50 },
+             "polygon": [[470, 265], [620, 262], [626, 335], [470, 335]], "depth": 0 }   // depth is optional
+},
+"points": {
+  "hand": { "bone": "lower", "at": [600, 300], "angle": 0, "depth": 0 }   // angle (degrees, clockwise) and depth are optional
+}
+```
+
+- Use either `ellipse` or `polygon`. A `polygon` has 3 or more corners, may be concave, and can go around either way.
+- `bind` and `depth` mean the same as in a layer (2.3). Written exactly as in a layer, the area bends, sways and turns exactly like that picture. Long sides of an area that bends are divided automatically. Areas do not follow warps and shapes.
+- Where areas overlap, **the one written later is on top**. They are always there, whatever the order of layers, the outfit or the alpha.
+- The `bone` of a point can be any bone, including helpers and chain links (`lockR_2`).
+- The angle of a point is where its right-hand axis points on the screen (-180 to 180 degrees). In the picture as drawn it is `angle`. If the bone is mirrored left to right, 0 becomes 180 degrees; mirrored only top to bottom, 0 stays 0.
+- An area or point may have the name of a bone or layer, but no area and point may share one.
+- `view --show areas` draws outlines and points. `check` reports areas off the canvas, and outlines that cross themselves as drawn, at either end of a control or during a clip. For a limb that folds deeply, give each bone its own area.
+
+### 2.11 shapes: deforming by points and vertices
+
+Changes a shape by pushing a few points or a single mesh vertex. For deformations that are awkward with bones or warps: puffed cheeks, the corner of a mouth, a pressed cushion.
+
+```jsonc
+"shapes": {
+  "puff": {
+    "layers": ["face", "blush R"],     // layers that move together
+    "points": [                        // [x, y, dx, dy]: moves (x, y) of the picture by (dx, dy)
+      [400, 205, 16, 2],
+      [350, 205, 0, 0]                 // 0, 0 holds that place still
+    ],
+    "radius": 80                       // optional. This far from the points nothing moves (px)
+  },
+  "dent": {
+    "vertices": { "face": [[314, 90, 0, 9]] }   // moves only the one mesh vertex nearest to this place
+  }
+}
+```
+
+The name is the channel. 0 is the original picture and 1 the shape as written; between and beyond (-0.5, 1.5) it is proportional. To move it over time, write a track in a clip: `"puff": { "keys": [[0, 0], [0.3, 1], [1, 0]] }`. It also works in the `drive` of a control and with `Set()`. Several shapes and warps that move the same place add up.
+
+**points**
+- A point moves exactly as far as written, and its surroundings follow smoothly. `radius` is 1 to 4000.
+- Left out, `radius` is the largest of 2 times the (median) distance between neighbouring points, 4 times the longest move, and 5 times the mesh spacing.
+- The movement depends only on the position in the picture. List touching layers together in `layers` and the seam does not open.
+- Between mesh vertices the picture is straight, so a point in the middle of a cell moves a little less. If the difference is large, there is a warning: make the layer's `mesh` smaller or put the point on a vertex.
+- If two points close together move differently and `radius` is large, the surroundings are pushed farther than the points. If it is severe, there is a warning. 2 to 4 times the distance between points works well.
+- The same place twice is an error. One shape takes up to 256 points.
+
+**vertices**
+- Find vertices with `woora view rig.json --show vertices --layers face`. It marks every vertex with a dot and, where there is room, writes its picture coordinates. Enlarge with `--crop` and `--size` to see them all.
+- It is an error if the vertex is farther away than one mesh cell, or if two entries mean the same vertex.
+- Changing `mesh` changes where the vertices are. Only single cells bend, so use `points` for smooth deformations.
+
+`points` and `vertices` in one shape add up. Inside a volume, the depth of the original place is kept. `check` reports layers that fold or tear at 1.
+
 ## 3. Order of computation
 
 Each step (1/120 s) does the following.
 
-1. Evaluates the clip to get the values of controls and channels. While one clip gives way to another, the two are blended.
+1. Evaluates the clips to get the values of controls and channels. On each lane the clips that are changing over are blended, and the lanes are stacked from the lowest up. Whatever is off in the current outfit loses its channel values.
 2. Computes bone matrices, parents first. If the parent has a volume, the child's pivot is pushed along with it.
    A helper is computed after every bone it follows. The order is: position and scale of `react` → `bend` → `place` → `spring` → `rotate` → `aim` → angle of `react` and its own `rot`.
-3. For an IK limb, computes the target first, then both bone angles together when the first bone's turn comes.
+3. For an IK limb, computes the target first, then the angles and the lengthening of both bones together when the first bone's turn comes. Children of a lengthened bone inherit its position but not its size.
 4. Integrates the angle and length of every chain bone. The target angle is `(1 − hang) × parent angle − hang × figure angle + rot`, and the pivot's velocity and acceleration, wind and gravity come in as forces. Length is the same spring under the force along the link. Wind and gravity are relative to the screen. Forces are divided by the **length of the whole chain**, not of the link; divided by the link, they would be amplified like a whip toward the tip. Anything too stiff or too strong to follow in one step is weakened while keeping its resting place, so no allowed value diverges.
 
-When drawing, the position of each vertex is found in the order **warp → volume push → weighted sum of bones**.
+When drawing, the position of each vertex is found in the order **warps and shapes → volume push → weighted sum of bones**.
+
+Chains and soft masses switched on by a change of clothes are placed at rest in that pose before the next step begins.
 
 ## 4. Runtime API (C#)
 
 ```csharp
 var rig  = Rig.Load(jsonText, imageAlphaLoader);  // on failure rig.Issues holds every problem
 var skel = new Skel(rig);
-skel.Play("idle", fade: 0.3f);
+skel.Event += e => Sound(e.Name);                 // events of a clip (2.6.1). Ended: when a clip that does not loop has ended
+skel.Play("idle", fade: 0.3f);                    // lane and add put clips on top of each other (2.6.2). Also Stop, Strength, PlayingOn
 skel.Set("blink", 1f);                            // added on top of the clip
 skel.Update(deltaTime);
 skel.Moved(dx, dy)                                // pixels the figure itself moved along its own axes. Hair lags. More than 500 px in one Update counts as a teleport
 skel.Turned(degrees, x, y)                        // degrees the figure itself turned clockwise about (x, y) on the canvas. Bone angles stay;
                                                   // hair lags, then hangs toward the bottom of the screen. More than 90 degrees in one Update counts as a teleport
-skel.Settle(time)                                 // places it at that time with physics at rest. The angle of the figure is kept
+skel.Settle(time)                                 // places lane 0 at that time with physics at rest. The angle of the figure is kept
 skel.ResetPhysics()                               // keeps the time and puts physics at rest in the current pose. For after a teleport or reappearing
 skel.Physics = SkelPhysics.Hold                   // Run is the default, Hold freezes the current shape and follows the parent, Off is stiff like mix -1. No jump when going back to Run
 skel.MoveTo("footR", x, y)                        // moves a bone's pivot to canvas coordinates
                                                   // to pin a bone that the clip moves too, every frame: Update(dt), MoveTo, Update(0)
-skel.OutOfReach(ik)                               // pixels by which the target is out of reach
-skel.Wear("outfit", "casual")                     // null or "none" takes it off
-skel.Worn("outfit"); skel.Visible(layer)
+skel.OutOfReach(ik)                               // pixels by which the target is out of reach. With stretch, what is missing even at full length
+skel.Lengthened(ik)                               // how much longer it is. 0 is the original length, 0.5 is 1.5 times
+skel.Wear("outfit", "casual")                     // null or "none" takes it off. Bones and physics that come with it follow at the next Update
+skel.Worn("outfit"); skel.Visible(layer); skel.Active(bone) // Active: whether a bone or IK moves in the current outfit
 skel.Vertices(layer)                              // array of xy in canvas pixels
+skel.DrawOrder; skel.OrderVersion                 // layer numbers from back to front. OrderVersion grows with every change
+skel.Hit(x, y)                                    // name of the topmost area there, or null. For one area: Inside("head", x, y)
+skel.Area("head")                                 // array of xy of the outline
+skel.Point("hand", out x, out y, out angle)       // place and direction of an attachment point
 ```
 
 ### Unity
@@ -272,7 +433,13 @@ The `unity/` folder is the package as it is. The core source is inside it, and t
 2. Copy `rig.json` and the layer folder under `Assets`. The files made by `woora atlas` can go in instead of the layers.
 3. Select `rig.json` and choose **Assets > Woora > Make Prefab**. If the layers are there, the atlas is packed anew. Running it again keeps the values set on the prefab. Without a window, use `-executeMethod Woora.EditorTools.SkelImport.FromCommandLine -wooraRig Assets/Name/rig.json`.
 
-On the prefab's `SkelPlayer`, call `Play("idle")`, `Set("blink", 1)`, `Wear("outfit", "navy")` and `MoveTo("footR", world position)`. The origin is the bottom centre of the canvas. Set what is worn at first in `outfits` in the inspector.
+On the prefab's `SkelPlayer`, call `Play("idle")`, `Set("blink", 1)`, `Wear("outfit", "navy")` and `MoveTo("footR", world position)`. If you change `rig` while playing, call `Build()`. The origin is the bottom centre of the canvas. Set what is worn at first in `outfits` in the inspector.
+
+- **Lanes**: `Play("wave", 0.2f, lane: 1)`, `Stop(1)`, `Strength(1, 0.5f)`. Without a time, `Play` and `Stop` take 0.2 s.
+- **Events**: connect `onEvent` in the inspector (it gets only the name), or listen to `Event` and `Ended` in code. Use those of `SkelPlayer`, not of `Skel`: they stay connected when the rig is built again.
+- **Attachment points**: put `SkelPoint` on an empty object and enter the name of the point, and it is placed there, turned the same way, every frame. Make the sword its child, and move the child to set it off a little. It need not be a child of the figure, but if that figure itself rides on another `SkelPoint` (the sword of someone on a horse), it can be a frame late, so make it one. The same goes for `SkelArea`.
+- **Hit areas**: `SkelArea` puts the outline of an area in a `PolygonCollider2D`. If you only need to know what was touched, call `player.Hit(world position)` without a collider.
+- When the **drawing order** changes, the triangles of the mesh are rearranged. If layers cut with a stencil are separated by it, there are more draw calls.
 
 When the object is moved or turned, hair lags, then hangs toward the bottom of the screen.
 
@@ -292,7 +459,7 @@ When the object is moved or turned, hair lags, then hangs toward the bottom of t
 - `pad` pixels around each picture are left free, and transparent areas take the colour of the nearest opaque one, so no dark fringe appears at the edges.
 - `cells` are the cells of the mesh grid that contain picture (one bit each, in hexadecimal). The first cell is the highest bit of the first digit. This lets Unity build the same mesh without reading the texture. When layers with different grids share a picture, it is packed once and the other grids go in `"layers": { "name": { "grid", "cells" } }`.
 - Visible layers are gathered in order into one mesh. With a one-page atlas, one figure is one draw call.
-- For `clip`, the mesh of the cutting layer carries the coordinates of the cut layer, and the shader multiplies the alpha. If the cut layer is fixed to a single bone without a volume, it is cut as smoothly as in the command-line renderer. Otherwise it is cut with a stencil: the edge is hard and there are about four more draw calls. Give each iris its own bone.
+- For `clip`, the mesh of the cutting layer carries the coordinates of the cut layer, and the shader multiplies the alpha. If the cut layer is fixed to a single bone without a volume and has no warp or shape, it is cut as smoothly as in the command-line renderer. Otherwise it is cut with a stencil: the edge is hard and there are about four more draw calls. Give each iris its own bone.
 
 ## 5. Commands
 
@@ -304,7 +471,7 @@ When the object is moved or turned, hair lags, then hangs toward the bottom of t
 | `woora check rig.json` | reports format errors and rigging problems as JSON |
 | `woora info rig.json` | summarises names, channels and ranges |
 | `woora view rig.json --set head.turn=12 --show bones,grid` | draws one pose |
-| `woora range rig.json` | draws each control at minimum, middle and maximum in one picture |
+| `woora range rig.json` | draws each control, and each shape that no control moves, at minimum, middle and maximum in one picture |
 | `woora sheet rig.json --clip idle --frames 12` | lays a clip out in one picture |
 | `woora trace rig.json --clip idle` | gives the range, speed and loop seam of bone tips as numbers and a picture of their paths |
 | `woora shake rig.json` | moves the whole figure and gives the response of the hair as numbers and a picture |
@@ -312,15 +479,18 @@ When the object is moved or turned, hair lags, then hangs toward the bottom of t
 | `woora looks rig.json` | draws every outfit of each group in one picture |
 | `woora atlas rig.json` | packs the layers into an atlas |
 
-Every command that draws accepts `--wear outfit=casual,hat=none`. `--show ik` marks limbs and targets, `--show helpers` the helper joints and the bones they follow.
+Every command that draws accepts `--wear outfit=casual,hat=none`. `--show ik` marks limbs and targets, `--show helpers` the helper joints and the bones they follow, `--show areas` the areas and points, and `--show vertices` the mesh vertices. What is off in the current outfit is not drawn.
 
-`review` is the quickest way to look at a whole rig. Its picture shows the rest pose, every control at both ends, the peak of each shake and eight moments of every clip. The report has the issues of `check`, the points that move most in each clip, and for each chain the shake that moves it most. Narrow it with `--clip idle,wave`. Use the single commands to look closer.
+Commands that use a clip accept `--over wave,nod:add` for clips on lanes 1, 2 and so on. `view --hit 320,160` names the area at that place. `trace` and `info` give the times of events; `info` also gives the times of `order` keys and the `with` of each option.
 
-`diff` compares two rigs with the same canvas at rest, with every control at both ends, in every outfit, and at 24 moments of every clip. The same rig always moves the same way, so every difference comes from the edit.
+`review` is the quickest way to look at a whole rig. Its picture shows the rest pose, every control at both ends, each shape that no control moves, the peak of each shake and eight moments of every clip. The report has the issues of `check`, the points that move most in each clip, and for each chain the shake that moves it most. It looks at one outfit: choose it with `--wear`. `notWorn` names chains that move only in other clothes. Narrow it with `--clip idle,wave`. Use the single commands to look closer.
+
+`diff` compares two rigs with the same canvas at rest, with every control at both ends, in every outfit, and at 24 moments of every clip. Controls, clips and shakes are also tried in the clothes that have a `with`. The same rig always moves the same way, so every difference comes from the edit.
 
 - `changed`: poses and clips that differ, with the worst moment, the share of pixels, the box around them, and the layers that moved and how far (px). `unchanged` lists the rest
 - `swings`: chains that answer a shake differently, as [before, after]
-- `added`, `removed`, `newPictures`, `clipLengths`: what is in only one of the rigs, layers with another picture, and clips of another length
+- `events`, `areasAndPoints`: events, areas and attachment points that differ. The pictures do not show them, so a pose can be under `unchanged` all the same
+- `added`, `removed`, `newPictures`, `clipLengths`: what is in only one of the rigs, layers with another picture, and clips that have another length or loop differently
 - `notComparable`: layers whose mesh changed, so only their pixels are compared
 - A layer counts as moved from 0.05 px, and a pixel as different from 3 steps of 255. Things that happen only between the 24 moments can be missed
 
@@ -336,12 +506,17 @@ Pictures missing next to one rig are taken from the other, so the version before
 
 Try a different gravity with `view --set gravity=-1`. `range --only gravity,lockR.wind` draws global and chain channels too.
 
-Rigging problems that `check` finds: loops that do not close, layers that fold or tear at either end of a control or during a clip (layers with a warp are left out, since they fold on purpose), chains with no layer bound to them, helpers that nothing uses, layer pictures cut off at an edge, limbs that cannot reach their target during a clip, layers that can never be seen, and layers shown without the layer that cuts them.
+Rigging problems that `check` finds: loops that do not close, layers that fold or tear at either end of a control or during a clip (layers with a warp are left out, since they fold on purpose), chains with no layer bound to them, helpers that nothing uses, layer pictures cut off at an edge, limbs that cannot reach their target during a clip, layers that can never be seen, and layers shown without the layer that cuts them. For the newer features it also finds:
 
-The examples are `danmu` (physics, outfits, and helpers for brows, shoulders, collar and sleeves), `examples/walker` (walking with IK) and `examples/bear` (helpers).
+- `order`: a key with the same order as the one before it, one that is always the original order, and a layer behind the one that cuts it
+- `areas`: areas off the canvas and outlines that cross themselves
+- `shapes`: those that fold at 1, that move nothing, that push farther than their points, and points closer together than the mesh
+- `with`: outfits in which a layer shows while the bone that moves it is off. Clips and controls are also tried in the clothes that have a `with`
+
+The examples are `danmu` (physics, outfits, and helpers for brows, shoulders, collar and sleeves), `examples/walker` (walking with IK), `examples/bear` (helpers) and `examples/robot` (lanes, events, drawing order, areas and points, outfits with bones, arms that lengthen, and shapes).
 
 All results are JSON. On failure the exit code is not 0. `woora test` verifies the core with small rigs whose answers are known. Building needs the .NET SDK, 8 or newer, on Linux, macOS or Windows (`woora.cmd` in cmd and PowerShell). On a Mac without the SDK, the compiler that comes with Unity is used; setting `WOORA_UNITY` picks it even when there is an SDK.
 
 ## 6. Not in v1
 
-An editor for people, Spine and Live2D file compatibility, event tracks, IK with three or more bones, hair collision, and loading outfits from another file at runtime. When they are needed, the format version goes up.
+An editor for people, Spine and Live2D file compatibility, IK with three or more bones, hair collision, and loading outfits from another file at runtime. When they are needed, the format version goes up.
