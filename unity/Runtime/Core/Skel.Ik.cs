@@ -33,6 +33,7 @@ namespace Woora
             if (!IntoParent(b, ref dx, ref dy)) return;
             int c = b.Index * Rig.PerBone;
             if (!live[b.Index]) manual[c + 1] = manual[c + 2] = 0; // it does not move yet, so calls must not add up
+            else if (b.Path != null) FromPath(b, x, y, ref dx, ref dy);
             manual[c + 1] += (float)dx; manual[c + 2] += (float)dy;
         }
 

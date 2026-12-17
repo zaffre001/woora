@@ -40,7 +40,7 @@ namespace Woora
         {
             if (axis >= f.By.Length) return 0; int t = f.Target[axis]; var sp = f.Spring;
             float v = f.Swings[axis] != null ? Swung(f.Swings[axis], simulate) : t < Rig.ChannelCount ? Channels[t] : controls[t - Rig.ChannelCount]; if (sp == null) return v;
-            int i = 2 * f.Index + axis;
+            int i = 2 * f.Index + axis; if (float.IsNaN(formAt[i])) formAt[i] = prevFormAt[i] = v; // new after Swap
             if (!simulate) return !primed || Physics == SkelPhysics.Off ? v : prevFormAt[i] + (formAt[i] - prevFormAt[i]) * blend;
             if (dressing == 1) formOld[i] = v;
             else if (dressing == 2) { formAt[i] += v - formOld[i]; prevFormAt[i] += v - formOld[i]; } // other clothes are not a movement

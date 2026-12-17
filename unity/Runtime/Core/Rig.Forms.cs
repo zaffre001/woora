@@ -154,6 +154,7 @@ namespace Woora
                 if (b < 0) { item.Error($"no bone or chain named \"{s}\"", Names.Hint(s, Bones.Where(x => x.Chain == null && x.Helper == null).Select(x => x.Name).Concat(Chains.Select(c => c.Name)))); continue; }
                 if (Bones[b].Helper != null) item.Error($"\"{s}\" is a helper, which finds its own place", "list the bones that it follows");
                 else if (Iks.Any(k => k.First == b || k.Second == b)) item.Error($"\"{s}\" is part of an IK limb, whose bones must keep their length", "list the bone that the limb hangs from, or the target");
+                else if (Bones[b].Path != null) item.Error($"\"{s}\" follows the path \"{Bones[b].Path.Name}\", which gives it its place", "list a bone that carries the path");
                 else if (bones.Any(x => x.b == b)) item.Error($"\"{s}\" is listed twice"); else bones.Add((b, item));
             }
         }

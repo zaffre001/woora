@@ -46,24 +46,32 @@ export class Figure {
   constructor(canvas, core, heap, id, base, crop, auto) {
     Object.assign(this, { canvas, core, heap, id, base, auto, onevent: null, ms: 0, draws: 0 })
     const gl = this.gl = canvas.getContext('webgl2', { premultipliedAlpha: true, antialias: false }); if (!gl) throw new Error('this browser has no WebGL 2')
-    const s = core.Sizes(id); this.width = s[0]; this.height = s[1]; this.layers = []; for (let i = 2; i < s.length; i += 3) this.layers.push({ first: s[i], count: s[i + 1], page: s[i + 2] })
-    this.crop = crop ?? [0, 0, this.width, this.height]
-    this.clips = core.Clips(id); this.outfits = core.Outfits(id); const c = core.Controls(id); this.controls = []; for (let i = 0; i < c.length; i += 3) this.controls.push({ name: c[i], min: +c[i + 1], max: +c[i + 2] })
-    const [v, t, r, nv, nt] = core.Memory(id); this.at = { v, r, nv }
     this.program = program(gl); gl.useProgram(this.program); this.u = n => gl.getUniformLocation(this.program, n); this.uView = this.u('view'); this.uWay = this.u('way'); this.uTimes = this.u('times'); this.uPlus = this.u('plus'); gl.uniform1i(this.u('mask'), 1)
-    gl.bindVertexArray(gl.createVertexArray()); this.buffer = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, this.buffer); gl.bufferData(gl.ARRAY_BUFFER, nv * 4, gl.DYNAMIC_DRAW)
+    gl.bindVertexArray(gl.createVertexArray()); this.buffer = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, this.buffer)
     for (const [i, n, o] of [[0, 2, 0], [1, 2, 8], [2, 1, 16]]) { gl.enableVertexAttribArray(i); gl.vertexAttribPointer(i, n, gl.FLOAT, false, 20, o) }
-    gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, gl.createBuffer()); gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, new Uint32Array(heap(), t, nt), gl.STATIC_DRAW)
+    gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, gl.createBuffer()); this.lay(); this.crop = crop ?? [0, 0, this.width, this.height]
     gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA); gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, true); gl.pixelStorei(gl.UNPACK_COLORSPACE_CONVERSION_WEBGL, gl.NONE)
     this.mask = gl.createTexture(); this.target = gl.createFramebuffer()
   }
-  async ready() {
+  /** Asks the core what the figure has, and makes room for it. Again after an outfit has come or gone. */
+  lay() {
+    const { core, id, gl } = this
+    const s = core.Sizes(id); this.width = s[0]; this.height = s[1]; this.layers = []; for (let i = 2; i < s.length; i += 3) this.layers.push({ first: s[i], count: s[i + 1], page: s[i + 2] })
+    this.clips = core.Clips(id); this.outfits = core.Outfits(id); const c = core.Controls(id); this.controls = []; for (let i = 0; i < c.length; i += 3) this.controls.push({ name: c[i], min: +c[i + 1], max: +c[i + 2] })
+    const [v, t, r, nv, nt] = core.Memory(id); this.at = { v, r, nv }
+    gl.bufferData(gl.ARRAY_BUFFER, nv * 4, gl.DYNAMIC_DRAW); gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, new Uint32Array(this.heap(), t, nt), gl.STATIC_DRAW)
+  }
+  /** Textures of page pictures, by their names and the place of their atlas.json. */
+  textures(names, base) {
     const gl = this.gl
-    this.pages = await Promise.all(this.core.Pages(this.id).map(async name => {
-      const image = new Image(); image.src = new URL(name, this.base); await image.decode(); const t = gl.createTexture(); gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, t)
+    return Promise.all(names.map(async name => {
+      const image = new Image(); image.src = new URL(name, base); await image.decode(); const t = gl.createTexture(); gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, t)
       gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, gl.RGBA, gl.UNSIGNED_BYTE, image); gl.generateMipmap(gl.TEXTURE_2D)
       gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE); return t
     }))
+  }
+  async ready() {
+    this.pages = this.ownPages = await this.textures(this.core.Pages(this.id), this.base); this.added = []
     if (this.auto) { let last; const tick = now => { if (this.id === null) return; this.frame(last === undefined ? 0 : (now - last) / 1000); last = now; this.next = requestAnimationFrame(tick) }; this.next = requestAnimationFrame(tick) }
     return this
   }
@@ -105,6 +113,17 @@ export class Figure {
   /** A control or channel with a number, or a colour: set('cheeks.color', '#ff9090'), set('body.glow', null) */
   set(name, value) { if (typeof value === 'number') this.core.Set(this.id, name, value); else this.core.SetColor(this.id, name, value) }
   wear(group, option) { this.core.Wear(this.id, group, option) }
+  /** Loads clothes from an outfit file and its atlas.json (urls) while everything plays on, and gives the name of the outfit. wear() then puts on its options. If the file does not fit, this throws and the figure stays as it is. */
+  async addOutfit({ outfit, atlas }) {
+    const [outfitText, atlasText] = await Promise.all([text(outfit), atlas ? text(atlas) : null]), pages = atlas ? await this.textures(this.core.PagesOf(atlasText), new URL(atlas, document.baseURI)) : []
+    let name; try { if (this.id === null) throw new Error('the figure was freed'); name = this.core.AddOutfit(this.id, outfitText, atlasText) } catch (e) { for (const t of pages) this.gl.deleteTexture(t); throw e }
+    this.added.push({ name, pages }); this.pages = [...this.ownPages, ...this.added.flatMap(a => a.pages)]; this.lay(); return name
+  }
+  /** Takes an outfit away again, by its name, and its pages with it. */
+  removeOutfit(name) {
+    this.core.RemoveOutfit(this.id, name); for (const a of this.added) if (a.name === name) for (const t of a.pages) this.gl.deleteTexture(t)
+    this.added = this.added.filter(a => a.name !== name); this.pages = [...this.ownPages, ...this.added.flatMap(a => a.pages)]; this.lay()
+  }
   moved(dx, dy) { this.core.Moved(this.id, dx, dy) }
   settle(at = 0) { this.core.Settle(this.id, at) }
   /** A place of the page (clientX, clientY) in picture pixels. */

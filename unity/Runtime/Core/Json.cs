@@ -124,7 +124,7 @@ namespace Woora
     public readonly struct Node
     {
         public readonly object V; public readonly string Path; readonly List<Issue> issues;
-        public Node(object v, string path, List<Issue> list) { V = v; Path = path; issues = list; }
+        public Node(object v, string path, List<Issue> list) { if (v is Placed p) { v = p.V; path = p.Path; } V = v; Path = path; issues = list; }
         public bool Exists => V != null;
         public bool IsObj => V is JObj; public bool IsArr => V is List<object>; public bool IsNum => V is double; public bool IsStr => V is string;
         static string Kind(object v) => v == null ? "nothing" : v is JObj ? "an object" : v is List<object> ? "a list" : v is string s ? $"\"{s}\"" : v is bool ? "true/false" : "a number";

@@ -56,6 +56,28 @@ namespace Woora.Tests
             string Mouth(string clip) => Bones + J(",'layers':[{'name':'in','at':[100,100],'bind':'a'},{'name':'tongue','at':[100,100],'bind':'a','clip':" + clip + "}],'controls':{'open':{'range':[0,1],'drive':{}}},'openings':{'m':{'by':'open','fill':{'in':{'upper':[[110,120],[190,120]],'lower':[[110,180],[190,180]]}},'inside':{'tongue':'lower'},'keys':[{'at':0,'upper':[[110,150],[190,150]]},{'at':1,'upper':[[110,120],[190,120]],'lower':[[110,180],[190,180]]}]}}");
             Ok("an opening takes a layer inside its fill", Load(Mouth("'in'")).Ok, string.Join(" | ", Load(Mouth("'in'")).Issues)); Error("and not one outside of it", Mouth("{'outside':'in'}"), "openings.m.inside.tongue", "must be clipped by a layer of fill");
 
+            // in an outfit file: cut by a layer of the rig, which a path carries, and by one of its own
+            {
+                string Whole(string more = "", string image = "mask") => J("{'woora':1,'canvas':[400,400],'bones':{'a':{'at':[100,100]},'m':{'at':[100,100],'tip':[160,100]}},'paths':{'way':{'points':[[100,100],[300,100]],'bind':'a','bones':['m']}},'layers':[{'name':'hat','image':'" + image + ".png','at':[100,100],'bind':'m'}" + more + "]}");
+                string Hair(string clip, string place) => "{'name':'wig','image':'hair.png','at':[100,100],'bind':'a'," + place + "'clip':{'outside':'" + clip + "'}}"; string File(string layers) => J("{'wooraOutfit':1,'name':'coat','layers':[" + layers + "]}"); const string Own = "{'name':'pin','image':'mask.png','at':[200,100],'bind':'a','front':'hat'}";
+                Rig Put(string layers, string image = "mask") { var b = Rig.Load(Whole("", image), n => Of(n).Alpha()); if (!b.Ok) throw new Exception(string.Join("\n", b.Issues)); return b.With(File(layers), n => Of(n).Alpha()); }
+                Picture See(Rig r, float slide, string hide) { var t = new Skel(r); t.Set("way.slide", slide); t.Settle(); return new Raster(r, n => Of(n.Substring(n.IndexOf(':') + 1))) { Hide = new System.Collections.Generic.HashSet<string> { hide } }.Draw(t, new View { W = 400, H = 400, Scale = 1 }, null); }
+                var r0 = Put(Hair("hat", "'front':'hat',")); Ok("an outfit cut by the rig", r0.Ok && r0.Layers.Find(l => l.Name == "wig").Outside, string.Join(" | ", r0.Issues)); var one = Rig.Load(Whole("," + Hair("hat", "")), n => Of(n).Alpha());
+                p = See(r0, 0, "hat"); Is("its hole", A(p, 120), 0); Is("its thin part", A(p, 155), 204); Is("beside it", A(p, 250), 255); p = See(r0, 0.5f, "hat"); Is("the path takes the hole along", A(p, 120), 255); Is("to its middle", A(p, 220), 0); Is("and the thin part", A(p, 255), 204);
+                foreach (float at in new[] { 0, 0.3f, 0.5f }) Ok($"as in one file, at {at}", See(r0, at, "hat").Px.SequenceEqual(See(one, at, "hat").Px));
+                var r1 = Put(Own + "," + Hair("pin", "'front':'pin',")); Ok("an outfit cut by itself", r1.Ok, string.Join(" | ", r1.Issues)); p = See(r1, 0, "pin"); Is("the hole of its own", A(p, 220), 0); Is("and its thin part", A(p, 255), 204);
+                var bare0 = Put(Hair("hat", "'front':'hat',"), "empty"); Ok("cut by an empty layer of the rig", bare0.Ok && A(See(bare0, 0, "hat"), 120) == 255);
+                var off = Put(Hair("hta", "'front':'hat',")); Ok("the error names the outfit", off.Issues.Any(i => i.Path == "coat: layers[0].clip.outside" && i.Hint == "did you mean \"hat\"?"), string.Join(" | ", off.Issues));
+
+                // each file has an atlas of its own: what cuts may be on another page, and one of the outfit's own goes on the same one
+                var rigPage = Atlas.Pack(Rig.Load(Whole(), n => Of(n).Alpha()), n => Of(n).Px); var basis = rigPage.LoadRig(Whole());
+                foreach (var (what, layers, hole) in new[] { ("the rig", Hair("hat", "'front':'hat',"), "hat"), ("its own", Own + "," + Hair("pin", "'front':'pin',"), "pin") })
+                {
+                    var pics = Rig.Pictures(File(layers), n => Of(n).Alpha()); Ok($"packs when cut by {what}", pics.Ok, string.Join(" | ", pics.Issues)); if (!pics.Ok) continue; var page = Atlas.Load(Atlas.Pack(pics, n => Of(n).Px).ToJson()); var joined = page.LoadOutfit(basis, File(layers)); var all = rigPage.With("coat", page);
+                    var wig = joined.Layers.Find(l => l.Name == "wig"); Ok($"through two atlases, cut by {what}", joined.Ok && wig.Outside && joined.Layers[wig.Clip].Name == hole && (all.Images[wig.Image].Page == all.Images[joined.Layers[wig.Clip].Image].Page) == (hole == "pin"), string.Join(" | ", joined.Issues)); Ok($"and looks the same, cut by {what}", See(joined, 0.5f, hole).Px.SequenceEqual(See(hole == "hat" ? r0 : r1, 0.5f, hole).Px));
+                }
+            }
+
             // warnings: behind the mask nothing is lost, but a mask that is taken off leaves its hole
             string Said(Action<Rig, Action<string, string, string>> check, Rig r) { string all = ""; check(r, (at, m, hint) => all += at + ": " + m + "\n"); return all; }
             string order = ",'clips':{'c':{'length':1,'order':[[0,{}],[0.5,{'hair':{'behind':'hat'}}]]}}"; Ok("behind its mask", Said(Program.CheckOrder, Read("'hat'", "mask", "", order)).Contains("covered by it") && Said(Program.CheckOrder, Read(Out, "mask", "", order)) == "", Said(Program.CheckOrder, Read(Out, "mask", "", order)));

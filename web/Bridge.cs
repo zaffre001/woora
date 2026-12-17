@@ -16,15 +16,31 @@ namespace Woora.Web
             public Skel Skel; public Atlas Atlas; public float[] Verts; public int[] Tris, First; public float[] Runs; public string Told = "";
             public Figure(Skel s, Atlas a)
             {
-                Skel = s; Atlas = a; var ls = s.Rig.Layers; int nv = ls.Sum(l => l.Count), nt = ls.Sum(l => l.Tris.Length), v = 0, t = 0;
+                Skel = s; Lay(a); s.Event += e => Told += "\n" + e.Name;
+            }
+            /// <summary>Makes room for the layers of the rig that the figure has now.</summary>
+            void Lay(Atlas a)
+            {
+                Atlas = a; var ls = Skel.Rig.Layers; int nv = ls.Sum(l => l.Count), nt = ls.Sum(l => l.Tris.Length), v = 0, t = 0;
                 Verts = GC.AllocateArray<float>(Math.Max(1, nv * Floats), true); Tris = GC.AllocateArray<int>(Math.Max(1, nt), true); First = new int[ls.Count]; Runs = GC.AllocateArray<float>(Math.Max(1, Run * ls.Count), true);
                 foreach (var l in ls)
                 {
                     First[l.Index] = t; foreach (int i in l.Tris) Tris[t++] = v + i; if (l.Count == 0) continue; var e = a.Images[l.Image]; var p = a.Pages[e.Page];
                     for (int i = 0; i < l.Count; i++, v++) { Verts[Floats * v + 2] = (e.X + l.Uv[2 * i]) / p.W; Verts[Floats * v + 3] = (e.Y + l.Uv[2 * i + 1]) / p.H; }
                 }
-                s.Event += e => Told += "\n" + e.Name;
             }
+
+            /// <summary>The outfits that were added, with their atlases, and the atlas of the rig itself.</summary>
+            readonly List<(string Name, Atlas Atlas)> extras = new List<(string, Atlas)>(); Atlas own;
+            public string Add(string outfit, Atlas a)
+            {
+                var r = a.LoadOutfit(Skel.Rig, outfit); if (!r.Ok) throw new ArgumentException(Errors(r)); string name = r.Outfits[r.Outfits.Count - 1]; own ??= Atlas; extras.Add((name, a)); Go(r); return name;
+            }
+            public void Remove(string name)
+            {
+                var r = Skel.Rig.Without(name); if (!r.Ok) throw new ArgumentException($"\"{name}\" cannot be removed, another outfit needs it:\n" + Errors(r)); extras.RemoveAll(e => e.Name == name); Go(r);
+            }
+            void Go(Rig r) { var a = own; foreach (var e in extras) a = a.With(e.Name, e.Atlas); Skel.Swap(r); Lay(a); }
             /// <summary>Back to front, for each layer that is seen: its number, first index, index count, atlas page, the layer that clips it or -1 (or -2 - that layer, if it is seen outside of it), its blend mode, and what its colours are multiplied with and what is added to them. Returns how many there are.</summary>
             public int Fill()
             {
@@ -45,6 +61,7 @@ namespace Woora.Web
             }
             bool IsMask(Layer l) { foreach (var o in Skel.Rig.Layers) if (o.Clip == l.Index) return true; return false; }
         }
+        static string Errors(Rig r) => string.Join("\n", r.Issues.Where(i => i.Level == "error"));
         static readonly List<Figure> figures = new List<Figure>();
 
         static void Main() { }
@@ -52,9 +69,14 @@ namespace Woora.Web
         /// <summary>The number of a new figure. Throws with every problem of the rig.</summary>
         [JSExport] internal static int Load(string rig, string atlas)
         {
-            var a = Atlas.Load(atlas); var r = a.LoadRig(rig); if (!r.Ok) throw new ArgumentException(string.Join("\n", r.Issues.Where(i => i.Level == "error")));
+            var a = Atlas.Load(atlas); var r = a.LoadRig(rig); if (!r.Ok) throw new ArgumentException(Errors(r));
             figures.Add(new Figure(new Skel(r), a)); return figures.Count - 1;
         }
+        /// <summary>The page pictures that an atlas.json names, before it is loaded.</summary>
+        [JSExport] internal static string[] PagesOf(string atlas) => Atlas.Load(atlas).Pages.Select(p => p.Image).ToArray();
+        /// <summary>Adds an outfit file and gives its name. Its pages come after all that are there. Sizes, Clips, Controls, Outfits and Memory are other ones after this and after RemoveOutfit.</summary>
+        [JSExport] internal static string AddOutfit(int f, string outfit, string atlas) => figures[f].Add(outfit, atlas == null ? new Atlas() : Atlas.Load(atlas));
+        [JSExport] internal static void RemoveOutfit(int f, string name) => figures[f].Remove(name);
         [JSExport] internal static void Free(int f) => figures[f] = null;
         /// <summary>Canvas width and height, then for every layer its first index and index count, for masks.</summary>
         [JSExport] internal static int[] Sizes(int f) { var r = figures[f].Skel.Rig; return new[] { r.Width, r.Height }.Concat(r.Layers.SelectMany(l => new[] { figures[f].First[l.Index], l.Tris.Length, l.Count == 0 ? 0 : figures[f].Atlas.Images[l.Image].Page })).ToArray(); }

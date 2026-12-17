@@ -57,6 +57,9 @@ namespace Woora.Godot
             Add("set_control", VT.Nil, (p, a) => { p.Control(a[0].Text, a[1]); return default; }, new[] { ("name", VT.String), ("value", VT.Nil) });
             Add("wear", VT.Nil, (p, a) => { p.Skel.Wear(a[0].Text, Or(a[1])); return default; }, new[] { ("group", VT.String), ("option", VT.String) }, "");
             Add("worn", VT.String, (p, a) => p.Skel.Worn(a[0].Text), new[] { ("group", VT.String) });
+            Add("add_outfit", VT.String, (p, a) => p.AddOutfit(a[0].Text, a[1].Text), new[] { ("path", VT.String), ("atlas", VT.String) }, "");
+            Add("remove_outfit", VT.Bool, (p, a) => p.RemoveOutfit(a[0].Text), new[] { ("name", VT.String) });
+            Add("added_outfits", VT.Strings, (p, a) => Variant.Strings(p.extras.Select(e => e.Name)), none);
             Add("face", VT.Nil, (p, a) => { p.Skel.Face(Or(a[0]), Or(a[1]), a[2].Float); return default; }, new[] { ("name", VT.String), ("group", VT.String), ("fade", VT.Float) }, "", -1.0);
             Add("face_now", VT.String, (p, a) => p.Skel.FaceNow(Or(a[0])), new[] { ("group", VT.String) }, "");
             Add("move_to", VT.Nil, (p, a) => { var at = p.ToCanvas(a[1].Vector2); p.Skel.MoveTo(a[0].Text, at.X, at.Y); return default; }, new[] { ("bone", VT.String), ("global_place", VT.Vector2) });
@@ -122,7 +125,7 @@ namespace Woora.Godot
                 sheet = Atlas.Load(Read(at)); var r = sheet.LoadRig(text);
                 foreach (var i in r.Issues) if (i.Level == "error") Gd.Error($"{rig}: {i}"); else Gd.Warn($"{rig}: {i}");
                 if (!r.Ok) return;
-                LoadPages(at.Substring(0, at.LastIndexOf('/') + 1));
+                LoadPages(sheet, at.Substring(0, at.LastIndexOf('/') + 1)); own = sheet; r = AddAgain(r);
                 var s = new Skel(r); if (clip != "") Try(() => s.Play(clip)); Dress(s); Express(s, 0);
                 last = Place(); angle = 0; side = 0; Turn(s, last); s.Settle();
                 s.Event += e => told.Add((e, null, 0)); s.Ended += (c, lane) => told.Add((default, c, lane)); skel = s; StartDrawing(); Draw();
@@ -189,10 +192,10 @@ namespace Woora.Godot
         readonly List<Sheet> sheets = new List<Sheet>(); readonly List<Run> runs = new List<Run>(); bool[] shown; bool arranged; int orderSeen; long filter; Rid parent;
         float[] cut = new float[1024]; int cutCount; // corners of clipped layers: x, y, uv, uv of the clipping picture
 
-        void LoadPages(string dir)
+        void LoadPages(Atlas of, string dir)
         {
             var loader = Gd.Singleton("ResourceLoader");
-            foreach (var p in sheet.Pages)
+            foreach (var p in of.Pages)
             {
                 string path = dir + p.Image; Variant t = default; using (var there = Gd.Call(loader, "exists", path)) if (there.Bool) t = Gd.Call(loader, "load", path);
                 if (t.IsNull) // not imported, such as a file in user://
@@ -211,12 +214,15 @@ namespace Woora.Godot
             using var f = Gd.Call(Self, "get_texture_filter"); filter = f.Int == 0 ? 4 : f.Int; // linear with mipmaps, unless the node asks for something else
         }
 
-        void Clear()
+        void StopDrawing()
         {
             foreach (var s in sheets) { Gd.Do(server, "free_rid", s.Item); Gd.Do(server, "free_rid", s.Mesh); s.Dispose(); }
             foreach (var m in materials.Values) Gd.Do(server, "free_rid", m);
-            foreach (var p in pages) p.Dispose();
-            sheets.Clear(); runs.Clear(); materials.Clear(); pages.Clear(); pageRids.Clear(); told.Clear(); skel = null; sheet = null;
+            sheets.Clear(); runs.Clear(); materials.Clear();
+        }
+        void Clear()
+        {
+            StopDrawing(); foreach (var p in pages) p.Dispose(); pages.Clear(); pageRids.Clear(); told.Clear(); skel = null; sheet = null;
         }
 
         Rid Material(Mix mix, int hole)

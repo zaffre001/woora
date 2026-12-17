@@ -44,6 +44,8 @@ namespace Woora
         public Ik Ik;
         /// <summary>Set on a helper joint.</summary>
         public Helper Helper;
+        /// <summary>Set on every bone that follows a path, with its place in the run.</summary>
+        public BonePath Path; public int PathLink;
     }
 
     public sealed class Chain
@@ -99,6 +101,8 @@ namespace Woora
         public List<ShapeUse> Shapes = new List<ShapeUse>();
         public List<FormUse> Forms = new List<FormUse>(); public Lattice Lattice;
         public int GridX, GridY; public bool[] Filled;         // the mesh grid: which cells have anything in them
+        /// <summary>The outfit file that has brought this layer, or null for one of the rig.</summary>
+        public string Outfit; internal Layer Beside;           // Beside: the layer that an outfit has put it next to
         internal string ClipName; internal Node Node;
     }
 
@@ -116,6 +120,7 @@ namespace Woora
         public float[] KeyT, KeyV, KeyM; public byte[] KeyEase; // ease leaving each key: 0 smooth, 1 linear, 2 step, 3 the one in KeyCurve
         public Easing[] KeyCurve;
         public float[] PulseAt, PulseT, PulseV;
+        internal bool GoesRound;                               // a whole number more or less is the same place, so a loop may end on it
 
         /// <summary>The same motion for another target, so much later.</summary>
         internal Track For(string name, int target, float later) { var t = (Track)MemberwiseClone(); t.Name = name; t.Target = target; t.Delay += later; return t; }
@@ -180,7 +185,7 @@ namespace Woora
         /// <summary>Everything a track or Set() can name. Channels come first, then controls.</summary>
         public readonly Dictionary<string, int> Targets = new Dictionary<string, int>();
         public int ChannelCount, WindChannel, GravityChannel;
-        /// <summary>The order bones are posed in: parents first, IK targets before the limbs that reach for them, and helpers after the bones they follow.</summary>
+        /// <summary>The order bones are posed in: parents first, IK targets before the limbs that reach for them, what carries a path before the bones that follow it, and helpers after the bones they follow.</summary>
         public int[] Order = new int[0];
         public bool Ok => Issues.All(i => i.Level != "error");
 
@@ -189,7 +194,7 @@ namespace Woora
         /// <summary>images gives the picture of a file. With cut it is asked for Layer.Image instead, so that a cell of a sheet comes by itself.</summary>
         public static Rig Load(string json, Func<string, AlphaImage> images, bool cut = false)
         {
-            var r = new Rig { cut = cut };
+            var r = new Rig { cut = cut, text = json };
             object doc;
             try { doc = Json.Parse(json); }
             catch (FormatException e) { r.Issues.Add(new Issue { Level = "error", Path = "", Message = "not valid JSON: " + e.Message }); return r; }
@@ -200,23 +205,24 @@ namespace Woora
         bool Name(string name, Node at)
         {
             if (name.Length == 0 || name.Contains(".")) { at.Error($"name \"{name}\" must not be empty or contain a dot"); return false; }
-            if (names.TryGetValue(name, out var other)) { at.Error($"name \"{name}\" is already used at {other.Path}", "bones, helpers, chains, ik, warps, shapes, forms, openings, lattices and controls share one set of names"); return false; }
+            if (names.TryGetValue(name, out var other)) { at.Error($"name \"{name}\" is already used at {other.Path}", "bones, helpers, chains, ik, paths, warps, shapes, forms, openings, lattices and controls share one set of names"); return false; }
             names[name] = at; return true;
         }
 
         void Read(Node n, Func<string, AlphaImage> images)
         {
             if (!n.IsObj) { n.Error("the document must be an object"); return; }
-            if (n["woora"].Num(0) != 1) n["woora"].Error("format version must be 1");
+            if (n["woora"].Num(0) != 1) n["woora"].Error("format version must be 1", n["wooraOutfit"].Exists ? "this is an outfit file, which is added to a rig" : null);
             names["wind"] = new Node(null, "the built-in wind channel", Issues); names["gravity"] = new Node(null, "the built-in gravity channel", Issues);
             var c = n["canvas"].Nums(2, "[width, height]");
             if (c == null) { if (!n["canvas"].Exists) n["canvas"].Error("canvas [width, height] is required"); c = new float[] { 1, 1 }; }
             Width = (int)c[0]; Height = (int)c[1]; Images = n["images"].Str("");
             ReadBones(n["bones"], n["helpers"], n["chains"]); ReadHair(n["hair"]);
             if (Bones.Count == 0) { n["bones"].Error("at least one bone is required"); return; }
-            Order = Enumerable.Range(0, Bones.Count).ToArray(); ReadIk(n["ik"]); ReadHelpers();
-            if (Iks.Count > 0 || Helpers.Count > 0) OrderBones();
+            Order = Enumerable.Range(0, Bones.Count).ToArray(); ReadIk(n["ik"]); ReadPaths(n["paths"]); ReadHelpers();
+            if (Iks.Count > 0 || Helpers.Count > 0 || Paths.Count > 0) OrderBones();
             foreach (var l in n["layers"].Items()) ReadLayer(l, images);
+            PlaceLayers();
             foreach (var l in Layers)
             {
                 if (l.ClipName == null) continue;
@@ -352,7 +358,7 @@ namespace Woora
             var at = n["at"].Nums(2, "a point [x, y]"); if (at != null) { l.X = at[0]; l.Y = at[1]; } else if (!n["at"].Exists) n["at"].Error("at [x, y] (top left corner) is required");
             float step = n["mesh"].Num(0, 0, 400); var bind = n["bind"]; l.Hidden = n["hidden"].Bool(false); l.Blend = ReadBlend(n["blend"]); var pivot = n["pivot"].Nums(2, "a point [x, y]");
             AlphaImage img = null;
-            try { img = Picture(l, n, images); } catch (Exception e) { n["image"].Error($"cannot read \"{(cut ? l.Image : l.File)}\": {e.Message}"); }
+            try { img = Fetch(l, n, images); } catch (Exception e) { n["image"].Error($"cannot read \"{(cut ? l.Image : l.File)}\": {e.Message}"); }
             Layers.Add(l);
             var held = ReadBind(bind);
             n.Done();
@@ -482,6 +488,7 @@ namespace Woora
             foreach (var w in Shapes) Targets[w] = at++;
             foreach (var l in Layers) { l.AlphaChannel = at; Targets[l.Name + ".alpha"] = at++; }
             foreach (var k in Iks) { k.MixChannel = at; Targets[k.Name + ".mix"] = at++; }
+            at = PathTargets(at);
             WindChannel = at; Targets["wind"] = at++; GravityChannel = at; Targets["gravity"] = at++; at = LayerTargets(at);
             ChannelCount = at;
             foreach (var ch in Chains)
@@ -500,6 +507,7 @@ namespace Woora
             {
                 var b = Bones.Find(x => x.Name == name.Substring(0, dot)); string ch = name.Substring(dot + 1);
                 if (Chains.Any(x => x.Name == name.Substring(0, dot))) why = "chain channels: " + string.Join(", ", ChainChannels);
+                else if (Paths.Find(x => x.Name == name.Substring(0, dot)) is BonePath p) why = "channels of this path: " + string.Join(", ", PathChannels(p));
                 else if (b != null && b.Chain != null) why = "chain bones only have .rot";
                 else if (b != null && b.Helper != null) why = "channels of this helper: " + string.Join(", ", HelperChannels(b.Helper));
                 else if (b != null && (ch == "turn" || ch == "nod")) why = $"bone \"{b.Name}\" has no volume";
@@ -585,7 +593,7 @@ namespace Woora
                 var names = Targets.ContainsKey(f.Key) ? new[] { f.Key } : f.Key.Split(',').Select(x => x.Trim()).ToArray(); int colors = names.Count(x => ColorTarget(x) >= 0); if (colors > 0) { ReadColors(c, f.Value, names, colors); continue; }
                 var targets = names.Select(x => Target(x, f.Value)).ToArray();
                 float stagger = f.Value["stagger"].Num(0); if (names.Length == 1 && f.Value["stagger"].Exists) f.Value["stagger"].Error("stagger needs several targets", "name them with commas: \"a.rot, b.rot\"");
-                var tr = new Track(); ReadTrack(tr, f.Value, c); AddTracks(c, tr, f.Value, names, targets, stagger);
+                var tr = new Track { GoesRound = targets.All(GoesRound) }; ReadTrack(tr, f.Value, c); AddTracks(c, tr, f.Value, names, targets, stagger);
             }
             ReadEvents(c, n); ReadOrder(c, n); ReadFaceKeys(c, n["faces"]); n.Done(); Clips[name] = c;
         }
@@ -663,11 +671,12 @@ namespace Woora
                 T.Add(time); V.Add(p[1].Num(0)); E.Add(ease);
             }
             if (T.Count == 0) { n.Error("keys is empty"); return; }
-            int written = T.Count; Repeat(T, V, E, track, c);
+            int written = T.Count; Repeat(T, V, E, track, c); bool lap = false;
             if (c.Loop && T.Count > 1 && T[0] == 0 && T[T.Count - 1] == c.Length)
             {
-                if (V[0] != V[V.Count - 1]) n.Error($"the loop jumps: first value {V[0]}, last value {V[V.Count - 1]}", written == T.Count ? "leave out the last key; the clip returns to the first key by itself" : "play them an even number of times, or leave time after the last play to return in");
-                T.RemoveAt(T.Count - 1); V.RemoveAt(V.Count - 1); E.RemoveAt(E.Count - 1);
+                float gone = V[V.Count - 1] - V[0]; lap = t.GoesRound && gone != 0 && gone == MathF.Round(gone); // ends where it began, after whole laps
+                if (gone != 0 && !lap) n.Error($"the loop jumps: first value {V[0]}, last value {V[V.Count - 1]}", t.GoesRound ? "on a closed curve a whole number more or less is the same place, so end on one of these" : written == T.Count ? "leave out the last key; the clip returns to the first key by itself" : "play them an even number of times, or leave time after the last play to return in");
+                if (!lap) { T.RemoveAt(T.Count - 1); V.RemoveAt(V.Count - 1); E.RemoveAt(E.Count - 1); }
             }
             int m = T.Count; t.KeyT = T.ToArray(); t.KeyV = V.ToArray(); t.KeyEase = E.Select(e => e.Kind).ToArray(); t.KeyCurve = E.ToArray(); t.KeyM = new float[m];
             if (m < 2) return;
@@ -676,7 +685,9 @@ namespace Woora
             {
                 if (!c.Loop && (i == 0 || i == m - 1)) continue;
                 int a = (i + m - 1) % m, b = (i + 1) % m; float h0 = T[i] - T[a], h1 = T[b] - T[i]; if (h0 <= 0) h0 += c.Length; if (h1 <= 0) h1 += c.Length;
-                float d0 = (V[i] - V[a]) / h0, d1 = (V[b] - V[i]) / h1; if (d0 * d1 <= 0) continue;
+                float d0 = (V[i] - V[a]) / h0, d1 = (V[b] - V[i]) / h1;
+                if (lap && (i == 0 || i == m - 1)) { h0 = T[m - 1] - T[m - 2]; h1 = T[1] - T[0]; d0 = (V[m - 1] - V[m - 2]) / h0; d1 = (V[1] - V[0]) / h1; } // the two are one moment
+                if (d0 * d1 <= 0) continue;
                 float w0 = 2 * h1 + h0, w1 = h1 + 2 * h0; t.KeyM[i] = (w0 + w1) / (w0 / d0 + w1 / d1);
             }
         }
