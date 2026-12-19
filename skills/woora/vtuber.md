@@ -87,7 +87,7 @@ woora view hero/rig.json --set turn=14,nod=-10 --crop <face and side hair> --siz
 woora shake hero/rig.json --crop <all the hair> -o shake.png
 ```
 
-What is easily missed: a strip of white under a shut lid, above all at the outer corner; a lash that curls up at one end; an ear lying on the cheek; an eye under the bangs when looking up; a lock of hair that breaks in a straight step where two layers meet; a gap between bangs and face; an *oo* that is only a smaller *ah*; a smile that looks like the face at rest.
+What is easily missed: a strip of white under a shut lid, above all at the outer corner; a lash that curls up at one end; the end of a lash painted on the hair, which stays when the eye shuts; an ear lying on the cheek; an eye under the bangs when looking up; a lock of hair that breaks in a straight step where two layers meet; a gap between bangs and face; an *oo* that is only a smaller *ah*; a smile that looks like the face at rest.
 
 **Done means all of these hold:**
 
