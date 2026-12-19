@@ -42,7 +42,7 @@ Bones, helpers, chains, warps, shapes, forms, controls, IK and paths share one s
 }
 ```
 
-**volume** treats a head or torso as a rounded solid. With `turn` (left and right) and `nod` (up and down), each vertex is pushed by a different amount depending on its depth, so the head seems to turn. No drawings per angle and no key forms are needed. It only pushes by depth: to draw the outline of a face for each angle, use forms (2.12).
+**volume** treats a head or torso as a rounded solid. With `turn` (left and right) and `nod` (up and down), each vertex is pushed by a different amount depending on its depth, so the head seems to turn. No drawings per angle and no key forms are needed. It only pushes by depth: to draw the outline of a face for each angle, use forms (2.12). `center` is the middle of the head, not of the skin that shows: for a head drawn from the side it lies near the ear.
 
 | Channel | Unit | + direction |
 |---|---|---|
@@ -164,6 +164,8 @@ For eyelids and mouths. Value 0 is the original shape, 1 the `to` shape.
 ```
 
 The iris shows only inside the white of the eye through `clip`, so the eyelid covers it as it comes down. Open and closed eyes are never cross-faded.
+
+A warp moves things only up and down. That is enough for a face seen from the front. For an eye drawn from the side or at three-quarters, use an opening (2.13).
 
 ### 2.5 controls: one handle for several channels
 
@@ -548,6 +550,8 @@ A mouth squashed shut as one picture gets thin lines and a flat tongue. An openi
 - `keys` needs one at 0. With two controls a missing combination is the sum of its row and column, as in forms, added up as lines. Between two keys the lines move evenly and keep their thickness, also where they turn a lot. A key in the middle, such as 0.5, gives a mouth that is half open its own shape.
 - `spring` and a `by` that reads a swing work as in forms (2.12), and other forms, shapes and warps of the same layers add up. `woora forms` and `--show forms` show openings too.
 - An eye is the same: the upper lashes are `upper`, the lower ones `lower`, the white is `fill`, and the iris can stay clipped by the white without being listed, so that it keeps its place.
+- An eye drawn **from the side** does not hang between two corners. Only the corner towards the ear is one. The other end is the upright front of the eyeball, and the lid swings about the corner like a visor: in `keys` its front end goes down along that front to the lower lid, and the corner comes down about half as far. Give 0.5 a key whose front end bulges a little forward, round the ball. Keep the shut line nearly straight, not the curve of the lower lid: a line that climbs steeply to the corner looks wrong. Between front and side, go part of the way.
+- The end of a lash that shows through the hair is often painted on the picture of the hair, where it stays behind the corner when the eye shuts. Move it to a layer of its own in front of the hair, and list that under `upper` too, with the same line as the lashes.
 - A mesh of 1 to 3 px suits a small mouth. `check` warns when a mesh is too coarse for its line or a line is not in its picture.
 
 ### 2.14 faces: expressions by name
