@@ -1,0 +1,18 @@
+<!DOCTYPE html>
+<!-- The picture shown when Christmas jelly is shared. make.js draws it at 1200×630. -->
+<html lang="en"><meta charset="utf-8">
+<style>
+  * { box-sizing: border-box; margin: 0 } html, body { width: 1200px; height: 630px; overflow: hidden }
+  body { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 28px; background: #12372f; color: #f4f1e6; font-family: Inter, system-ui, sans-serif; text-align: center }
+  h1 { font-size: 96px; font-weight: 800; letter-spacing: -3px; line-height: 1 } h1 span { color: #f8c34a }
+  .lead { font-size: 34px; font-weight: 600 } .rest { font-size: 24px; opacity: .75 }
+  .chain { display: flex; align-items: flex-end; gap: 6px; height: 200px; margin: 8px 0 }
+</style>
+<h1>Christmas <span>jelly</span></h1>
+<p class="lead">Drop emoji and join two alike, up to the tree</p>
+<div class="chain" id="chain"></div>
+<p class="rest">Every emoji is rigged by the page itself, with woora</p>
+<script>
+  const names = ['candy', 'cookie', 'bell', 'star', 'gift', 'penguin', 'polarbear', 'snowman', 'santa', 'tree']
+  names.forEach((n, i) => { const img = new Image(); img.src = `../../web/demo/jelly/emoji/${n}.svg`; img.width = img.height = 52 + i * 12; document.getElementById('chain').append(img) })
+</script>

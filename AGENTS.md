@@ -16,6 +16,7 @@ woora rigs and animates layered 2D characters from a text file and plays them in
 | `godot/` | the Godot extension (`src/`, built with `build.sh` by NativeAOT), the addon and its test project |
 | `cli/` | the commands and the headless renderer |
 | `tests/` | small rigs whose answers are known |
+| `comfyui/` | ComfyUI nodes: See-through's parts to a layered PSD (`parts.py`, `layers.py`, `psd.py`), a PSD to a rig by its layer names (`rigger.py`), and a video. Python; they run the `woora` of this clone |
 | `danmu/`, `examples/` | example rigs |
 | `woora`, `woora.cmd` | build when a source changed, then run. `woora.cmd` is for cmd and PowerShell |
 | `cli/woora.csproj`, `tests/tests.csproj`, `Directory.Build.props` | the build with the .NET SDK. Without one, `woora` uses the compiler inside Unity |

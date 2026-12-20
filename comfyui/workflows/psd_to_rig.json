@@ -1,0 +1,192 @@
+{
+ "id": "caa243e5-da90-4a9d-8d6f-ec259eb4f1b0",
+ "revision": 0,
+ "last_node_id": 4,
+ "last_link_id": 2,
+ "nodes": [
+  {
+   "id": 1,
+   "type": "MarkdownNote",
+   "pos": [
+    -480,
+    0
+   ],
+   "size": [
+    440,
+    560
+   ],
+   "flags": {},
+   "order": 0,
+   "mode": 0,
+   "inputs": [],
+   "outputs": [],
+   "properties": {},
+   "widgets_values": [
+    "## PSD -> woora rig\n\n1. Write the path of a PSD in **psd_path** and run.\n2. The rig is written beside the PSD, or under `output/woora/<name>/` if the PSD is outside ComfyUI's output folder. A rig that is there already is never written over: the next one goes in `rig_2`, `rig_3`...\n\n| File | What |\n|---|---|\n| `rig.json`, `layers/` | the rig. In Unity, put them under `Assets`, select `rig.json` and choose **Assets > Woora > Make Prefab** |\n| `review.png` | every control at both ends, and the clips |\n| `idle.mp4` | the idle clip |\n\n**Layer names**: those of See-through's parts (`front hair`, `back hair`, `face`, `irides`, `eyewhite`, `eyelash`, `topwear`...) or of woora's examples (`hair front`, `iris L`, `lash upper R`, `body`...). `L` and `R` may end a name, and `R` is the left side of the screen. A layer named `background` stays still.\n\n**After editing the PSD by hand**, run again: the edited PSD is rigged again into a new folder."
+   ],
+   "color": "#432",
+   "bgcolor": "#653",
+   "title": "How to use"
+  },
+  {
+   "id": 2,
+   "type": "WooraAutoRig",
+   "pos": [
+    0,
+    0
+   ],
+   "size": [
+    520,
+    460
+   ],
+   "flags": {},
+   "order": 1,
+   "mode": 0,
+   "inputs": [
+    {
+     "name": "psd_path",
+     "type": "STRING",
+     "link": null,
+     "widget": {
+      "name": "psd_path"
+     }
+    }
+   ],
+   "outputs": [
+    {
+     "name": "rig_path",
+     "type": "STRING",
+     "links": [
+      1
+     ]
+    },
+    {
+     "name": "review",
+     "type": "IMAGE",
+     "links": []
+    },
+    {
+     "name": "report",
+     "type": "STRING",
+     "links": [
+      2
+     ]
+    }
+   ],
+   "properties": {
+    "Node name for S&R": "WooraAutoRig"
+   },
+   "widgets_values": [
+    "",
+    1.0,
+    1.0,
+    "auto"
+   ]
+  },
+  {
+   "id": 3,
+   "type": "WooraVideo",
+   "pos": [
+    580,
+    0
+   ],
+   "size": [
+    420,
+    460
+   ],
+   "flags": {},
+   "order": 2,
+   "mode": 0,
+   "inputs": [
+    {
+     "name": "rig_path",
+     "type": "STRING",
+     "link": 1,
+     "widget": {
+      "name": "rig_path"
+     }
+    }
+   ],
+   "outputs": [
+    {
+     "name": "VIDEO",
+     "type": "VIDEO",
+     "links": []
+    }
+   ],
+   "properties": {
+    "Node name for S&R": "WooraVideo"
+   },
+   "widgets_values": [
+    "",
+    "idle",
+    30,
+    1
+   ]
+  },
+  {
+   "id": 4,
+   "type": "PreviewAny",
+   "pos": [
+    0,
+    520
+   ],
+   "size": [
+    520,
+    240
+   ],
+   "flags": {},
+   "order": 3,
+   "mode": 0,
+   "inputs": [
+    {
+     "name": "source",
+     "type": "*",
+     "link": 2
+    }
+   ],
+   "outputs": [
+    {
+     "name": "STRING",
+     "type": "STRING",
+     "links": []
+    }
+   ],
+   "properties": {
+    "Node name for S&R": "PreviewAny"
+   },
+   "widgets_values": [],
+   "title": "Rigging report"
+  }
+ ],
+ "links": [
+  [
+   1,
+   2,
+   0,
+   3,
+   0,
+   "STRING"
+  ],
+  [
+   2,
+   2,
+   2,
+   4,
+   0,
+   "*"
+  ]
+ ],
+ "groups": [],
+ "config": {},
+ "extra": {
+  "ds": {
+   "scale": 0.8,
+   "offset": [
+    520,
+    80
+   ]
+  }
+ },
+ "version": 0.4
+}
