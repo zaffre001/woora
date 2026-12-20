@@ -1,0 +1,152 @@
+"""ComfyUI nodes for woora: a PSD with named layers -> rig.json with hair physics, blink, gaze, head turns and an idle loop,
+checked by woora, and a video of it.
+
+Put this folder (or a link to it) in ComfyUI's custom_nodes. It runs the woora beside it, or the one in WOORA_HOME.
+"""
+import json
+import os
+import re
+import subprocess
+
+import numpy as np
+import torch
+from PIL import Image
+
+import folder_paths
+from comfy_api.latest import InputImpl
+
+from . import rigger
+
+CATEGORY = "Woora"
+
+
+def run(*args):
+    """Runs a woora command and returns its JSON report."""
+    here = os.path.dirname(os.path.realpath(__file__))
+    home = os.environ.get("WOORA_HOME") or os.path.dirname(here)
+    script = os.path.join(home, "woora.cmd" if os.name == "nt" else "woora")
+    if not os.path.isfile(script):
+        raise RuntimeError(f"woora is not at {home}. Link this folder from inside a clone of https://github.com/zaffre001/woora, or set WOORA_HOME")
+    env = dict(os.environ, PATH=os.environ.get("PATH", "") + os.pathsep + "/opt/homebrew/bin" + os.pathsep + "/usr/local/bin")
+    done = subprocess.run([script, *map(str, args)], capture_output=True, text=True, encoding="utf-8", env=env)
+    try:
+        report = json.loads(done.stdout)
+    except ValueError:
+        report = {}
+    if done.returncode and not report.get("issues"):
+        raise RuntimeError(f"woora {args[0]} failed: {report.get('error') or (done.stdout + done.stderr)[-1500:]}")
+    return report
+
+
+def picture(path):
+    return torch.from_numpy(np.asarray(Image.open(path).convert("RGB"), np.float32) / 255)[None]
+
+
+def shown(path, animated=False):
+    """What a node returns to show a file of the output folder on itself."""
+    folder, name = os.path.split(os.path.relpath(path, folder_paths.get_output_directory()))
+    ui = {"images": [{"filename": name, "subfolder": folder, "type": "output"}]}
+    return {**ui, "animated": (True,)} if animated else ui
+
+
+def inside(path):
+    out = os.path.realpath(folder_paths.get_output_directory())
+    return os.path.commonpath([os.path.realpath(path), out]) == out
+
+
+def given(path):
+    return path.strip().strip('"') if isinstance(path, str) else ""
+
+
+class WooraAutoRig:
+    @classmethod
+    def INPUT_TYPES(cls):
+        amount = {"default": 1.0, "min": 0.0, "max": 2.0, "step": 0.05}
+        return {"required": {
+            "psd_path": ("STRING", {"default": "", "tooltip": "A PSD whose layers have the names of See-through's parts or of woora's examples"}),
+            "motion": ("FLOAT", {**amount, "tooltip": "How much the idle clip moves. At 0 only the eyes and the hair move."}),
+            "wind": ("FLOAT", {**amount, "tooltip": "How hard the wind of the idle clip blows"}),
+            "hair_feel": (["auto", "silky", "light silky", "long heavy silky", "stiff", "bouncy", "loose", "calm"],
+                          {"default": "auto", "tooltip": "How the hair moves (woora's feel). auto goes by its length."}),
+        }}
+
+    RETURN_TYPES = ("STRING", "IMAGE", "STRING")
+    RETURN_NAMES = ("rig_path", "review", "report")
+    FUNCTION = "rig"
+    CATEGORY = CATEGORY
+    OUTPUT_NODE = True
+    DESCRIPTION = ("Measures the layers of a PSD and writes a woora rig.json: bones, hair physics, blink, gaze, head turns, breathing and idle. "
+                   "Stops if woora check finds errors.")
+
+    @classmethod
+    def IS_CHANGED(cls, psd_path, **_):
+        path = given(psd_path)
+        return os.path.getmtime(path) if os.path.isfile(path) else float("nan")  # a PSD saved again is rigged again
+
+    def rig(self, psd_path, motion, wind, hair_feel):
+        source = os.path.abspath(os.path.expanduser(given(psd_path)))
+        if not os.path.isfile(source):
+            raise FileNotFoundError(f"no PSD at {source}")
+        folder = os.path.dirname(source)
+        if not inside(folder):  # a PSD from elsewhere: results still go to the output folder
+            folder = os.path.join(folder_paths.get_output_directory(), "woora", os.path.splitext(os.path.basename(source))[0])
+        base, n = folder, 2
+        while os.path.exists(os.path.join(folder, "rig.json")):  # never over a rig that may have been edited
+            folder, n = os.path.join(base, f"rig_{n}"), n + 1
+        imported = run("import", source, "-o", folder)
+        path = os.path.join(folder, "rig.json")
+        try:
+            with open(path, encoding="utf-8") as f:
+                starter = json.load(f)
+            made, notes = rigger.build(starter, os.path.join(folder, starter["images"]), motion, wind, hair_feel)
+        except Exception:
+            os.remove(path)  # the bare starter rig is not a result
+            raise
+        with open(path, "w", encoding="utf-8") as f:
+            f.write(rigger.dump(made))
+        review = os.path.join(folder, "review.png")
+        report = run("review", path, "-o", review)
+        issues = [i for i in report.get("issues", []) if i["at"] != "layers.background"]  # that one never moves
+        lines = [path, f"{len(made['bones'])} bones, {len(made.get('chains', {}))} chains, {len(made['layers'])} layers"]
+        lines += [f"- {n}" for n in notes]
+        lines += [f"- not taken over from the PSD: {x}" for x in imported.get("lost", []) + imported.get("blendModesLost", [])]
+        lines += [f"- [{i['level']}] {i['at']}: {i['message']}" for i in issues]
+        text = "\n".join(lines)
+        if any(i["level"] == "error" for i in issues):
+            raise RuntimeError("woora check found errors\n" + text)
+        return {"ui": shown(review), "result": (path, picture(review), text)}
+
+
+class WooraVideo:
+    @classmethod
+    def INPUT_TYPES(cls):
+        return {"required": {
+            "rig_path": ("STRING", {"default": "", "tooltip": "What Woora Auto Rig gives, or the path of a rig.json"}),
+            "clip": ("STRING", {"default": "idle"}),
+            "fps": ("INT", {"default": 30, "min": 8, "max": 60}),
+            "loops": ("INT", {"default": 1, "min": 1, "max": 10}),
+        }}
+
+    RETURN_TYPES = ("VIDEO",)
+    FUNCTION = "render"
+    CATEGORY = CATEGORY
+    OUTPUT_NODE = True
+    DESCRIPTION = "Draws a clip with woora's renderer and saves it as an mp4 beside rig.json. It looks as it does in Unity. Needs ffmpeg."
+
+    @classmethod
+    def IS_CHANGED(cls, rig_path, **_):
+        path = given(rig_path)
+        return os.path.getmtime(path) if os.path.isfile(path) else float("nan")
+
+    def render(self, rig_path, clip, fps, loops):
+        rig = os.path.abspath(os.path.expanduser(given(rig_path)))
+        path = os.path.join(os.path.dirname(rig), f"{clip}.mp4")
+        with open(rig, encoding="utf-8") as f:
+            width = int(re.search(r'"canvas"\s*:\s*\[\s*(\d+)', f.read()).group(1))
+        run("video", rig, "--clip", clip, "--fps", fps, "--loops", loops, "--size", width, "-o", path)
+        ui = shown(path, animated=True) if inside(path) else {}
+        return {"ui": ui, "result": (InputImpl.VideoFromFile(path),)}
+
+
+NODE_CLASS_MAPPINGS = {"WooraAutoRig": WooraAutoRig, "WooraVideo": WooraVideo}
+NODE_DISPLAY_NAME_MAPPINGS = {"WooraAutoRig": "Woora Auto Rig", "WooraVideo": "Woora Video"}

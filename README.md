@@ -171,6 +171,10 @@ figure.play('idle'); figure.set('blink', 1); figure.wear('outfit', 'navy')
 
 In the demo that follows your face, the video stays in the page. The face tracker (MediaPipe) is downloaded when you start it. The browser player is new, so expect its functions to change.
 
+## In ComfyUI
+
+Two nodes rig a layered PSD without an agent: they write a starting rig with hair physics, blinking, gaze, head turns and an idle loop, check it and draw a video of it. Layers are found by name, as [See-through](https://github.com/jtydhr88/ComfyUI-See-through) names the parts it splits a picture into. See [comfyui/README.md](comfyui/README.md).
+
 ## For VTubers
 
 An optional module makes a figure follow a face and a voice, in Unity, Godot and the browser, while its clips, hair and cloth play on. Games that only play rigs do not contain it: in Unity it is a second package, and elsewhere a `--vtuber` flag of the build. The lip sync can be fitted to one voice by saying five vowels. A small file beside the rig says which control follows what, and `woora follow` shows the result without a camera. See [The VTuber module](SPEC.md#the-vtuber-module).
