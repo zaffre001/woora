@@ -24,7 +24,6 @@ There is no editor for people. The same C# core draws on the command line and pl
 - **Layers that can be cut while they move.** A stroke cuts the mesh, the edge gets its outline, the lock falls down, and the rest swings on. Cuts can be undone. [Try it](https://zaffre001.github.io/woora/demo/cut/).
 - **Layers that can be taken by the hand.** A lock of hair bends under a finger, swings back when it is let go, or stays as it was left. [Try it](https://zaffre001.github.io/woora/demo/bend/).
 - **Layers that can be welded.** A ribbon stays on the hair it was put on, however it swings, and a lock that was cut off can be picked up and put on again. [Try it](https://zaffre001.github.io/woora/demo/cut/).
-- **A small game of all three.** [Hair salon](https://zaffre001.github.io/woora/demo/salon/): five guests a day, scissors, dye and your hands. Its source is in [web/demo/salon](web/demo/salon).
 - **Mouths that open and shut as drawn.** The lips bend between two lines and keep their thickness, and the tongue is uncovered, not squashed.
 - **Grids in grids, and keys for colours.** Lattices bend an area and can sit in one another. Keys move, turn, scale, slant and tint any layer, with the easings of tween libraries.
 - **Paths, holes and clothes from another file.** Bones follow a curve, a layer can be cut away where another one is, and a game can load a new outfit from a file of its own while the figure plays.
