@@ -8,7 +8,7 @@ namespace Woora.Tests
 {
     static partial class Tests
     {
-        const string Small = @"{
+        static readonly string Small = @"{
   ""woora"": 1, ""canvas"": [400, 400],
   ""bones"": {
     // what all hangs from
@@ -32,7 +32,7 @@ namespace Woora.Tests
     }
   }
 }
-";
+".Replace("\r\n", "\n"); // git may give this file the line ends of Windows
         static void EditTests()
         {
             var s = new Source(Small); string Uses(Source of, string path, bool by = false) { var p = of.Parts().Find(x => x.Path == path); return string.Join(" ", (by ? p.UsedBy : p.Uses).Select(x => x.Path)); }
@@ -54,7 +54,7 @@ namespace Woora.Tests
             Ok("a layer tells its place", Get("layers.b").StartsWith("layers.b  (line 10, 1 of 2 from the back)\n")); Ok("lines move to the left edge", Get("clips.go").Contains("\n  \"length\": 1,\n") && Get("clips.go").Contains("\n}\n"), Get("clips.go")); Ok("the names of all", Program.Contents(s).Contains("\nlayers: (back to front) b, top hat\n"), Program.Contents(s));
 
             // changing
-            string Set(string path, string value, string front = null, string behind = null, string text = Small) => Program.Apply(text, new List<Edit> { new Edit { Path = path, Value = value == null ? null : Source.Left(value) } }, new List<string>(), front, behind, new Program.EditLog()); string All(string doc, string front = null) => Program.Apply(Small, Program.Edits(doc), new List<string>(), front, null, new Program.EditLog());
+            string Set(string path, string value, string front = null, string behind = null, string text = null) => Program.Apply(text ?? Small, new List<Edit> { new Edit { Path = path, Value = value == null ? null : Source.Left(value) } }, new List<string>(), front, behind, new Program.EditLog()); string All(string doc, string front = null) => Program.Apply(Small, Program.Edits(doc), new List<string>(), front, null, new Program.EditLog());
             string Move(string layer, string front, string behind) => Program.Apply(Small, new List<Edit>(), new List<string> { layer }, front, behind, new Program.EditLog());
             void Same(string what, string got, string want) => Ok(what, got == want, "\n" + got);
             Same("one number and nothing else", Set("bones.a.at[0]", "90"), Small.Replace("\"a\": { \"at\": [100,", "\"a\": { \"at\": [90,")); Same("a new key on the line", Set("bones.a.tip", "[1, 2]"), Small.Replace("\"at\": [100, 100] }", "\"at\": [100, 100], \"tip\": [1, 2] }"));
