@@ -1,0 +1,18 @@
+<!DOCTYPE html>
+<!-- The picture shown when the front page and the demos are shared. make.js draws it at 1200×630. -->
+<html lang="en"><meta charset="utf-8">
+<style>
+  * { box-sizing: border-box; margin: 0 } html, body { width: 1200px; height: 630px; overflow: hidden }
+  body { display: flex; align-items: center; gap: 24px; padding: 0 40px 0 72px; background: #f4efe9; color: #33251f; font-family: Inter, system-ui, sans-serif }
+  .text { flex: 1 } h1 { font-size: 112px; font-weight: 800; letter-spacing: -4px; line-height: 1 }
+  .lead { margin-top: 20px; font-size: 40px; font-weight: 700; line-height: 1.2 } .rest { margin-top: 20px; font-size: 26px; line-height: 1.45; color: #6b5a50 }
+  .tags { display: flex; gap: 10px; margin-top: 32px } .tags span { border: 2px solid #cdbfb3; border-radius: 999px; padding: 6px 18px; font-size: 22px; font-weight: 600 }
+  .on { color: #a8481f } img { width: 540px; height: 540px; border-radius: 20px }
+</style>
+<div class="text">
+  <h1>woora</h1>
+  <p class="lead">2D skeletal animation<br>for <span class="on">AI agents</span></p>
+  <p class="rest">An agent rigs a layered PSD from one<br>text file: hair physics, head turns,<br>IK and outfits.</p>
+  <div class="tags"><span>Unity</span><span>Godot</span><span>Web</span><span>MIT</span></div>
+</div>
+<img src="../danmu-bones.png" alt="">
