@@ -82,11 +82,11 @@ namespace Woora.Cli
 
             var was = Problems(path, old); var left = was.GroupBy(Key).ToDictionary(g => g.Key, g => g.Count()); var fresh = new List<Issue>();
             foreach (var i in Problems(path, text)) if (left.TryGetValue(Key(i), out int n) && n > 0) left[Key(i)] = n - 1; else fresh.Add(i);
-            bool ok = fresh.All(i => i.Level != "error"), same = text == (crlf ? old.Replace("\r\n", "\n") : old); var said = new List<(string, object)> { ("ok", ok), ("saved", ok && !same) };
+            bool ok = fresh.All(i => i.Level != "error"), same = text == (crlf ? old.Replace("\r\n", "\n") : old); var said = new List<(string, object)> { ("ok", ok), ("saved", ok && !same) }; if (ok && same) said.Add(("note", "the rig is like this already"));
             if (ok)
             {
                 if (!same) { bool mark; using (var f = File.OpenRead(path)) mark = f.ReadByte() == 0xEF; File.WriteAllText(path, crlf ? text.Replace("\n", "\r\n") : text, new UTF8Encoding(mark)); }
-                foreach (var (name, list) in new[] { ("changed", report.Changed), ("added", report.Added), ("removed", report.Removed), ("moved", report.Moved) }) if (list.Count > 0) said.Add((name, list));
+                foreach (var (name, list) in new[] { ("changed", report.Changed), ("added", report.Added), ("removed", report.Removed), ("moved", report.Moved) }) if (list.Count > 0 && !same) said.Add((name, list));
                 var gone = first.Comments.ToList(); foreach (var c in now.Comments) gone.Remove(c); if (gone.Count > 0) said.Add(("commentsGone", gone));
             }
             else
