@@ -2,19 +2,34 @@
 
 **woora is an open-source (MIT) tool that lets an AI agent rig and animate a layered 2D character.** Give a PSD or a folder of PNGs to Claude Code, Codex or any agent that has a shell. The agent writes one text file, runs commands and checks the result in images and numbers. The character then plays in Unity, Godot or the browser, or follows your face on a stream as a VTuber model.
 
-There is no visual editor. The same C# core draws on the command line and plays in the game.
+**You direct, the agent rigs.** Instead of a visual editor, woora has a page where you draw on the character and say what should change. The agent makes the change. [See how](#you-direct-the-agent-rigs).
 
 | The character | Its bones and hair chains |
 |---|---|
-| ![danmu breathing, looking around and blinking while the hair sways](docs/danmu.gif) | ![The same character with its bones and hair chains drawn on top](docs/danmu-bones.png) |
+| ![danmu breathing, looking around and blinking while the hair sways](docs/danmu.webp) | ![The same character with its bones and hair chains drawn on top](docs/danmu-bones.png) |
 
 **[Try it in the browser](https://zaffre001.github.io/woora/demo/)**, let the character [follow your face](https://zaffre001.github.io/woora/demo/face.html) with the webcam, or play [Christmas jelly](https://zaffre001.github.io/woora/demo/jelly/), a small game whose emoji are rigged automatically in the page.
+
+## You direct, the agent rigs
+
+[![On the page of woora ask, a person pauses the character, circles her face and writes "Make her smile here, eyes gently closed". The agent edits the rig, the page updates, and an answer appears under the note](docs/ask.webp)](docs/ask.mp4)
+
+*Sped up. Click for the [video](docs/ask.mp4).*
+
+There are no timelines, curves or weights for you to learn. You look at the result and say what you want, and the agent does the editing:
+
+1. **You mark it.** Say "open woora ask" to your agent, or run `./woora ask hero/rig.json`. A page opens in your browser. Pause the character, draw on the spot and write what should change, such as "More breeze in the hair". Then tell the agent that you have saved your notes.
+2. **The agent reads it.** `woora notes` gives it your words, a picture with your drawing, the clip and the time, and the layers and bones under the drawing.
+3. **The agent edits the rig.** The page updates by itself, and an answer to each note says what is different now.
+
+The page itself never changes the rig, so you can play clips and try outfits, faces and poses freely. It runs on your computer and only your computer can open it.
 
 ## Where to start
 
 | You want to | Go to |
 |---|---|
 | rig a character with an agent | [Quick start](#quick-start) |
+| tell the agent what to change by drawing on the character | [You direct, the agent rigs](#you-direct-the-agent-rigs) |
 | see what it can do | [Features](#features) |
 | play a rig in a game or a web page | [Unity](#unity), [Godot](#godot), [Browser](#browser) |
 | make a VTuber model from a PSD, for OBS | [VTuber models](#vtuber-models) |
@@ -38,7 +53,7 @@ Then ask for what you want:
 
 > Rig `hero.psd` with woora. Give it an idle clip with breathing, blinking and swaying hair, and show me a video.
 
-To show the agent what should change, say "open woora ask". On the page that opens, pause the figure, draw on it and describe the change. Then tell the agent that you have saved your notes. It edits the rig, and the page updates by itself.
+When you see the result and want something changed, say "open woora ask" and [draw on the character](#you-direct-the-agent-rigs).
 
 **To try the commands yourself:**
 
@@ -113,11 +128,11 @@ Physics runs at a fixed 120 Hz, and the same input gives the same output. Run `.
 
 | | | |
 |---|---|---|
-| ![Hair and cloth](docs/features/physics.gif)<br>**Hair and cloth**<br>`chains`: a line from root to tip<br>`hop` | ![Wind](docs/features/wind.gif)<br>**Wind**<br>the `wind` track<br>`breeze` | ![Gravity](docs/features/gravity.gif)<br>**Gravity**<br>the `gravity` track, 0 to -1<br>`float` |
-| ![Head turn with key forms](docs/features/turn.gif)<br>**Head turn from one picture**<br>`forms`: a look for each angle<br>`look` | ![Blinking and smiling](docs/features/face.gif)<br>**Blinking and smiling**<br>`warps` for the lids, another drawing of the mouth swapped in while the eyes are shut<br>`smile` | ![Raised arm](docs/features/arm.gif)<br>**Raised arm**<br>another drawing of the arm, a `hidden` layer that takes over<br>`wave` |
-| ![Feet that stay put](docs/features/feet.gif)<br>**Feet that stay put**<br>an `aim` helper with `stretch`, from hip to ankle<br>`sway` | ![Stretching arm](docs/features/stretch.gif)<br>**Stretching arm**<br>`stretch` on the `ik`<br>`pick` in [examples/robot](examples/robot/rig.json) | ![Hand behind the hair, then in front](docs/features/order.gif)<br>**Hand behind the hair, then in front**<br>`order` in the clip<br>`shy` |
-| ![Waving while walking](docs/features/lanes.gif)<br>**Waving while walking**<br>nothing to set up: `--over wave`, or `Play("wave", lane: 1)`<br>`walk` + `wave` | ![Outfits](docs/features/outfits.gif)<br>**Outfits**<br>`skins`; `with` switches off the scarf's physics too<br>`hop` | ![Hit areas and attachment points](docs/features/areas.gif)<br>**Hit areas and attachment points**<br>`areas`, `points`; seen with `--show areas`<br>`sway` |
-| ![Speaking](docs/features/mouth.gif)<br>**A mouth that opens**<br>`openings`: the two lips, the inside of the mouth and the tongue<br>`speak` | ![The star turns and lights up](docs/features/color.gif)<br>**Keys for rotation, size and colour**<br>`star.spin`, `star.scaleX`, `star.glow`<br>`twinkle` | ![Hair and skirt move as masses](docs/features/hair.gif)<br>**Hair that moves as one mass**<br>`hair`: chains, `"long light silky"`, and the face area to avoid<br>`swish` |
+| ![Hair and cloth](docs/features/physics.webp)<br>**Hair and cloth**<br>`chains`: a line from root to tip<br>`hop` | ![Wind](docs/features/wind.webp)<br>**Wind**<br>the `wind` track<br>`breeze` | ![Gravity](docs/features/gravity.webp)<br>**Gravity**<br>the `gravity` track, 0 to -1<br>`float` |
+| ![Head turn with key forms](docs/features/turn.webp)<br>**Head turn from one picture**<br>`forms`: a look for each angle<br>`look` | ![Blinking and smiling](docs/features/face.webp)<br>**Blinking and smiling**<br>`warps` for the lids, another drawing of the mouth swapped in while the eyes are shut<br>`smile` | ![Raised arm](docs/features/arm.webp)<br>**Raised arm**<br>another drawing of the arm, a `hidden` layer that takes over<br>`wave` |
+| ![Feet that stay put](docs/features/feet.webp)<br>**Feet that stay put**<br>an `aim` helper with `stretch`, from hip to ankle<br>`sway` | ![Stretching arm](docs/features/stretch.webp)<br>**Stretching arm**<br>`stretch` on the `ik`<br>`pick` in [examples/robot](examples/robot/rig.json) | ![Hand behind the hair, then in front](docs/features/order.webp)<br>**Hand behind the hair, then in front**<br>`order` in the clip<br>`shy` |
+| ![Waving while walking](docs/features/lanes.webp)<br>**Waving while walking**<br>nothing to set up: `--over wave`, or `Play("wave", lane: 1)`<br>`walk` + `wave` | ![Outfits](docs/features/outfits.webp)<br>**Outfits**<br>`skins`; `with` switches off the scarf's physics too<br>`hop` | ![Hit areas and attachment points](docs/features/areas.webp)<br>**Hit areas and attachment points**<br>`areas`, `points`; seen with `--show areas`<br>`sway` |
+| ![Speaking](docs/features/mouth.webp)<br>**A mouth that opens**<br>`openings`: the two lips, the inside of the mouth and the tongue<br>`speak` | ![The star turns and lights up](docs/features/color.webp)<br>**Keys for rotation, size and colour**<br>`star.spin`, `star.scaleX`, `star.glow`<br>`twinkle` | ![Hair and skirt move as masses](docs/features/hair.webp)<br>**Hair that moves as one mass**<br>`hair`: chains, `"long light silky"`, and the face area to avoid<br>`swish` |
 
 The last line of each cell is the clip. All but one use the same generated character and the same file, [examples/claude/rig.json](examples/claude/rig.json), a fan's personification of Claude that is not made or endorsed by Anthropic. [docs/features/make.sh](docs/features/make.sh) makes all fifteen.
 
@@ -125,9 +140,9 @@ The last line of each cell is the clip. All but one use the same generated chara
 
 Machina, a card game made in Unity, animates all forty of its character cards with woora. Each card is a finished illustration: [See-through](https://github.com/jtydhr88/ComfyUI-See-through) split it into parts in ComfyUI, the [nodes in `comfyui/`](comfyui/README.md) wrote its rig and idle loop, and the game plays it with the Unity package.
 
-![Five cards from Machina breathing and blinking with swaying hair](docs/machina.gif)
+![Five cards from Machina breathing and blinking with swaying hair](docs/machina.webp)
 
-![The first card, and the same card with its bones and hair chains drawn on top](docs/machina-bones.gif)
+![The first card, and the same card with its bones and hair chains drawn on top](docs/machina-bones.webp)
 
 ## Play a rig
 
