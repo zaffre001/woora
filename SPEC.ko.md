@@ -849,6 +849,7 @@ skel.Swap(skel.Rig.Without("party"));             // 의상을 다시 뺀다. Ri
 - **부착 점**: 빈 오브젝트에 `SkelPoint`를 붙이고 점 이름을 적으면 매 프레임 그 자리와 방향에 놓인다. 칼은 그 자식으로 둔다. 점에서 조금 띄우려면 자식을 옮긴다. 캐릭터의 자식이 아니어도 되지만, 그 캐릭터가 다른 `SkelPoint`에 실려 움직이면(말 탄 사람의 칼) 한 프레임 늦을 수 있으므로 캐릭터의 자식으로 둔다. `SkelArea`도 같다.
 - **충돌 영역**: `SkelArea`는 영역 윤곽을 `PolygonCollider2D`에 넣는다. 눌린 곳만 알면 될 때는 콜라이더 없이 `player.Hit(월드 좌표)`를 부른다.
 - **계산 시점**: 뼈와 물리는 메인 스레드의 `LateUpdate`에서 계산한다. 꼭짓점은 캐릭터마다 Burst로 컴파일한 잡 하나가 계산하고, 메시는 그 프레임을 그리기 직전에 채워진다. 같은 프레임에서 메시를 먼저 읽으려면 `Draw()`를 부른다. `Advance(초)`도 곧바로 채운다.
+- **멈춤 없이 불러오기**: `Build()`는 리그를 읽고 물리를 가라앉히는 일을 메인 스레드에서 한다. 이를 다른 데서 하려면 두 파일의 글을 주고 `SkelPlayer.Prepare(rig, atlas, clip, at, warm)`을 아무 스레드에서나(`Task.Run`) 부른다. 동작을 `at`초 자리부터 틀고 물리를 `warm`초 동안, 0이면 동작에 필요한 만큼 돌려 둔다. 그다음 `rig`이 빈 채로 `SkelPlayer`를 붙이고 `rig`, `atlas`, `pages`, `shader`를 채운 뒤 메인 스레드에서 `Show(prepared)`를 부른다. 준비한 것은 한 번만 보일 수 있다. `outfits`와 `faces`는 적용하지 않으므로 그 뒤에 `Skel`에 준다.
 - **그리는 순서**가 바뀌면 메시의 삼각형을 다시 늘어놓는다. 스텐실로 잘리는 레이어들이 순서 때문에 떨어지면 드로콜이 그만큼 늘어난다.
 
 - **의상 파일**(2.19): 프로젝트에서 파일을 고르고 **Assets > Woora > Pack Outfit**을 누르거나 `woora atlas outfit.json`을 실행한다. 게임에서는 `string name = player.AddOutfit(outfit, atlas, pages)`를 부른다. 두 파일은 `TextAsset`이나 글로, 페이지는 `Texture2D`로 준다. 그다음 `Wear`로 옵션을 입힌다. `RemoveOutfit(name)`은 다시 빼고, `AddedOutfits`는 불러온 목록이다. 맞지 않는 파일은 모든 문제를 담은 `ArgumentException`을 던지고 캐릭터는 그대로다. 리그를 다시 만들어도 의상은 남지만 씬에 저장되지는 않는다. 텍스처는 부른 쪽의 것이므로 `RemoveOutfit` 뒤에 직접 푼다. 의상마다 페이지가 따로라서 드로콜이 늘고, 리그의 레이어로 잘리는 레이어는 스텐실로 자른다(아틀라스 참고).
