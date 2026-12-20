@@ -6,7 +6,7 @@ license: MIT
 
 # Rigging with woora
 
-`woora` is the script at the root of the woora repository. In a Claude Code plugin it is `${CLAUDE_PLUGIN_ROOT}/woora`. If it is not on this machine, ask the user before cloning https://github.com/zaffre001/woora. It needs the .NET SDK, 8 or newer (on a Mac, Unity will do instead), and `ffmpeg` for videos. Ask before installing either. In cmd and PowerShell use `woora.cmd`, and quote values that contain commas.
+`woora` is the script at the root of the woora repository. In a Claude Code plugin it is `${CLAUDE_PLUGIN_ROOT}/woora`. If it is not on this machine, ask the user before cloning https://github.com/zaffre001/woora. It needs the .NET SDK, 8 or newer (on a Mac, Unity will do instead, and anywhere the `woora` of a release put in `.build/bin`), and `ffmpeg` for videos. Ask before installing either. In cmd and PowerShell use `woora.cmd`, and quote values that contain commas.
 
 The full format is in `SPEC.md` at the root of the repository. Read section 2 before writing a rig.
 
@@ -63,7 +63,7 @@ Results are JSON on stdout, and the exit code is not 0 on failure.
 
 ## Unity
 
-Add `"com.woora.runtime": "https://github.com/zaffre001/woora.git?path=/unity#v0.3.0"` to `Packages/manifest.json`, copy `rig.json` and its layers into `Assets`, select `rig.json` and choose **Assets > Woora > Make Prefab**. Then call `Play`, `Set` and `Wear` on `Woora.SkelPlayer`.
+Add `"com.woora.runtime": "https://github.com/zaffre001/woora.git?path=/unity#v0.4.0"` to `Packages/manifest.json`, copy `rig.json` and its layers into `Assets`, select `rig.json` and choose **Assets > Woora > Make Prefab**. Then call `Play`, `Set` and `Wear` on `Woora.SkelPlayer`.
 
 ## Godot
 

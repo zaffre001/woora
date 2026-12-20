@@ -10,15 +10,17 @@ The rig is a start, not a finished figure: open it with an agent, or by hand, to
 
 ## Install
 
-1. Clone woora and link this folder into ComfyUI's `custom_nodes`. The nodes run the `woora` of the clone they are in.
+1. Put woora into ComfyUI's `custom_nodes`, in one of these ways. The nodes run the `woora` of the woora they are in.
+   - In ComfyUI-Manager, **Install via Git URL** with `https://github.com/zaffre001/woora`.
+   - Or clone it there, and install what the nodes need into ComfyUI's Python:
 
-   ```bash
-   git clone https://github.com/zaffre001/woora
-   ln -s "$PWD/woora/comfyui" ComfyUI/custom_nodes/woora
-   ```
-
-   On Windows, `mklink /J ComfyUI\custom_nodes\woora woora\comfyui`. To keep woora elsewhere, set `WOORA_HOME` to its folder.
-2. Install what the nodes need into ComfyUI's Python: `pip install -r woora/comfyui/requirements.txt`. woora itself needs the .NET SDK (see the [README](../README.md#requirements)), and Woora Video needs `ffmpeg`.
+     ```bash
+     cd ComfyUI/custom_nodes
+     git clone https://github.com/zaffre001/woora
+     pip install -r woora/requirements.txt
+     ```
+   - Or, to keep a clone elsewhere, link this folder alone: `ln -s "$PWD/woora/comfyui" ComfyUI/custom_nodes/woora` (on Windows `mklink /J ComfyUI\custom_nodes\woora woora\comfyui`), or set `WOORA_HOME` to the clone.
+2. woora builds itself with the .NET SDK, 8 or newer, if there is one (see the [README](../README.md#requirements)). Without it, the nodes fetch once the woora of the release for this system (Linux x64, Windows x64 or macOS) into `.build/bin`. Woora Video needs `ffmpeg`.
 3. For Woora Save PSD, install [ComfyUI-See-through](https://github.com/jtydhr88/ComfyUI-See-through) too.
 4. Restart ComfyUI and open a workflow:
    - [workflows/picture_to_rig.json](workflows/picture_to_rig.json): from a picture, through See-through, to a PSD, a rig and a video.

@@ -1,0 +1,11 @@
+# Left out of what the Comfy Registry installs. The nodes need comfyui/, the woora script, and the C# it builds woora from
+# (cli/, unity/, unity-vtuber/, Directory.Build.props) or else the woora of the release, which they fetch.
+docs/
+danmu/
+examples/
+tests/
+web/
+godot/
+skills/
+.github/
+.claude-plugin/

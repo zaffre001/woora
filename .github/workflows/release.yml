@@ -1,0 +1,66 @@
+name: release
+# When a release is published: builds woora for each system ahead of time (NativeAOT), checks it and attaches it to the release,
+# so that it runs without the .NET SDK. The ComfyUI nodes fetch it from there. Then publishes the nodes to the Comfy Registry,
+# if the repository has the secret REGISTRY_ACCESS_TOKEN (a key of the publisher in pyproject.toml, from registry.comfy.org).
+on:
+  release:
+    types: [published]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: The release to build for, such as v0.4.0
+        required: true
+permissions:
+  contents: write
+env:
+  TAG: ${{ github.event.release.tag_name || inputs.tag }}
+jobs:
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { os: ubuntu-22.04, rid: linux-x64 } # an old system, since the program needs at least the glibc it was built with
+          - { os: windows-latest, rid: win-x64 }
+          - { os: macos-latest, rid: osx-arm64 }
+          - { os: macos-15-intel, rid: osx-x64 }
+    name: ${{ matrix.rid }}
+    runs-on: ${{ matrix.os }}
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ env.TAG }}
+      - uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: 10.0.x
+      - run: dotnet publish cli/woora.csproj -c Release -r ${{ matrix.rid }} -p:PublishAot=true -p:UseAppHost=true -p:StripSymbols=true -o out -nologo
+      - name: Check it
+        run: |
+          exe=out/woora; [ -f out/woora.exe ] && exe=out/woora.exe
+          for r in danmu examples/bear examples/robot; do $exe check $r/rig.json | tee check.json; grep -q '"errors": 0' check.json; done
+          $exe view danmu/rig.json --show bones -o view.png | tee view.json; grep -q '"image"' view.json
+      - name: Attach it
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cd out; exe=woora; [ -f woora.exe ] && exe=woora.exe
+          if [ $exe = woora.exe ]; then 7z a ../woora-${{ matrix.rid }}.zip $exe; else zip ../woora-${{ matrix.rid }}.zip $exe; fi
+          cd ..; gh release upload "$TAG" woora-${{ matrix.rid }}.zip --clobber
+  registry:
+    name: Comfy Registry
+    needs: build
+    runs-on: ubuntu-latest
+    env:
+      TOKEN: ${{ secrets.REGISTRY_ACCESS_TOKEN }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ env.TAG }}
+      - name: Publish the ComfyUI nodes
+        if: env.TOKEN != ''
+        uses: Comfy-Org/publish-node-action@main
+        with:
+          personal_access_token: ${{ secrets.REGISTRY_ACCESS_TOKEN }}

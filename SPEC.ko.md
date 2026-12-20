@@ -838,7 +838,7 @@ skel.Swap(skel.Rig.Without("party"));             // 의상을 다시 뺀다. Ri
 
 `unity/` 폴더가 그대로 패키지다. 코어 소스도 이 안에 있고 명령줄 도구가 같은 파일을 빌드한다.
 
-1. 프로젝트의 `Packages/manifest.json`에 `"com.woora.runtime": "https://github.com/zaffre001/woora.git?path=/unity#v0.3.0"`을 넣는다. `#` 뒤는 릴리스 버전이다. 디스크에 있는 사본을 쓰려면 주소 대신 `"file:<unity 폴더 경로>"`를 적는다. Burst 패키지는 Unity가 알아서 추가한다.
+1. 프로젝트의 `Packages/manifest.json`에 `"com.woora.runtime": "https://github.com/zaffre001/woora.git?path=/unity#v0.4.0"`을 넣는다. `#` 뒤는 릴리스 버전이다. 디스크에 있는 사본을 쓰려면 주소 대신 `"file:<unity 폴더 경로>"`를 적는다. Burst 패키지는 Unity가 알아서 추가한다.
 2. `rig.json`과 레이어 폴더를 `Assets` 아래로 복사한다. 레이어 대신 `woora atlas`가 만든 파일들을 넣어도 된다.
 3. `rig.json`을 고르고 메뉴 **Assets > Woora > Make Prefab**을 누른다. 레이어가 있으면 아틀라스를 새로 묶는다. 다시 눌러도 프리팹에 설정한 값은 남는다. 화면 없이 할 때는 `-executeMethod Woora.EditorTools.SkelImport.FromCommandLine -wooraRig Assets/이름/rig.json`을 쓴다.
 
@@ -915,7 +915,7 @@ $Hero.add_outfit("user://party/outfit.json")        # 의상 파일(2.19). 이�
 
 | | 평소(없음) | 넣을 때 |
 |---|---|---|
-| Unity | `com.woora.runtime`만 | `Packages/manifest.json`에 `"com.woora.vtuber": "https://github.com/zaffre001/woora.git?path=/unity-vtuber#v0.3.0"`를 더한다 |
+| Unity | `com.woora.runtime`만 | `Packages/manifest.json`에 `"com.woora.vtuber": "https://github.com/zaffre001/woora.git?path=/unity-vtuber#v0.4.0"`를 더한다 |
 | Godot | `godot/build.sh` | `godot/build.sh --vtuber` |
 | 브라우저 | `web/build.sh` | `web/build.sh --vtuber` |
 
@@ -1072,7 +1072,7 @@ const link = receive({ follower, onstate, onmodel })               // OBS 안의
 
 예제는 `examples/claude`(그림 한 장으로 큰 기능마다 동작 하나씩), `danmu`(물리, 의상 교체, 눈썹·어깨·옷깃·소매의 보조 관절), `examples/walker`(IK로 걷기), `examples/bear`(보조 관절), `examples/snake`(경로 위의 뼈), `examples/robot`(레인, 이벤트, 그리는 순서, 영역과 점, 뼈가 딸린 의상, 늘어나는 팔, shape)이다.
 
-결과는 모두 JSON으로 나온다. 실패하면 종료 코드가 0이 아니다. `woora test`는 답을 아는 작은 리그로 코어를 검증한다. 빌드에는 .NET SDK 8 이상이 필요하며 Linux, macOS, Windows에서 된다(cmd와 PowerShell에서는 `woora.cmd`). SDK가 없는 Mac에서는 Unity에 들어 있는 컴파일러를 쓴다. `WOORA_UNITY`를 정하면 SDK가 있어도 Unity 것을 쓴다.
+결과는 모두 JSON으로 나온다. 실패하면 종료 코드가 0이 아니다. `woora test`는 답을 아는 작은 리그로 코어를 검증한다. 빌드에는 .NET SDK 8 이상이 필요하며 Linux, macOS, Windows에서 된다(cmd와 PowerShell에서는 `woora.cmd`). SDK가 없는 Mac에서는 Unity에 들어 있는 컴파일러를 쓴다. `WOORA_UNITY`를 정하면 SDK가 있어도 Unity 것을 쓴다. 둘 다 없으면 `woora`와 `woora.cmd`는 `.build/bin/woora`(`woora.exe`)가 있을 때 그것을 돌린다. 릴리스마다 붙는, 시스템 하나용으로 미리 빌드한 것이며 다른 것이 필요 없다.
 
 ## 6. v1에 넣지 않는 것
 

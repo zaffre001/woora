@@ -1,12 +1,19 @@
 """ComfyUI nodes for woora: a finished illustration, split into parts by See-through -> a PSD with named layers -> rig.json
 with hair physics, blink, gaze, head turns and an idle loop, checked by woora -> a video of it.
 
-Put this folder (or a link to it) in ComfyUI's custom_nodes. It runs the woora beside it, or the one in WOORA_HOME.
+Put the whole of woora, or this folder (or a link to it), in ComfyUI's custom_nodes. It runs the woora beside it, or the one in
+WOORA_HOME. Without a .NET SDK (or Unity) to build woora with, it fetches once the woora built for this system from the release
+of this version.
 """
+import io
 import json
 import os
+import platform
 import re
+import stat
 import subprocess
+import urllib.request
+import zipfile
 
 import numpy as np
 import torch
@@ -20,6 +27,47 @@ from . import layers, psd, rigger
 CATEGORY = "Woora"
 
 
+RELEASES = "https://github.com/zaffre001/woora/releases/download"
+SYSTEMS = {("Linux", "x86_64"): "linux-x64", ("Windows", "AMD64"): "win-x64", ("Darwin", "arm64"): "osx-arm64", ("Darwin", "x86_64"): "osx-x64"}
+
+
+def prebuilt(home, fetch):
+    """The woora built ahead of time in home/.build/bin, if it is of this version. With fetch, downloads it from the release first.
+    The scripts woora and woora.cmd run it when there is nothing to build woora with."""
+    folder = os.path.join(home, ".build", "bin")
+    exe, stamp = os.path.join(folder, "woora.exe" if os.name == "nt" else "woora"), os.path.join(folder, "version")
+    try:
+        with open(os.path.join(home, "unity", "package.json"), encoding="utf-8") as f:
+            version = json.load(f)["version"]
+    except (OSError, ValueError, KeyError):
+        return None  # not a whole clone of woora: there is no release to match
+    if os.path.isfile(exe) and os.path.isfile(stamp):
+        with open(stamp) as f:
+            if f.read().strip() == version:
+                return exe
+    if os.path.isfile(exe):
+        os.remove(exe)  # of another version: the scripts must not run it
+    if not fetch:
+        return None
+    system = SYSTEMS.get((platform.system(), platform.machine()))
+    if not system:
+        raise RuntimeError(f"no woora is built ahead of time for {platform.system()} on {platform.machine()}: install the .NET SDK 8 or newer, https://dotnet.microsoft.com/download")
+    url = f"{RELEASES}/v{version}/woora-{system}.zip"
+    print(f"[woora] no .NET SDK: fetching {url}")
+    try:
+        with urllib.request.urlopen(url, timeout=120) as r:
+            data = r.read()
+    except OSError as e:
+        raise RuntimeError(f"could not fetch {url} ({e}). Install the .NET SDK 8 or newer instead, https://dotnet.microsoft.com/download")
+    os.makedirs(folder, exist_ok=True)
+    with zipfile.ZipFile(io.BytesIO(data)) as z, open(exe, "wb") as f:
+        f.write(z.read(os.path.basename(exe)))
+    os.chmod(exe, os.stat(exe).st_mode | stat.S_IXUSR | stat.S_IXGRP | stat.S_IXOTH)
+    with open(stamp, "w") as f:
+        f.write(version)
+    return exe
+
+
 def run(*args):
     """Runs a woora command and returns its JSON report."""
     here = os.path.dirname(os.path.realpath(__file__))
@@ -27,12 +75,18 @@ def run(*args):
     script = os.path.join(home, "woora.cmd" if os.name == "nt" else "woora")
     if not os.path.isfile(script):
         raise RuntimeError(f"woora is not at {home}. Link this folder from inside a clone of https://github.com/zaffre001/woora, or set WOORA_HOME")
+    command = [script] if os.name == "nt" else ["bash", script]  # bash: an unpacked zip may have lost the script's x bit
     env = dict(os.environ, PATH=os.environ.get("PATH", "") + os.pathsep + "/opt/homebrew/bin" + os.pathsep + "/usr/local/bin")
-    done = subprocess.run([script, *map(str, args)], capture_output=True, text=True, encoding="utf-8", env=env)
-    try:
-        report = json.loads(done.stdout)
-    except ValueError:
-        report = {}
+    prebuilt(home, fetch=False)
+    for attempt in (0, 1):
+        done = subprocess.run([*command, *map(str, args)], capture_output=True, text=True, encoding="utf-8", env=env)
+        try:
+            report = json.loads(done.stdout)
+        except ValueError:
+            report = {}
+        if attempt or not str(report.get("error", "")).startswith("no C# compiler found"):
+            break
+        prebuilt(home, fetch=True)
     if done.returncode and not report.get("issues"):
         raise RuntimeError(f"woora {args[0]} failed: {report.get('error') or (done.stdout + done.stderr)[-1500:]}")
     return report

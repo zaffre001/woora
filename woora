@@ -1,5 +1,6 @@
 #!/bin/bash
-# Builds the tool when its sources changed, then runs it. Uses an installed .NET SDK (8 or newer), or else the compiler inside Unity.
+# Builds the tool when its sources changed, then runs it. Uses an installed .NET SDK (8 or newer), or else the compiler inside Unity,
+# or else a woora built ahead of time for this system in .build/bin (from the releases; the ComfyUI nodes fetch it themselves).
 # Setting WOORA_UNITY to .../Unity.app/Contents picks Unity even when there is an SDK.
 set -e
 here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"; name=woora; project=cli/woora.csproj; main=Woora.Cli.Program; src=("$here/unity/Runtime/Core" "$here/unity-vtuber/Runtime/Core" "$here/cli")
@@ -14,7 +15,10 @@ fi
 
 if [ -z "$WOORA_UNITY" ]; then WOORA_UNITY="$(ls -d /Applications/Unity/Hub/Editor/*/Unity.app/Contents 2>/dev/null | sort -V | tail -1)"; fi
 dotnet="$WOORA_UNITY/NetCoreRuntime/dotnet"; csc="$WOORA_UNITY/DotNetSdkRoslyn/csc.dll"; out="$here/.build/unity"; dll="$out/$name.dll"
-if [ ! -x "$dotnet" ] || [ ! -f "$csc" ]; then echo '{"error": "no C# compiler found: install the .NET SDK 8 or newer (https://dotnet.microsoft.com/download), or Unity through Unity Hub, or set WOORA_UNITY to .../Unity.app/Contents"}'; exit 1; fi
+if [ ! -x "$dotnet" ] || [ ! -f "$csc" ]; then
+  if [ $name = woora ] && [ -x "$here/.build/bin/woora" ]; then exec "$here/.build/bin/woora" "$@"; fi
+  echo '{"error": "no C# compiler found: install the .NET SDK 8 or newer (https://dotnet.microsoft.com/download), or Unity through Unity Hub, or set WOORA_UNITY to .../Unity.app/Contents. Or put the woora of a release (https://github.com/zaffre001/woora/releases) in .build/bin"}'; exit 1
+fi
 if stale; then
   mkdir -p "$out"; fx="$(ls -d "$WOORA_UNITY"/NetCoreRuntime/shared/Microsoft.NETCore.App/* | sort -V | tail -1)"; refs=()
   for f in "$fx"/System*.dll "$fx"/Microsoft*.dll "$fx"/netstandard.dll "$fx"/mscorlib.dll; do case "$f" in *Native*) ;; *) refs+=("-r:$f");; esac; done

@@ -836,7 +836,7 @@ skel.Swap(skel.Rig.Without("party"));             // and without the outfit agai
 
 The `unity/` folder is the package as it is. The core source is inside it, and the command line builds the same files.
 
-1. Put `"com.woora.runtime": "https://github.com/zaffre001/woora.git?path=/unity#v0.3.0"` in the project's `Packages/manifest.json`. The part after `#` is the release. To use a copy on the disk, write `"file:<path to the unity folder>"` instead. Unity adds its Burst package by itself.
+1. Put `"com.woora.runtime": "https://github.com/zaffre001/woora.git?path=/unity#v0.4.0"` in the project's `Packages/manifest.json`. The part after `#` is the release. To use a copy on the disk, write `"file:<path to the unity folder>"` instead. Unity adds its Burst package by itself.
 2. Copy `rig.json` and the layer folder under `Assets`. The files made by `woora atlas` can go in instead of the layers.
 3. Select `rig.json` and choose **Assets > Woora > Make Prefab**. If the layers are there, the atlas is packed anew. Running it again keeps the values set on the prefab. Without a window, use `-executeMethod Woora.EditorTools.SkelImport.FromCommandLine -wooraRig Assets/Name/rig.json`.
 
@@ -913,7 +913,7 @@ $Hero.add_outfit("user://party/outfit.json")        # an outfit file (2.19). Giv
 
 | | without it, as usual | with it |
 |---|---|---|
-| Unity | `com.woora.runtime` alone | add `"com.woora.vtuber": "https://github.com/zaffre001/woora.git?path=/unity-vtuber#v0.3.0"` to `Packages/manifest.json` |
+| Unity | `com.woora.runtime` alone | add `"com.woora.vtuber": "https://github.com/zaffre001/woora.git?path=/unity-vtuber#v0.4.0"` to `Packages/manifest.json` |
 | Godot | `godot/build.sh` | `godot/build.sh --vtuber` |
 | Browser | `web/build.sh` | `web/build.sh --vtuber` |
 
@@ -1072,7 +1072,7 @@ Rigging problems that `check` finds: loops that do not close, layers that fold o
 
 The examples are `examples/claude` (one clip for each big feature, on one picture), `danmu` (physics, outfits, and helpers for brows, shoulders, collar and sleeves), `examples/walker` (walking with IK), `examples/bear` (helpers), `examples/snake` (bones on a path) and `examples/robot` (lanes, events, drawing order, areas and points, outfits with bones, arms that lengthen, and shapes).
 
-All results are JSON. On failure the exit code is not 0. `woora test` verifies the core with small rigs whose answers are known. Building needs the .NET SDK, 8 or newer, on Linux, macOS or Windows (`woora.cmd` in cmd and PowerShell). On a Mac without the SDK, the compiler that comes with Unity is used; setting `WOORA_UNITY` picks it even when there is an SDK.
+All results are JSON. On failure the exit code is not 0. `woora test` verifies the core with small rigs whose answers are known. Building needs the .NET SDK, 8 or newer, on Linux, macOS or Windows (`woora.cmd` in cmd and PowerShell). On a Mac without the SDK, the compiler that comes with Unity is used; setting `WOORA_UNITY` picks it even when there is an SDK. With neither, `woora` and `woora.cmd` run `.build/bin/woora` (`woora.exe`) if it is there: the build for one system that each release carries, which needs nothing else.
 
 ## 6. Not in v1
 
