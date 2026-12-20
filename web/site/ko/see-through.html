@@ -1,0 +1,119 @@
+<!DOCTYPE html>
+<html lang="ko"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>일러스트 한 장을 레이어로 분리하기: See-through와 ComfyUI로 내 컴퓨터에서 | woora</title>
+<meta name="description" content="완성된 일러스트 한 장을 See-through와 ComfyUI로 내 컴퓨터(로컬)에서 머리카락, 눈, 얼굴, 옷 레이어로 분리해 PSD로 저장하는 방법입니다. 설치, 그래픽 카드 메모리 설정, 잘 안 나올 때 고치는 법, 그리고 움직이는 캐릭터로 만드는 것까지 설명합니다.">
+<link rel="canonical" href="https://zaffre001.github.io/woora/ko/see-through.html">
+<meta property="og:type" content="article"><meta property="og:site_name" content="woora"><meta property="og:locale" content="ko_KR"><meta property="og:url" content="https://zaffre001.github.io/woora/ko/see-through.html">
+<meta property="og:title" content="일러스트 한 장을 레이어로 분리하기: See-through와 ComfyUI로 내 컴퓨터에서">
+<meta property="og:description" content="완성된 일러스트 한 장을 내 컴퓨터에서 머리카락, 눈, 얼굴, 옷 레이어로 분리해 PSD로 저장하는 방법.">
+<meta property="og:image" content="https://zaffre001.github.io/woora/img/woora.png"><meta property="og:image:width" content="1200"><meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@type": "TechArticle",
+  "headline": "일러스트 한 장을 레이어로 분리하기: See-through와 ComfyUI로 내 컴퓨터에서",
+  "description": "완성된 일러스트 한 장을 See-through와 ComfyUI로 내 컴퓨터에서 레이어로 분리해 PSD로 저장하는 방법.",
+  "inLanguage": "ko",
+  "url": "https://zaffre001.github.io/woora/ko/see-through.html",
+  "image": "https://zaffre001.github.io/woora/img/danmu-bones.png",
+  "datePublished": "2026-12-21",
+  "author": { "@type": "Person", "name": "Heejeong Park", "url": "https://github.com/zaffre001" }
+}
+</script>
+<style>
+  :root { color-scheme: dark; /* Happy Hues palette 4 */ --bg: #16161a; --head: #fffffe; --fg: #94a1b2; --line: #72757e; --on: #7f5af0 } h1, h2, b, th { color: var(--head) }
+  * { box-sizing: border-box } body { margin: 0 auto; max-width: 720px; padding: 40px 20px 64px; background: var(--bg); color: var(--fg); font: 16px/1.7 system-ui, sans-serif; word-break: keep-all }
+  h1 { font-size: 30px; line-height: 1.3; margin: 0 0 12px } h2 { font-size: 20px; margin: 36px 0 8px } p { margin: 0 0 12px } ul, ol { margin: 0 0 12px; padding-left: 20px } li { margin: 6px 0 } a { color: var(--head); text-decoration: underline }
+  pre { margin: 0 0 12px; padding: 12px; overflow: auto; border: 1px solid var(--line); border-radius: 6px; font-size: 14px; word-break: normal }
+  .wide { overflow-x: auto; margin: 0 0 12px } table { border-collapse: collapse; width: 100%; min-width: 560px } th, td { border: 1px solid var(--line); padding: 6px 10px; text-align: left; vertical-align: top }
+  nav, footer { font-size: 14px } nav { margin: 0 0 24px } footer { margin: 48px 0 0; padding-top: 16px; border-top: 1px solid var(--line) }
+</style>
+<main>
+<nav><a href="./">woora</a> · <a href="psd-vtuber.html">PSD로 버튜버 모델 만들기</a> · <a href="live2d-alternative.html">Live2D 없이 버튜버 되기</a> · <a href="spine-alternative.html">Spine 무료 대안</a> · <a href="../" hreflang="en" lang="en">English</a></nav>
+<h1>일러스트 한 장을 레이어로 분리하기</h1>
+<p>캐릭터를 움직이려면 머리카락, 눈, 얼굴, 옷이 따로 나뉜 레이어가 필요합니다. 그런데 가진 것이 완성된 그림 한 장뿐일 때가 많습니다. <a href="https://github.com/jtydhr88/ComfyUI-See-through">See-through</a>는 애니메이션풍 일러스트 한 장을 최대 24개의 투명 레이어로 나누고, 가려져 있던 부분까지 채워 주는 AI입니다. ComfyUI에서 돌리면 내 컴퓨터(로컬)에서 처리됩니다.</p>
+<p>이 글은 See-through로 그림을 나눠 PSD로 저장하는 방법과, 이어서 <a href="./">woora</a>로 움직이는 캐릭터까지 만드는 방법을 설명합니다. 둘 다 무료 오픈 소스(MIT)입니다.</p>
+
+<h2>준비물</h2>
+<ul>
+  <li><b>ComfyUI.</b> 이미 설치되어 있다고 가정합니다.</li>
+  <li><b>그래픽 카드.</b> See-through 문서 기준으로 메모리 12GB 이상이면 기본 설정으로 돌아갑니다. 8~12GB에서는 <a href="#vram">설정을 낮춰야</a> 합니다.</li>
+  <li><b>캐릭터 한 명이 그려진 애니메이션풍 일러스트.</b> See-through가 이런 그림을 대상으로 만들어졌습니다.</li>
+</ul>
+<p><b>내 그림이 밖으로 나가나요?</b> 처음 실행할 때 모델을 HuggingFace에서 한 번 내려받고, 그 뒤로는 내 컴퓨터의 그래픽 카드에서 돌아갑니다. 다른 사람이 그린 그림이라면 이렇게 가공해도 되는지 작가에게 먼저 확인하세요.</p>
+
+<h2>1. See-through 설치하기</h2>
+<p>ComfyUI의 <code>custom_nodes</code> 폴더에 받고, 필요한 패키지를 ComfyUI의 Python에 설치합니다.</p>
+<pre><code>cd ComfyUI/custom_nodes
+git clone https://github.com/jtydhr88/ComfyUI-See-through.git
+cd ComfyUI-See-through
+pip install -r requirements.txt</code></pre>
+<p>ComfyUI를 다시 시작하면 <b>SeeThrough</b> 분류에 노드가 생깁니다.</p>
+
+<h2>2. 레이어로 나누기</h2>
+<ol>
+  <li>See-through 폴더의 <code>workflows/seethrough-basic.json</code>을 ComfyUI 창에 끌어다 놓습니다.</li>
+  <li><b>Load Image</b>에서 그림을 고르고 실행합니다. 처음에는 모델을 내려받느라 오래 걸립니다.</li>
+  <li><b>SeeThrough Save PSD</b> 노드의 <b>Download PSD</b> 버튼을 누르면 레이어가 나뉜 PSD를 받습니다.</li>
+</ol>
+<p>나오는 레이어는 이렇습니다.</p>
+<ul>
+  <li><b>머리:</b> 앞머리, 뒷머리, 얼굴, 눈동자, 흰자, 속눈썹, 눈썹, 코, 입, 귀, 모자, 안경, 귀걸이</li>
+  <li><b>몸:</b> 목, 상의, 하의, 장갑, 양말과 신발, 꼬리, 날개, 소품</li>
+</ul>
+<p>눈, 귀, 장갑은 왼쪽과 오른쪽으로 나뉘고, 레이어마다 깊이가 계산되어 앞뒤 순서가 정해집니다.</p>
+
+<h2 id="vram">그래픽 카드 메모리가 부족할 때</h2>
+<p>See-through 문서가 권하는 순서입니다. 아래로 갈수록 느려집니다.</p>
+<div class="wide"><table>
+  <tr><th>설정</th><th>바꿀 값</th><th>효과</th></tr>
+  <tr><td><code>resolution_depth</code></td><td>720</td><td>깊이 계산만 낮은 해상도로 합니다. 품질 손실이 적습니다</td></tr>
+  <tr><td><code>resolution</code></td><td>1280에서 1024로</td><td>메모리와 계산량이 함께 줄어듭니다</td></tr>
+  <tr><td><code>group_offload</code></td><td>켜기</td><td>메모리를 가장 많이 아끼지만 2~3배 느려집니다. 마지막 수단입니다</td></tr>
+</table></div>
+<p>참고로 See-through 문서의 측정값은 RTX 5090, 해상도 1280, 30단계에서 한 장에 138초입니다.</p>
+
+<h2>3. 움직이는 캐릭터까지 한 번에: woora 노드</h2>
+<p>woora의 ComfyUI 노드는 See-through가 나눈 조각을 받아서 정리된 PSD로 저장하고, 이어서 리그와 영상까지 만듭니다. 에이전트도 .NET도 필요 없습니다. 영상을 만들 때만 <code>ffmpeg</code>가 필요합니다.</p>
+<ol>
+  <li>ComfyUI-Manager의 <b>Install via Git URL</b>에 <code>https://github.com/zaffre001/woora</code>를 넣어 설치하고 ComfyUI를 다시 시작합니다.</li>
+  <li>woora 폴더의 <code>comfyui/workflows/picture_to_rig.json</code>을 ComfyUI 창에 끌어다 놓습니다.</li>
+  <li><b>Load Image</b>에서 그림을 고르고 실행합니다.</li>
+</ol>
+<p>Apple Silicon Mac에서는 이 워크플로에 들어 있는 <b>Woora Low Memory (Mac)</b> 노드가 See-through의 계산을 나눠서 해, 메모리가 부족해지는 것을 막습니다. 결과는 같습니다.</p>
+<p>결과는 <code>output/woora/&lt;이름&gt;_001/</code>에 저장됩니다. 실행할 때마다 새 폴더를 만들고 이전 것은 그대로 둡니다.</p>
+<div class="wide"><table>
+  <tr><th>파일</th><th>내용</th></tr>
+  <tr><td><code>&lt;이름&gt;.psd</code></td><td>이름이 붙은 레이어. 마지막 레이어 <code>background</code>는 캐릭터를 지우고 채운 배경입니다</td></tr>
+  <tr><td><code>rig.json</code>, <code>layers/</code></td><td>woora 리그. 유니티, Godot, 브라우저에서 재생합니다</td></tr>
+  <tr><td><code>review.png</code>, <code>idle.mp4</code></td><td>모든 조절값을 한 장에 그린 확인용 그림과 대기 동작 영상</td></tr>
+</table></div>
+<p><b>Woora Save PSD</b>는 See-through의 결과를 그대로 쓰지 않고 다듬습니다.</p>
+<ul>
+  <li>눈마다 속눈썹, 눈동자, 흰자를 순서대로 놓고, 속눈썹을 위아래로 나눕니다.</li>
+  <li>See-through가 자주 틀리는 곳을 고칩니다. 몸 뒤에 잘못 만들어진 긴 머리카락, 옆얼굴의 두 번째 눈, 옷자락의 틈 같은 것입니다.</li>
+  <li>보이는 부분의 색은 원본 그림에서 가져옵니다.</li>
+</ul>
+<p><b>Woora Auto Rig</b>가 넣는 것은 뼈대, 머리카락 물리, 눈 깜빡임, 시선, 고개 돌리기, 숨쉬기, 8초짜리 대기 동작입니다. 이 리그는 완성본이 아니라 출발점입니다. 클립과 의상 같은 나머지는 에이전트나 손으로 더합니다.</p>
+
+<h2>잘 안 나올 때</h2>
+<ul>
+  <li><b>얼굴이 조각나거나 옷에 구멍이 날 때:</b> <code>seed</code> 값을 바꿔 다시 실행합니다. woora 워크플로에서는 두 <code>seed</code>를 같은 값으로 함께 바꿉니다.</li>
+  <li><b>일부만 마음에 안 들 때:</b> PSD를 그림 프로그램에서 직접 고칩니다. 레이어 이름만 그대로 두면 woora의 <code>psd_to_rig.json</code> 워크플로로 고친 PSD에서 다시 리그를 만들 수 있습니다.</li>
+  <li><b>가려진 부분은 AI가 채운 것입니다.</b> 앞머리 밑의 이마나 머리카락 뒤의 몸은 추측해서 그린 것이라 원작과 다를 수 있습니다.</li>
+</ul>
+
+<h2>나눈 PSD로 할 수 있는 것</h2>
+<ul>
+  <li><a href="psd-vtuber.html">PSD로 버튜버 모델 만들기</a>: 내 얼굴을 따라 움직이는 방송용 모델. 말할 때 입이 벌어지려면 입 선, 입 안쪽, 혀 레이어가 더 필요합니다.</li>
+  <li><a href="spine-alternative.html">유니티 게임에 넣기</a>: woora의 유니티 패키지로 재생합니다. 카드 게임 Machina가 일러스트 40장을 이 방법으로 움직입니다.</li>
+  <li>Live2D처럼 다른 도구에서 손으로 리깅하기. See-through의 PSD는 그대로 쓸 수 있습니다.</li>
+</ul>
+
+<h2>더 자세한 안내</h2>
+<ul>
+  <li><a href="https://github.com/jtydhr88/ComfyUI-See-through" hreflang="en">ComfyUI-See-through</a>(영어): 설치, 설정, 모델을 손으로 넣는 법</li>
+  <li><a href="https://github.com/zaffre001/woora/blob/main/comfyui/README.md" hreflang="en">woora의 ComfyUI 노드</a>(영어): 노드 설명과 레이어 이름 규칙</li>
+</ul>
+<footer>See-through는 shitagaki-lab의 연구이고, ComfyUI-See-through는 jtydhr88이 만든 플러그인입니다. woora는 이들과 별개의 프로젝트입니다. See-through에 관한 내용은 2026년 12월 21일 그 저장소의 설명을 기준으로 했습니다.</footer>
+</main></html>

@@ -1,0 +1,116 @@
+<!DOCTYPE html>
+<html lang="ko"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>PSD로 버튜버 모델 만들기: 그림 준비부터 OBS 방송까지 | woora</title>
+<meta name="description" content="레이어가 나뉜 PSD를 AI 에이전트에게 맡겨, 내 얼굴을 따라 움직이는 버튜버(버츄얼 유튜버) 모델을 만드는 방법입니다. 준비물, PSD 레이어 나누는 법, 걸리는 시간과 비용, OBS 연결까지 설명합니다. 무료 오픈 소스입니다.">
+<link rel="canonical" href="https://zaffre001.github.io/woora/ko/psd-vtuber.html">
+<meta property="og:type" content="article"><meta property="og:site_name" content="woora"><meta property="og:locale" content="ko_KR"><meta property="og:url" content="https://zaffre001.github.io/woora/ko/psd-vtuber.html">
+<meta property="og:title" content="PSD로 버튜버 모델 만들기: 그림 준비부터 OBS 방송까지">
+<meta property="og:description" content="레이어가 나뉜 PSD를 AI 에이전트에게 맡겨, 내 얼굴을 따라 움직이는 버튜버 모델을 만드는 방법. 무료 오픈 소스.">
+<meta property="og:image" content="https://zaffre001.github.io/woora/img/woora.png"><meta property="og:image:width" content="1200"><meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@type": "TechArticle",
+  "headline": "PSD로 버튜버 모델 만들기: 그림 준비부터 OBS 방송까지",
+  "description": "레이어가 나뉜 PSD를 AI 에이전트에게 맡겨, 내 얼굴을 따라 움직이는 버튜버 모델을 만드는 방법.",
+  "inLanguage": "ko",
+  "url": "https://zaffre001.github.io/woora/ko/psd-vtuber.html",
+  "image": "https://zaffre001.github.io/woora/img/danmu-bones.png",
+  "datePublished": "2026-12-21",
+  "author": { "@type": "Person", "name": "Heejeong Park", "url": "https://github.com/zaffre001" }
+}
+</script>
+<style>
+  :root { color-scheme: dark; /* Happy Hues palette 4 */ --bg: #16161a; --head: #fffffe; --fg: #94a1b2; --line: #72757e; --on: #7f5af0 } h1, h2, b, th { color: var(--head) }
+  * { box-sizing: border-box } body { margin: 0 auto; max-width: 720px; padding: 40px 20px 64px; background: var(--bg); color: var(--fg); font: 16px/1.7 system-ui, sans-serif; word-break: keep-all }
+  h1 { font-size: 30px; line-height: 1.3; margin: 0 0 12px } h2 { font-size: 20px; margin: 36px 0 8px } p { margin: 0 0 12px } ul, ol { margin: 0 0 12px; padding-left: 20px } li { margin: 6px 0 } a { color: var(--head); text-decoration: underline }
+  pre { margin: 0 0 12px; padding: 12px; overflow: auto; border: 1px solid var(--line); border-radius: 6px; font-size: 14px; white-space: pre-wrap; word-break: normal } img { max-width: 100%; height: auto }
+  .wide { overflow-x: auto; margin: 0 0 12px } table { border-collapse: collapse; width: 100%; min-width: 560px } th, td { border: 1px solid var(--line); padding: 6px 10px; text-align: left; vertical-align: top }
+  nav, footer { font-size: 14px } nav { margin: 0 0 24px } footer { margin: 48px 0 0; padding-top: 16px; border-top: 1px solid var(--line) }
+</style>
+<main>
+<nav><a href="./">woora</a> · <a href="live2d-alternative.html">Live2D 없이 버튜버 되기</a> · <a href="spine-alternative.html">Spine 무료 대안</a> · <a href="see-through.html">그림 한 장을 레이어로 분리하기</a> · <a href="../" hreflang="en" lang="en">English</a></nav>
+<h1>PSD로 버튜버 모델 만들기</h1>
+<p>레이어가 나뉜 PSD가 있으면 Live2D를 배우지 않고도 버튜버(버츄얼 유튜버) 모델을 만들 수 있습니다. PSD를 AI 에이전트에게 맡기면, 에이전트가 <a href="./">woora</a>로 뼈대와 머리카락 물리, 눈 깜빡임, 입 모양을 넣어 모델 파일(<code>.woora</code>) 하나를 돌려줍니다. 이 파일을 브라우저에서 열면 캐릭터가 웹캠으로 내 얼굴을 따라 움직이고, OBS에 투명 배경으로 뜹니다.</p>
+<p>woora는 무료 오픈 소스(MIT)입니다. 직접 해 보기 전에 <a href="../demo/face.html">얼굴 따라 하기 데모</a>에서 예제 캐릭터를 내 얼굴로 움직여 볼 수 있습니다.</p>
+<p><img src="../img/danmu-bones.png" width="300" height="300" alt="뼈대와 머리카락 사슬이 위에 그려진 캐릭터"></p>
+
+<h2>준비물</h2>
+<ul>
+  <li><b>레이어가 나뉜 PSD.</b> 클립 스튜디오나 프로크리에이트에서도 PSD로 저장할 수 있습니다. Live2D 모델을 만들 때 쓴 PSD가 있다면 그대로 쓸 수 있습니다.</li>
+  <li><b>컴퓨터에서 명령을 실행할 수 있는 AI 에이전트.</b> Claude Code, Codex 같은 것입니다. 웹 채팅만으로는 안 됩니다.</li>
+  <li><b>.NET SDK 8 이상.</b> 에이전트에게 설치를 부탁해도 됩니다.</li>
+  <li><b>방송할 때: Chrome, OBS 28 이상, 웹캠.</b> 마이크는 선택입니다.</li>
+</ul>
+<p><b>그림을 맡기기 전에 확인하세요.</b> 에이전트는 그림을 AI 회사의 서버로 보내서 봅니다. 그림을 그린 작가와의 계약이 AI 도구 사용과 움직이는 모델 제작을 허용하는지 먼저 확인하세요.</p>
+
+<h2>1. PSD 레이어 나누기</h2>
+<p>움직이는 것은 모두 따로 떨어진 레이어여야 하고, <b>가려진 부분도 그려져 있어야</b> 합니다. 고개를 돌리면 그 부분이 드러나기 때문입니다.</p>
+<div class="wide"><table>
+  <tr><th>부분</th><th>나눌 레이어</th><th>없으면</th></tr>
+  <tr><td>눈 (왼쪽, 오른쪽 따로)</td><td>흰자, 눈동자, 위 속눈썹, 아래 속눈썹</td><td>깜빡이거나 시선을 옮길 수 없음</td></tr>
+  <tr><td>입</td><td>다문 입의 선, 입 안쪽, 혀</td><td>말할 때 입이 벌어지지 않음</td></tr>
+  <tr><td>눈썹</td><td>왼쪽, 오른쪽</td><td>눈썹이 움직이지 않음</td></tr>
+  <tr><td>얼굴</td><td>눈, 입, 머리카락이 없는 피부. 앞머리 밑 이마까지</td><td>고개를 돌리면 빈 곳이 보임</td></tr>
+  <tr><td>머리카락</td><td>앞머리, 옆머리, 뒷머리</td><td>한 덩어리로만 움직임</td></tr>
+  <tr><td>목과 몸</td><td>목은 턱 밑까지, 몸은 머리카락 밑까지</td><td>고개를 숙이면 목이 끊겨 보임</td></tr>
+  <tr><td>흔들릴 것</td><td>리본, 귀걸이, 꼬리, 동물 귀</td><td>흔들리지 않음</td></tr>
+  <tr><td>바꿔 입을 것</td><td>옷마다 레이어 하나</td><td>버튼으로 바꿀 수 없음</td></tr>
+</table></div>
+<ul>
+  <li>벌린 입과 감은 눈은 따로 그리지 않아도 됩니다. 위 레이어가 있으면 선을 움직여 만듭니다.</li>
+  <li>8비트 RGB로 저장하고, 그림자나 외곽선 같은 레이어 효과는 래스터화해 두세요.</li>
+  <li>한 장으로 합쳐진 그림은 그대로 쓸 수 없습니다. 작가에게 나눠 달라고 부탁하거나, <a href="see-through.html">See-through로 내 컴퓨터에서 레이어로 분리</a>하세요.</li>
+</ul>
+
+<h2>2. 에이전트에게 부탁하기</h2>
+<p>빈 폴더에 PSD를 넣고, 그 폴더에서 에이전트를 엽니다. 아래 내용을 붙여 넣고 대괄호 안만 바꾸세요.</p>
+<pre><code>https://github.com/zaffre001/woora 를 내려받아서 skills/woora/vtuber.md 를 읽고 그대로 따라 줘.
+[내캐릭터.psd]를 내 얼굴을 따라 움직이는 방송용 모델로 만들어 줘.
+
+- 흔들릴 것: [머리카락, 리본, 꼬리]
+- 버튼으로 바꿀 것: [옷 두 벌, 웃는 얼굴]
+- 느낌: [차분하게, 머리카락은 길고 무겁게]
+
+원본 그림은 고치지 마. 부족한 레이어가 있으면 먼저 알려 주고, 새로 그려야 하면 내게 물어봐.
+설치할 것이 있으면 무엇인지 알려 주고 허락을 받아.
+끝나면 .woora 파일과 확인용 그림을 주고, 잘 안 된 점도 솔직하게 말해 줘.</code></pre>
+
+<h2>3. 결과 확인하고 고치기</h2>
+<p>에이전트가 주는 확인용 그림에는 정면, 좌우, 위아래, 깜빡임, 웃음, 입 모양이 한 장에 있습니다. 에이전트가 다 됐다고 해도 직접 확대해서 보세요. 그다음 <a href="../demo/face.html">얼굴 따라 하기 페이지</a>를 Chrome에서 열고 <b>모델 파일 열기</b>로 <code>.woora</code> 파일을 연 뒤 카메라를 켭니다. 영상과 모델은 컴퓨터 밖으로 나가지 않습니다.</p>
+<p>고칠 곳은 <b>언제, 어디가, 어떻게</b> 이상한지 말로 전하면 됩니다. 예를 들어 "왼쪽을 볼 때 먼 쪽 눈이 얼굴 밖으로 나가"처럼 말합니다. 숫자나 용어는 몰라도 됩니다.</p>
+
+<h2>4. OBS로 방송하기</h2>
+<ol>
+  <li>OBS에서 <b>도구 → WebSocket 서버 설정</b>을 열어 서버를 켜고 비밀번호를 복사합니다.</li>
+  <li>얼굴 따라 하기 페이지의 <b>OBS에 띄우기</b>에 붙여 넣고 연결합니다.</li>
+  <li><b>현재 장면에 캐릭터 추가</b>를 누릅니다. 배경은 투명합니다.</li>
+  <li>방송하는 동안 페이지를 닫지 마세요. 다른 창에 가려져도 됩니다.</li>
+</ol>
+<p>따로 서버를 두거나 OBS 플러그인을 설치할 필요가 없습니다.</p>
+
+<h2>시간과 비용</h2>
+<p>woora 자체는 무료입니다. 비용은 AI 에이전트 사용료뿐입니다. 1280×1280, 레이어 25장인 PSD로 두 번 시험했을 때 Claude Sonnet 5.5가 첫 모델을 만드는 데 4분과 6분 남짓 걸렸고, 2026년 11월 API 요금으로 한 번에 1달러 안팎이었습니다. 고치는 데는 그만큼 더 듭니다. 첫 결과는 완성본이 아니라 다듬어 나갈 초안입니다.</p>
+
+<h2>알아 둘 점</h2>
+<ul>
+  <li>결과는 그림을 얼마나 잘 나눴는지에 크게 달려 있습니다. 전문가가 손으로 만든 Live2D 모델만큼 섬세하지는 않습니다.</li>
+  <li>정면에서 조금 돌리는 정도까지 자연스럽습니다. 그림 한 장으로 옆모습까지 만들 수는 없습니다.</li>
+  <li>손과 몸은 카메라로 따라 하지 않습니다. 손 흔들기 같은 동작은 버튼으로 합니다.</li>
+</ul>
+
+<h2>자주 묻는 질문</h2>
+<p><b>Live2D 모델 파일을 열 수 있나요?</b> 열 수 없습니다. 그 모델을 만들 때 쓴 PSD는 쓸 수 있습니다.</p>
+<p><b>레이어가 없는 그림 한 장으로도 되나요?</b> 그대로는 안 됩니다. 먼저 레이어로 나눠야 합니다. <a href="see-through.html">그림 한 장을 레이어로 분리하기</a>에 방법이 있습니다.</p>
+<p><b>방송 수익이 나도 무료인가요?</b> 네. woora의 코드는 MIT 라이선스라서 상업적으로 써도 됩니다.</p>
+<p><b>코드를 쓸 줄 알아야 하나요?</b> 아니요. 그림을 준비하고, 부탁하고, 결과를 보고 고쳐 달라고 말하면 됩니다.</p>
+
+<h2>더 자세한 안내</h2>
+<ul>
+  <li><a href="https://github.com/zaffre001/woora/blob/main/docs/vtuber-model.ko.md">내 그림으로 방송용 모델 만들기</a>: 작가에게 보낼 말, 확인 목록, 고쳐 달라고 말하는 법까지 담은 전체 안내서</li>
+  <li><a href="see-through.html">일러스트 한 장을 레이어로 분리하기</a>: 레이어가 없는 그림에서 시작할 때</li>
+  <li><a href="live2d-alternative.html">Live2D 없이 버튜버 되기</a>: 다른 방법과의 비교</li>
+  <li><a href="https://github.com/zaffre001/woora">GitHub의 woora</a></li>
+</ul>
+<footer>Live2D는 Live2D Inc.의 상표입니다. woora는 Live2D Inc.와 관계가 없습니다.</footer>
+</main></html>
