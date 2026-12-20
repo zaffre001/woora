@@ -9,6 +9,7 @@ import cv2
 import numpy as np
 
 EYE = {"eyewhite": 0, "irides": 1, "eyelash": 2}  # back to front
+LINES = {"eyelash", "eyebrow", "browl", "browr"}  # drawn lines: their own colour is cleaner than the picture's
 ON_FACE = {"eyewhite", "irides", "eyelash", "eyebrow", "eyes", "eyel", "eyer", "browl", "browr", "nose", "mouth"}
 
 
@@ -56,7 +57,7 @@ class Parts:
             if placed[tag] is not None:
                 white = placed.get("eyewhite" + tag[len("eyelash"):]) if tag.startswith("eyelash") else None
                 parts += self._split(tag, *placed[tag], info.get("depth_median", 1.0), white)
-        self.parts = self._order(parts)
+        self.parts = self._over(self._order(parts), image)
         self._take_picture(image)
 
     def _place(self, info, k):
@@ -134,20 +135,77 @@ class Parts:
         rank = lambda p: (EYE.get(p.base, 0), p.role == "lid")
         return sorted(parts, key=lambda p: (-depth[id(p)], rank(p)))
 
+    def _over(self, parts, image):
+        """Lashes and glasses are often drawn over the fringe. Where the picture shows them on the hair in front of them,
+        a copy of them goes in front of the hair, so the lid that closes takes them along."""
+        hair = [p for p in parts if p.base in ("front hair", "hairf", "hair")]
+        if not hair:
+            return parts
+        out = list(parts)
+        for i, p in enumerate(parts):
+            if not ((p.base == "eyelash" and p.role == "lid") or p.base == "eyewear"):
+                continue
+            ahead = [h for h in hair if parts.index(h) > i]
+            if not ahead:
+                continue
+            x0, y0, x1, y1 = p.box
+            h_alpha, h_rgb = np.zeros((y1 - y0, x1 - x0), np.float32), np.zeros((y1 - y0, x1 - x0, 3), np.float32)
+            for h in ahead:  # See-through's own colour of the hair, which it paints without what lies on it
+                hx0, hy0, hx1, hy1 = max(x0, h.box[0]), max(y0, h.box[1]), min(x1, h.box[2]), min(y1, h.box[3])
+                if hx0 < hx1 and hy0 < hy1:
+                    piece = h.img[hy0 - h.box[1]:hy1 - h.box[1], hx0 - h.box[0]:hx1 - h.box[0]]
+                    at = np.s_[hy0 - y0:hy1 - y0, hx0 - x0:hx1 - x0]
+                    h_rgb[at] = np.where(piece[..., 3:] > h_alpha[at][..., None], piece[..., :3], h_rgb[at])
+                    h_alpha[at] = np.maximum(h_alpha[at], piece[..., 3])
+            covered = (h_alpha > 0.5) & (p.img[..., 3] > 0.3)
+            if covered.sum() < 4:
+                continue
+            picture = np.zeros((y1 - y0, x1 - x0, 3), np.float32)
+            px0, py0 = max(x0, self.px), max(y0, self.py)
+            px1, py1 = min(x1, self.px + self.w), min(y1, self.py + self.h)
+            if px0 >= px1 or py0 >= py1:
+                continue
+            picture[py0 - y0:py1 - y0, px0 - x0:px1 - x0] = image[py0 - self.py:py1 - self.py, px0 - self.px:px1 - self.px, :3]
+            like_it = np.abs(picture - p.img[..., :3]).max(-1)
+            like_hair = np.abs(picture - h_rgb).max(-1)
+            drawn = (covered & (like_it + 0.05 < like_hair)).astype(np.uint8)
+            drawn = cv2.dilate(drawn, np.ones((3, 3), np.uint8)) & (p.img[..., 3] > 0.05)  # with its soft edge
+            if drawn.sum() < max(6, 0.03 * (p.img[..., 3] > 0.3).sum()):
+                continue
+            copy = Part(p.tag, np.dstack([p.img[..., :3], p.img[..., 3] * drawn]).astype(np.float32), p.box,
+                        min(h.depth for h in ahead) - 1e-3, p.role)
+            out.insert(out.index(max(ahead, key=out.index)) + 1, copy)
+        return out
+
     def _take_picture(self, image):
-        """Where a part is seen, nearly unhidden, its colour is the picture's own."""
+        """Where a part is seen, its colour becomes what the picture says it is. A pixel of the picture is the parts in
+        front of it, then this part, then what lies behind it, each over the next: that is solved for this part's colour,
+        with See-through's colours for what lies behind. Where little of the part shows, the answer is not trusted far.
+        Lashes and brows keep See-through's colours: the picture's would put the light gaps between their strokes on them,
+        which would then move with the lid."""
         picture = np.zeros((self.side, self.side, 3), np.float32)
         inside = np.zeros((self.side, self.side), np.float32)
         picture[self.py:self.py + self.h, self.px:self.px + self.w] = image[..., :3]
         inside[self.py:self.py + self.h, self.px:self.px + self.w] = 1
+        flat, below = picture.copy(), []
+        for p in self.parts:  # back to front: what lies behind each part
+            x0, y0, x1, y1 = p.box
+            below.append(flat[y0:y1, x0:x1].copy())
+            a = p.img[..., 3:]
+            flat[y0:y1, x0:x1] = flat[y0:y1, x0:x1] * (1 - a) + p.img[..., :3] * a
         cover = np.ones((self.side, self.side), np.float32)  # how much of a pixel the parts in front leave to be seen
-        for p in reversed(self.parts):
+        front = np.zeros((self.side, self.side, 3), np.float32)  # the colour they give it, times their alpha
+        for p, under in zip(reversed(self.parts), reversed(below)):
             x0, y0, x1, y1 = p.box
             at = np.s_[y0:y1, x0:x1]
-            seen = p.img[..., 3] * cover[at] * inside[at]
-            m = np.clip((seen - 0.3) / 0.4, 0, 1)[..., None]
-            p.img = np.dstack([p.img[..., :3] * (1 - m) + picture[at] * m, p.img[..., 3:]]).astype(np.float32)
-            cover[at] *= 1 - p.img[..., 3]
+            a, c = p.img[..., 3], cover[at]
+            shows = c * a * inside[at]
+            rest = picture[at] - front[at] - (c * (1 - a))[..., None] * under - shows[..., None] * p.img[..., :3]
+            trust = np.clip((shows - 0.3) / 0.3, 0, 1)[..., None] * (p.base not in LINES)
+            rgb = np.clip(p.img[..., :3] + trust * rest / np.maximum(shows, 0.5)[..., None], 0, 1)
+            p.img = np.dstack([rgb, a]).astype(np.float32)
+            front[at] += (c * a)[..., None] * rgb
+            cover[at] *= 1 - a
 
     def _canvas(self, p):
         """The part on the whole canvas: side x side x 4, float 0..1."""
