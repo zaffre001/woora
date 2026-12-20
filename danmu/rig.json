@@ -18,7 +18,7 @@
     "irisL": { "parent": "head", "at": [733, 378] }
   },
 
-  // 동작에 넣지 않아도 스스로 움직인다. 비교: view --set headTilt=8,collar.mix=-1
+  // 클립에 넣지 않아도 스스로 움직인다. 비교: view --set headTilt=8,collar.mix=-1
   "helpers": {
     // 어깨선. 고개를 기울이면 그쪽 어깨가 마중 나오고, 고개를 돌리면 조금 따라 나간다
     "girdle": { "parent": "chest", "at": [655, 760], "tip": [655, 690], "rotate": { "head": -0.3 },
@@ -116,7 +116,7 @@
     { "name": "brow R", "image": "brow_R.png", "at": [461, 323], "bind": "browR" }
   ],
 
-  // 묶음마다 하나씩 입는다. "none"으로 벗는다: --wear ribbon=none
+  // 그룹마다 하나씩 입는다. "none"으로 벗는다: --wear ribbon=none
   "skins": {
     "outfit": { "options": { "white": ["body", "collar back"], "navy": ["body navy", "collar back navy"] } },
     "ribbon": { "options": { "blue": ["ribbon"], "wine": ["ribbon wine"] } }
