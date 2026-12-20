@@ -61,6 +61,8 @@ Leave out what the rig does not have. If a smile already pushes the lids, look a
 
 Where the figure has more than one view drawn — a three-quarter or a profile of its own — a control that picks one follows `steps` instead: `"view": { "from": "yaw", "steps": [-60, -25, 25, 60], "slack": 5 }` gives -2 to 2, counted from the band that holds 0, and `slack` keeps it from flickering while the head rests on a step. The value is whole and is never eased in, so put it on a control that swaps drawings (`.alpha`, a skin or a look), never on one that bends the face. A figure drawn from the front alone needs none of this: `turn` already does what one picture can.
 
+Most figures are drawn turning one way only, and the other way is that drawing mirrored. Then the bands should say how far the head is turned and not which way, so add `"either": true` and list one side: `"round": { "from": "yaw", "steps": [25, 60], "slack": 5, "either": true }`. Which way is a question of its own, for a switch of its own — `"flip": { "from": "yaw", "above": 0, "below": 0 }` — on a control that turns the view's bone inside out with a negative `sx`. Mirror a view by its bone, not by each layer, or every layer turns about its own middle and the figure comes apart. Watch for what is not the same on both sides, such as a clip worn over one ear: mirroring carries it to the wrong side, and it needs a layer of its own.
+
 ## 4. Check it as the stream will see it
 
 ```bash

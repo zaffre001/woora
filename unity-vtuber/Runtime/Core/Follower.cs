@@ -154,20 +154,22 @@ namespace Woora.Vtuber
             double talk = mouth ? FaceTalk : 0, shape = mouth ? FaceForm : 0;
             Signal[Signals.Talk] = (float)(talk + lead * (lips - talk)); Signal[Signals.MouthForm] = (float)(shape + lead * (1 - Math.Abs(shape)) * vowel); // the camera sees the form better than the voice tells it, so the voice only fills in
         }
+        /// <summary>The signal a link goes by: its size alone when the link says either, so a head turned the other way reads the same.</summary>
+        float Of(Link l) => l.Either ? Math.Abs(Signal[l.Signal]) : Signal[l.Signal];
         readonly Dictionary<Link, bool> on = new Dictionary<Link, bool>();
-        bool Flipped(Link l) { float v = Signal[l.Signal]; on.TryGetValue(l, out bool was); return on[l] = v > (was ? l.Below : l.Above); }
+        bool Flipped(Link l) { float v = Of(l); on.TryGetValue(l, out bool was); return on[l] = v > (was ? l.Below : l.Above); }
         readonly Dictionary<Link, int> band = new Dictionary<Link, int>();
         /// <summary>Which band of a Steps link the signal stands in, counted from the one that holds 0. It takes slack past a step to leave a band, so a signal resting on one does not flutter between two.</summary>
         int Band(Link l)
         {
-            float v = Signal[l.Signal]; var s = l.Steps; if (!band.TryGetValue(l, out int at)) at = l.Rest;
+            float v = Of(l); var s = l.Steps; if (!band.TryGetValue(l, out int at)) at = l.Rest;
             while (at < s.Length && v > s[at] + l.Slack) at++;
             while (at > 0 && v < s[at - 1] - l.Slack) at--;
             return (band[l] = at) - l.Rest;
         }
         double Value(Link l)
         {
-            if (l.With != null && !Flipped(l.With)) return 0; double v = Signal[l.Signal];
+            if (l.With != null && !Flipped(l.With)) return 0; double v = Of(l);
             switch (l.How)
             {
                 case Link.Way.Bend: return l.Most * Math.Tanh(Strength * v / l.Full); // never past what is drawn, and no hard stop

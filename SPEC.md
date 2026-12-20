@@ -1021,6 +1021,7 @@ Which control follows what is written in a separate file, `follow.json` beside `
     "browR.y": { "from": "browR", "range": [-0.375, 0.625], "to": [3, -5] },    // a share of the way from 3 to -5
     "smileMouth": { "from": "smile", "above": 0.6, "below": 0.45 },     // a switch: 1 above 0.6, 0 again below 0.45
     "view":   { "from": "yaw", "steps": [-60, -25, 25, 60], "slack": 5 },   // bands: -2 to 2 here, counted from the band that holds 0
+    "round":  { "from": "yaw", "steps": [25, 60], "slack": 5, "either": true },   // how far, not which way: 0 to 2 whichever side
     "purse":  { "from": "smile", "range": [0.5, 0.85], "to": [1, 0], "with": "smileMouth" },   // 0 while that switch is off
     "talk":   "talk"                                                    // the signal as it is
   }
@@ -1040,6 +1041,7 @@ Which control follows what is written in a separate file, `follow.json` beside `
 - Left and right are the figure's own, and the mirror is in the signals already.
 - How the person sits in the first half second counts as looking straight ahead. `Recenter` sets it again.
 - **Steps** cut a signal into bands and give which band it stands in as a whole number, counted from the band that holds 0: with `[-60, -25, 25, 60]` that is -2 to 2, so one link covers both sides where a switch covers one. The numbers must rise. It takes `slack` past a step to leave a band, so a head that rests on a step does not flutter between two. The value is never eased in: it picks, it does not move. Use it to choose a drawing, as a look or a skin does.
+- **Either** reads a signal as its size, with no side to it, so a head turned 40° one way and 40° the other read alike. It fits a figure whose other side is the same drawing mirrored: list one side's steps, `[25, 60]`, and the bands run 0 to 2 whichever way the head goes. A step below 0 is then an error, since the signal never gets there. Any link may say it, not only steps; the side itself is still there to be read, so a switch on `yaw` can turn the mirror on while these bands say how far round the figure is.
 - **Clips play on.** A followed control takes the place of what the clips do with it, with the channels it drives and with other controls that drive these, such as the `blink` of an idle clip. Hair, breath and arms go on. Without a face for 0.6 s everything goes back to the clips. In the core this is `skel.Cover(name, share)`.
 - **A face turned away** is lost by every tracker, and the figure is not to snap back to the front. So a face that goes missing while turned further than 35° is held for 3 s instead of 0.6 s, and the figure stands where it was until it comes back. `Follower.Away` says whether the last face was that far round.
 - A voice alone moves `talk` and `mouthForm`.

@@ -46,7 +46,7 @@ namespace Woora.Tests
         static partial void FollowTests()
         {
             PackTests(); PosesTake();
-            FollowParity(); FollowCover(); FollowHides(); FollowLost(); FollowAway(); FollowBands(); FollowRelease(); FollowMessages(); FollowTakes(); FollowHear(); FollowBoth(); FollowSteps();
+            FollowParity(); FollowCover(); FollowHides(); FollowLost(); FollowAway(); FollowBands(); FollowEither(); FollowRelease(); FollowMessages(); FollowTakes(); FollowHear(); FollowBoth(); FollowSteps();
         }
 
         // The old JavaScript and this port, picture by picture. From half a second on, Step has taken over fully, so the values are the targets themselves.
@@ -191,6 +191,30 @@ namespace Woora.Tests
             Near("and going out, slack holds the front", FollowAt(f, s, 28, 2), 0, 1e-4f);
         }
 
+        // A figure whose other side is the same drawing mirrored only wants to know how far the head is turned, not which way.
+        static void FollowEither()
+        {
+            var map = FollowMap.Load(FollowJ("{'wooraFollow':1,'mirror':false,'controls':{'turn':{'from':'yaw','steps':[25,60],'slack':5,'either':true}}}"));
+            Ok("a steps link may read either way", map.Ok, string.Join(" | ", map.Issues));
+            Ok("and then its bands have no side", map.Links[0].Reach() == (0f, 2f), $"{map.Links[0].Reach()}");
+            var f = new Follower(map); var s = FollowFigure();
+            Near("at rest it is the front", FollowAt(f, s, 0, 1), 0, 1e-4f);
+            Near("far to one side is the last band", FollowAt(f, s, 70, 2), 2, 1e-4f);
+            Near("as far to the other side is the same", FollowAt(f, s, -70, 2), 2, 1e-4f);
+            Near("and part way, either way", FollowAt(f, s, -40, 2), 1, 1e-4f);
+            Near("back at the front", FollowAt(f, s, 0, 2), 0, 1e-4f);
+            Near("slack holds the front on the way out, on that side too", FollowAt(f, s, -28, 2), 0, 1e-4f);
+            FollowAt(f, s, -70, 2);
+            Near("and holds the band on the way back", FollowAt(f, s, -28, 2), 1, 1e-4f);
+
+            var bend = FollowMap.Load(FollowJ("{'wooraFollow':1,'mirror':false,'controls':{'turn':{'from':'yaw','full':30,'most':10,'either':true}}}"));
+            Ok("a bend may read either way as well", bend.Ok, string.Join(" | ", bend.Issues));
+            Ok("and then never goes below rest", bend.Links[0].Reach() == (0f, 10f), $"{bend.Links[0].Reach()}");
+            var g = new Follower(bend); var r = FollowFigure(); FollowAt(g, r, 0, 1);
+            float one = FollowAt(g, r, 30, 2), other = FollowAt(g, r, -30, 2);
+            Near("both sides give the same", one, other, 1e-4f); Ok("and it is not nothing", one > 1, $"{one}");
+        }
+
         static void FollowRelease()
         {
             var s = Make(FollowHideRig); s.Play("c"); s.Update(1 / 60f);
@@ -222,6 +246,7 @@ namespace Woora.Tests
             Bad("steps that do not rise", FollowJ("{'wooraFollow':1,'controls':{'turn':{'from':'yaw','steps':[25,-25]}}}"), "must rise", null);
             Bad("steps with no numbers", FollowJ("{'wooraFollow':1,'controls':{'turn':{'from':'yaw','steps':[]}}}"), "at least one number", "[-60, -25, 25, 60]");
             Bad("slack with no steps", FollowJ("{'wooraFollow':1,'controls':{'turn':{'from':'yaw','slack':5}}}"), "is missing", "[-60, -25, 25, 60]");
+            Bad("a step below 0 while reading either way", FollowJ("{'wooraFollow':1,'controls':{'turn':{'from':'yaw','steps':[-25,25],'either':true}}}"), "has no side", "[25, 60]");
             var wide = FollowMap.Load(FollowJ("{'wooraFollow':1,'controls':{'turn':{'from':'yaw','steps':[-25,25],'slack':30}}}"));
             Ok("slack as wide as a band is a warning, not an error", wide.Ok && wide.Issues.Any(i => i.Level == "warning" && i.Message.Contains("as wide as")), string.Join(" | ", wide.Issues));
         }

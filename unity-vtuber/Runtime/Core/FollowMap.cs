@@ -14,13 +14,24 @@ namespace Woora.Vtuber
         public float Full, Most, Low, High, From, To, Above, Below;
         /// <summary>Steps: where the signal is cut into bands, rising. The value counts the bands from the one that holds 0, so it is 0 at rest and negative below it.</summary>
         public float[] Steps; public float Slack; internal int Rest;
+        /// <summary>Whether the signal is read as its size, with no side to it: how far the head is turned, either way. For a figure whose other side is the same drawing mirrored.</summary>
+        public bool Either;
         /// <summary>Another link, a switch: this one is 0 while that one is. Null if there is none.</summary>
         public Link With;
         /// <summary>Whether it gives whole numbers, which are never eased into: they pick, they do not move.</summary>
         public bool Picks => How == Way.Switch || How == Way.Steps;
         /// <summary>The furthest values it can give.</summary>
-        public (float min, float max) Reach() => How == Way.Bend ? (-Math.Abs(Most), Math.Abs(Most)) : How == Way.Ramp ? (Math.Min(From, To), Math.Max(From, To)) : How == Way.Switch ? (0, 1)
-            : How == Way.Steps ? (-Rest, (Steps?.Length ?? 0) - Rest) : Signals.Reach(Signal);
+        public (float min, float max) Reach()
+        {
+            switch (How)
+            {
+                case Way.Bend: return Either ? (Math.Min(0, Most), Math.Max(0, Most)) : (-Math.Abs(Most), Math.Abs(Most));
+                case Way.Ramp: return (Math.Min(From, To), Math.Max(From, To));
+                case Way.Switch: return (0, 1);
+                case Way.Steps: return (-Rest, (Steps?.Length ?? 0) - Rest);   // with either there is no step below 0, so Rest is 0
+                default: var (lo, hi) = Signals.Reach(Signal); return Either ? (0, Math.Max(Math.Abs(lo), Math.Abs(hi))) : (lo, hi);
+            }
+        }
     }
 
     /// <summary>What a Follower makes of a face and a voice. Left and right are the figure's own, and the mirror is in them already.</summary>
@@ -66,6 +77,7 @@ namespace Woora.Vtuber
             var from = plain ? n : n["from"]; string s = from.Str(); l.Signal = Array.IndexOf(Signals.Names, s);
             if (l.Signal < 0) { l.Signal = 0; from.Error(s == null ? "which signal does it follow?" : $"no signal named \"{s}\"", (s == null ? null : Names.Hint(s, Signals.Names)) ?? "signals: " + string.Join(", ", Signals.Names)); }
             if (plain) return l;
+            l.Either = n["either"].Bool(false);
             bool bend = n["full"].Exists | n["most"].Exists, ramp = n["range"].Exists | n["to"].Exists, flip = n["above"].Exists | n["below"].Exists, band = n["steps"].Exists | n["slack"].Exists;
             if ((bend ? 1 : 0) + (ramp ? 1 : 0) + (flip ? 1 : 0) + (band ? 1 : 0) > 1) n.Error("goes one way only", "use full and most, or range and to, or above and below, or steps");
             else if (bend) { l.How = Link.Way.Bend; l.Full = Must(n, "full", 1, 1e-4f); l.Most = Must(n, "most", 1, -1e6f); }
@@ -90,7 +102,8 @@ namespace Woora.Vtuber
             if (!at.Exists) at.Error("is missing", shape); else if (steps.Count == 0) at.Error("needs at least one number", shape);
             for (int i = 1; i < steps.Count; i++) if (!(steps[i - 1] < steps[i])) { at.Error("the numbers must rise", "each step stands higher than the one before it"); steps[i] = steps[i - 1] + 1; }
             l.Slack = n["slack"].Num(0, 0);
-            foreach (float s in steps) if (s < 0) l.Rest++;             // the band that holds 0, which the value counts from
+            if (l.Either) { foreach (float s in steps) if (s < 0) { at.Error($"{s} is below 0, but with \"either\" the signal has no side", "list one side only, such as \"steps\": [25, 60]"); break; } }
+            else foreach (float s in steps) if (s < 0) l.Rest++;        // the band that holds 0, which the value counts from
             for (int i = 1; i < steps.Count; i++)
                 if (2 * l.Slack >= steps[i] - steps[i - 1]) { n["slack"].Warn($"{l.Slack} is as wide as the gap between {steps[i - 1]} and {steps[i]}", "a band that narrow can be stepped over"); break; }
             return steps.ToArray();
