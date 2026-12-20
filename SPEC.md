@@ -1,6 +1,6 @@
 # woora specification v1
 
-English | [한국어](SPEC.ko.md)
+English | [한국어](SPEC.ko.md) | [日本語](SPEC.ja.md)
 
 A runtime that moves a layered 2D picture with bones. Its purpose is to let **an agent rig with nothing but a text file and commands, and check the result in images and numbers**. There is no visual editor.
 
@@ -1139,7 +1139,7 @@ END
 
 - `notes` gives for each open note its `text`, the marked `image`, the pose (`clip`, `t`, `wear`, `face`, `set`), and `see`, the command that draws this pose again. Each of its `marks` has a `box` in canvas pixels, the `layers` seen there, those that fill most of it first, and the `bones` and chains that move that place. A line that comes back to its start means what it goes round, any other what it crosses.
 - The page reads the rig again as soon as it, one of its pictures or an outfit file of `--with` is saved. While the rig has errors it says so and keeps showing the last good one. An answer from `--done` appears under its note.
-- The page is in Korean where the browser is, and in English everywhere else. `?lang=en` or `?lang=ko` after its address chooses one.
+- The page is in Korean or Japanese where the browser is, and in English everywhere else. `?lang=en`, `?lang=ko` or `?lang=ja` after its address chooses one.
 - Only this computer can open the page. `--port` (8765) is for a second figure at the same time, `--open 0` opens no browser, and Ctrl-C stops it. Clips play at 15 pictures a second, the first 60 seconds of them.
 
 What `import` does with a PSD (8-bit RGB):

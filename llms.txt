@@ -34,3 +34,4 @@ Install in Claude Code with `/plugin install woora --marketplace zaffre001/woora
 
 - [Guide for changing woora itself](https://raw.githubusercontent.com/zaffre001/woora/main/AGENTS.md)
 - [Specification in Korean](https://raw.githubusercontent.com/zaffre001/woora/main/SPEC.ko.md)
+- [Specification in Japanese](https://raw.githubusercontent.com/zaffre001/woora/main/SPEC.ja.md)
