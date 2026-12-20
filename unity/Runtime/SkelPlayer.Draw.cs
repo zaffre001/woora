@@ -103,7 +103,20 @@ namespace Woora
         {
             if (!working) return; job.Complete(); working = false;
             if (vertCount > 0) Send(places, 0, vertCount, 0); if (dyed < dyedTo) Send(dyes, dyed, dyedTo, 1); if (spotted < spottedTo) Send(spots, spotted, spottedTo, 2);
-            var b = new Bounds(); if (vertCount > 0) b.SetMinMax(box[0], box[1]); mesh.bounds = b;
+            Bound();
+        }
+
+        /// <summary>Unity sorts by the middle of the bounds, which moves with a raised arm. While a camera has SkelSort they reach as far to every side of the feet, so that the middle stays there.</summary>
+        void Bound()
+        {
+            var b = new Bounds(); if (vertCount > 0) b.SetMinMax(box[0], box[1]);
+            if (sorters > 0 && vertCount > 0) b = new Bounds(Vector3.zero, 2 * Vector3.Max(Vector3.Max(b.max, -b.min), Vector3.zero)); mesh.bounds = b;
+        }
+        static int sorters; // how many SkelSort are on
+        internal static void Sorters(int more)
+        {
+            bool was = sorters > 0; sorters += more; if (was == sorters > 0) return;
+            foreach (var p in Resources.FindObjectsOfTypeAll<SkelPlayer>()) if (p.mesh != null && !p.working) p.Bound(); // one that is working does so when it finishes
         }
 
         /// <summary>For each corner of the clipping mesh, where it falls in the clipped picture: back through the matrix of that layer's bone. With a hole, for each corner of the layer, where it falls in the picture of the hole.</summary>
