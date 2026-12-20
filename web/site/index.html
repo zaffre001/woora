@@ -27,13 +27,17 @@
   :root { color-scheme: dark; /* Happy Hues palette 4 */ --bg: #16161a; --head: #fffffe; --fg: #94a1b2; --line: #72757e; --on: #7f5af0 } h1, h2, b { color: var(--head) }
   * { box-sizing: border-box } body { margin: 0 auto; max-width: 720px; padding: 40px 20px 64px; background: var(--bg); color: var(--fg); font: 16px/1.6 system-ui, sans-serif }
   h1 { font-size: 30px; line-height: 1.25; margin: 0 0 12px } h2 { font-size: 20px; margin: 36px 0 8px } p { margin: 0 0 12px } ul { margin: 0; padding-left: 20px } li { margin: 6px 0 } a { color: var(--head); text-decoration: underline }
-  pre { margin: 0 0 12px; padding: 12px; overflow: auto; border: 1px solid var(--line); border-radius: 6px; font-size: 14px } .row { display: flex; flex-wrap: wrap; gap: 16px; align-items: flex-end; margin: 24px 0 } img { max-width: 100%; height: auto }
+  pre { margin: 0 0 12px; padding: 12px; overflow: auto; border: 1px solid var(--line); border-radius: 6px; font-size: 14px } .row { display: flex; flex-wrap: wrap; gap: 16px; align-items: flex-end; margin: 24px 0 } img, video { max-width: 100%; height: auto } video { display: block; margin: 0 0 12px; border-radius: 6px }
 </style>
 <main>
 <h1>woora: 2D skeletal animation for AI agents, Unity and Godot</h1>
 <p>Rig and animate a layered 2D character (PSD or PNG) with Claude Code, Codex or any agent that has a shell. The agent writes one text file, runs commands and checks the result in images and numbers. The character plays in Unity, Godot or the browser, or follows your face on a stream as a VTuber model. Open source, MIT.</p>
 <p><a href="demo/">Try it in the browser</a>, let the character <a href="demo/face.html">follow your face</a> with the webcam, play <a href="demo/jelly/">Christmas jelly</a>, a small game whose emoji are rigged automatically in the page, or see <a href="https://github.com/zaffre001/woora">woora on GitHub</a>.</p>
 <div class="row"><img src="img/danmu-bones.png" width="300" height="300" alt="A character with its bones and hair chains drawn on top"><img src="img/walker.gif" width="200" height="260" alt="A figure walking on the spot, its legs driven by IK"></div>
+<h2>You direct, the agent rigs</h2>
+<p>Instead of a visual editor, woora has a page where you draw on the character and say what should change. The agent reads your notes and edits the rig, and the page updates with an answer to each note.</p>
+<video src="img/ask.mp4" width="1440" height="810" autoplay muted loop playsinline controls aria-label="A person pauses the character, circles her face and writes: Make her smile here, eyes gently closed. The agent edits the rig, the page updates, and an answer appears under the note"></video>
+<p>To try it, say "open woora ask" to your agent, or run <code>./woora ask hero/rig.json</code>. The page runs on your computer and never changes the rig itself.</p>
 <h2>What it does</h2>
 <ul>
   <li><b>One text file.</b> Bones, physics, outfits and clips live in <code>rig.json</code>. You never write vertices or weights.</li>
@@ -50,7 +54,7 @@
 <p>woora makes a streaming model from a layered PSD without Live2D. It follows your face and voice through a webcam and a microphone, while its hair and clothes keep swinging. It shows in OBS with a transparent background. No plugin or server is needed, and the video never leaves the page.</p>
 <p>Give your PSD to an agent, get one <code>.woora</code> file back, and open it in the <a href="demo/face.html">face page</a>. <a href="https://github.com/zaffre001/woora/blob/main/docs/vtuber-model.md">Make a streaming model from your art</a> (<a href="https://github.com/zaffre001/woora/blob/main/docs/vtuber-model.ko.md" hreflang="ko" lang="ko">한국어</a>) explains how to prepare the picture, what to ask for and what to check.</p>
 <h2>Is it for you?</h2>
-<p>It fits if an agent does your rigging and you want rigs you can read and diff. There is no editor for animating by hand, and woora cannot open Live2D files. It can convert Spine exports into its own rigs, but it does not export to either format.</p>
+<p>It fits if an agent does your rigging and you want rigs you can read and diff. You direct and the agent edits: there is no editor for animating by hand. woora cannot open Live2D files. It can convert Spine exports into its own rigs, but it does not export to either format.</p>
 <h2>Documentation</h2>
 <ul>
   <li><a href="https://github.com/zaffre001/woora#readme">README</a>: overview, requirements and setup for Unity, Godot and the web</li>
