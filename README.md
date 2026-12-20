@@ -101,6 +101,8 @@ With any other agent, clone this repository and point the agent at [AGENTS.md](A
 
 > Rig `hero.psd` with woora. Give it an idle clip with breathing, blinking and swaying hair, and show me a video.
 
+To show the agent what should change, say "open woora ask". On the page that opens, pause the figure, draw on it and describe the change. Then tell the agent that you have saved your notes. It edits the rig, and the page updates by itself.
+
 ## Try it
 
 ```bash

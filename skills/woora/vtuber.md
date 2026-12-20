@@ -129,4 +129,6 @@ You have not seen it with their face. Ask them to turn, blink, smile and say *ah
 | hair swings too much, too stiff | the words in `feel`, then `shake` |
 | left and right are swapped | the mirror on the page, not the rig |
 
+For what can be seen without a camera, such as a clip, an outfit or hair, let them show you the place: `woora ask hero/rig.json` opens a page where they draw on the figure and describe the change. [SKILL.md](SKILL.md), "Notes from the person", tells how to work through that.
+
 Copy the rig before a change and run `woora diff` after it, so that a fix for the mouth does not move the hair. Pack again, and they open the new file.

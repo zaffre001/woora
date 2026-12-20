@@ -187,7 +187,7 @@ namespace Woora.Cli
             }
             float t = i / AskFps; var where = new List<(string, object)>(); foreach (var k in look) where.Add((k.Key, k.Value)); if (look.ContainsKey("clip")) { where.Add(("t", t)); where.Add(("frame", i)); }
             where.Add(("marks", marks)); string Quoted(string x) => "\"" + x.Replace("\"", "\\\"") + "\"";
-            where.Add(("see", $"woora view {Quoted(path)}{string.Concat(look.Select(k => $" --{k.Key} {Quoted(k.Value)}"))}{(look.ContainsKey("clip") ? $" --t {t:0.###}" : "")} --show bones,names"));
+            where.Add(("see", $"woora view {Quoted(path)}{string.Concat(look.Select(k => $" --{k.Key} {Quoted(k.Value)}"))}{string.Concat(new[] { "with", "tuck", "crop" }.Where(opt.ContainsKey).Select(k => $" --{k} {Quoted(opt[k])}"))}{(look.ContainsKey("clip") ? $" --t {t:0.###}" : "")} --show bones,names"));
             return book.Add(text, png, where);
         }
 
