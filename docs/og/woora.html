@@ -1,19 +1,20 @@
 <!DOCTYPE html>
 <!-- The picture shown when the front page and the demos are shared. make.js draws it at 1200×630.
-     The cards in machina/ are from the game Machina and are not CC0: see LICENSE-ART.md. -->
+     The cards in machina/ are from the game Machina and are not CC0: see LICENSE-ART.md.
+     Colours: Happy Hues palette 4 (happyhues.co/palettes/4). -->
 <html lang="en"><meta charset="utf-8">
 <style>
   * { box-sizing: border-box; margin: 0 } html, body { width: 1200px; height: 630px; overflow: hidden }
-  body { display: flex; align-items: center; padding: 0 0 0 72px; background: #f4efe9; color: #33251f; font-family: Inter, system-ui, sans-serif }
+  body { display: flex; align-items: center; padding: 0 0 0 72px; background: #16161a; color: #fffffe; font-family: Inter, system-ui, sans-serif }
   .text { width: 470px } h1 { font-size: 112px; font-weight: 800; letter-spacing: -4px; line-height: 1 }
-  .lead { margin-top: 20px; font-size: 40px; font-weight: 700; line-height: 1.2 } .rest { margin-top: 20px; font-size: 26px; line-height: 1.45; color: #6b5a50 }
-  .tags { display: flex; gap: 10px; margin-top: 32px } .tags span { border: 2px solid #cdbfb3; border-radius: 999px; padding: 6px 18px; font-size: 22px; font-weight: 600 }
-  .on { color: #a8481f }
+  .lead { margin-top: 20px; font-size: 40px; font-weight: 700; line-height: 1.2 } .rest { margin-top: 20px; font-size: 26px; line-height: 1.45; color: #94a1b2 }
+  .tags { display: flex; gap: 10px; margin-top: 32px } .tags span { background: #242629; border-radius: 999px; padding: 8px 20px; font-size: 22px; font-weight: 600; color: #fffffe }
+  .on { color: #7f5af0 }
   .cards { position: relative; flex: 1; height: 630px }
   .cards img { position: absolute; top: 84px; left: 50%; width: 290px; height: 424px; margin-left: -145px; border-radius: 14px;
-               box-shadow: 0 14px 36px rgba(51, 37, 31, .28); transform-origin: 50% 100% }
+               box-shadow: 0 0 0 2px #242629, 0 16px 40px rgba(0, 0, 0, .6); transform-origin: 50% 100% }
   .l { transform: translateX(-88px) rotate(-8deg) } .r { transform: translateX(88px) rotate(8deg) }
-  .note { position: absolute; bottom: 22px; left: 0; right: 0; text-align: center; font-size: 19px; color: #8a776b }
+  .note { position: absolute; bottom: 22px; left: 0; right: 0; text-align: center; font-size: 19px; color: #72757e }
 </style>
 <div class="text">
   <h1>woora</h1>
