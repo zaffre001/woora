@@ -46,7 +46,7 @@ namespace Woora.Tests
         static partial void FollowTests()
         {
             PackTests(); PosesTake();
-            FollowParity(); FollowCover(); FollowHides(); FollowLost(); FollowRelease(); FollowMessages(); FollowTakes(); FollowHear(); FollowBoth(); FollowSteps();
+            FollowParity(); FollowCover(); FollowHides(); FollowLost(); FollowAway(); FollowBands(); FollowRelease(); FollowMessages(); FollowTakes(); FollowHear(); FollowBoth(); FollowSteps();
         }
 
         // The old JavaScript and this port, picture by picture. From half a second on, Step has taken over fully, so the values are the targets themselves.
@@ -141,6 +141,56 @@ namespace Woora.Tests
             float fastest = 1 - MathF.Exp(-(1 / 60f) / 0.15f); Ok("no jump as the clip comes back", most <= fastest + 1e-4f, $"largest step {most}, allowed {fastest}");
         }
 
+        // Holds the yaw at one angle until the figure has caught up, and gives what the figure shows.
+        static float FollowAt(Follower f, Skel s, float yaw, double seconds)
+        {
+            for (int i = 0; i < (int)Math.Round(seconds * 30); i++) FollowPicture(f, s, new Face { Yaw = yaw }, 1f / 30);
+            return FollowRead(s, "turn");
+        }
+        static float FollowBlind(Follower f, Skel s, double seconds)
+        {
+            for (int i = 0; i < (int)Math.Round(seconds * 30); i++) FollowPicture(f, s, null, 1f / 30);
+            return FollowRead(s, "turn");
+        }
+
+        // A face turned away is lost by every tracker. Lost from far round, the figure stays where it stands for Hold seconds; lost near the front, it is let go after Forget as before.
+        static void FollowAway()
+        {
+            string map = FollowJ("{'wooraFollow':1,'mirror':false,'controls':{'turn':{'from':'yaw','full':26,'most':14}}}");
+            var f = new Follower(FollowMap.Load(map)); var s = FollowFigure();
+            FollowAt(f, s, 0, 1); float far = FollowAt(f, s, 45, 2);
+            Ok("turned far round", far > 12, $"turn {far}"); Ok("and counted as turned away", f.Away);
+            float held = FollowBlind(f, s, 1.5); // past Forget, well inside Hold
+            Ok("a face lost from far round is held", f.Following); Near("and the figure stays turned", held, far, 1e-3f);
+            FollowBlind(f, s, 2); Ok("and let go after Hold", !f.Following);
+            Near("then the figure comes back to rest", FollowBlind(f, s, 1), 0, 1e-2f);
+
+            f = new Follower(FollowMap.Load(map)); s = FollowFigure();
+            FollowAt(f, s, 0, 1); FollowAt(f, s, 10, 2); Ok("a face near the front is not turned away", !f.Away);
+            FollowBlind(f, s, 0.8); Ok("and losing it lets the figure go as before", !f.Following);
+        }
+
+        // Steps cut a signal into bands and give a whole number, counted from the band that holds 0, so that one link picks a drawing on both sides of the front.
+        static void FollowBands()
+        {
+            var map = FollowMap.Load(FollowJ("{'wooraFollow':1,'mirror':false,'controls':{'turn':{'from':'yaw','steps':[-60,-25,25,60],'slack':5}}}"));
+            Ok("a steps link reads", map.Ok, string.Join(" | ", map.Issues));
+            Ok("its reach is the bands on both sides of the front", map.Links[0].Reach() == (-2f, 2f), $"{map.Links[0].Reach()}");
+            var f = new Follower(map); var s = FollowFigure();
+            Near("at rest it is the front", FollowAt(f, s, 0, 1), 0, 1e-4f);
+            Near("far to one side is the last band", FollowAt(f, s, 70, 2), 2, 1e-4f);
+            Near("part way is the one between", FollowAt(f, s, 40, 2), 1, 1e-4f);
+            Near("and far to the other side", FollowAt(f, s, -70, 3), -2, 1e-4f);
+            Near("a band is whole as it is picked, never half way", FollowAt(f, s, -40, 2), -1, 1e-4f);
+            // slack: 28 is within 5 of the step at 25, so it keeps the band it came from, whichever side that was
+            var back = new Follower(FollowMap.Load(FollowJ("{'wooraFollow':1,'mirror':false,'controls':{'turn':{'from':'yaw','steps':[-60,-25,25,60],'slack':5}}}"))); var t = FollowFigure();
+            FollowAt(back, t, 0, 1); FollowAt(back, t, 70, 2);
+            Near("coming back, slack holds the band", FollowAt(back, t, 28, 2), 1, 1e-4f);
+            Near("and lets it go further in", FollowAt(back, t, 18, 2), 0, 1e-4f);
+            Near("back at the front", FollowAt(f, s, 0, 2), 0, 1e-4f);
+            Near("and going out, slack holds the front", FollowAt(f, s, 28, 2), 0, 1e-4f);
+        }
+
         static void FollowRelease()
         {
             var s = Make(FollowHideRig); s.Play("c"); s.Update(1 / 60f);
@@ -168,6 +218,12 @@ namespace Woora.Tests
             Bad("two ways at once", FollowJ("{'wooraFollow':1,'controls':{'turn':{'from':'yaw','full':26,'most':14,'range':[0,1]}}}"), "one way only", null);
             Bad("with a non-switch", FollowJ("{'wooraFollow':1,'controls':{'turn':{'from':'yaw','full':26,'most':14},'happy':{'from':'smile','range':[0.5,0.85],'to':[1,0],'with':'turn'}}}"), "\"turn\" is no switch", "above");
             Bad("unknown key", FollowJ("{'wooraFollow':1,'controls':{'turn':{'from':'yaw','full':26,'most':14,'fulll':2}}}"), "unknown key \"fulll\"", null);
+            Bad("steps and a bend at once", FollowJ("{'wooraFollow':1,'controls':{'turn':{'from':'yaw','steps':[-25,25],'full':26,'most':14}}}"), "one way only", null);
+            Bad("steps that do not rise", FollowJ("{'wooraFollow':1,'controls':{'turn':{'from':'yaw','steps':[25,-25]}}}"), "must rise", null);
+            Bad("steps with no numbers", FollowJ("{'wooraFollow':1,'controls':{'turn':{'from':'yaw','steps':[]}}}"), "at least one number", "[-60, -25, 25, 60]");
+            Bad("slack with no steps", FollowJ("{'wooraFollow':1,'controls':{'turn':{'from':'yaw','slack':5}}}"), "is missing", "[-60, -25, 25, 60]");
+            var wide = FollowMap.Load(FollowJ("{'wooraFollow':1,'controls':{'turn':{'from':'yaw','steps':[-25,25],'slack':30}}}"));
+            Ok("slack as wide as a band is a warning, not an error", wide.Ok && wide.Issues.Any(i => i.Level == "warning" && i.Message.Contains("as wide as")), string.Join(" | ", wide.Issues));
         }
 
         // A take: written as Writer does it, read again to the same numbers, with a frame without a face; and a wrong name is an error.

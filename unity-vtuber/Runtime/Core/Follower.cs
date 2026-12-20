@@ -67,6 +67,8 @@ namespace Woora.Vtuber
             JawOpen = Face.Find("jawOpen"), SmileL = Face.Find("mouthSmileLeft"), SmileR = Face.Find("mouthSmileRight"), StretchL = Face.Find("mouthStretchLeft"), StretchR = Face.Find("mouthStretchRight"), Pucker = Face.Find("mouthPucker"), Funnel = Face.Find("mouthFunnel"), CheekPuff = Face.Find("cheekPuff");
 
         public const float Forget = 0.6f;          // seconds without a face until the figure is let go
+        public const float Hold = 3;               // and for how long instead, when it was turned away: a tracker sees no face in a profile, and the figure is to stay turned, not snap to the front
+        const double Turned = 35;                  // degrees of yaw from which a face that goes missing counts as having turned away rather than left
         const double Soft = 0.15, Settled = 0.4;   // how softly it takes over and hands back, and when it has fully taken over
         const double Lips = 0.04, Vowel = 0.08;    // seconds: how softly the mouth follows a voice, which comes in pieces, and how softly its form does
         const double Speaks = 0.1, Pause = 0.5, Pass = 0.1; // a voice this far open speaks, until it has been quiet for this many seconds. And how softly the mouth passes from the camera to the voice and back
@@ -95,10 +97,13 @@ namespace Woora.Vtuber
 
         static double Ramp(double v, double lo, double hi) => Math.Min(1, Math.Max(0, (v - lo) / (hi - lo)));
 
+        /// <summary>Whether the last face was turned so far that losing it means it turned away. Then the figure is held where it stands, for Hold seconds instead of Forget.</summary>
+        public bool Away => centred && Math.Abs(f[Yaw]) > Turned;
+
         /// <summary>One picture of the tracker. dt: seconds since the one before. Null, or a face that is not Seen: nobody is there.</summary>
         public void See(Face face, float dt)
         {
-            since = 0; if (face == null || !face.Seen) { lost += dt > 0 ? dt : 1 / 30.0; if (lost > Forget) Following = false; return; }
+            since = 0; if (face == null || !face.Seen) { lost += dt > 0 ? dt : 1 / 30.0; if (lost > (Away ? Hold : Forget)) Following = false; return; }
             lost = 0; Following = true; var s = face.Shapes;
             raw[Yaw] = face.Yaw; raw[Pitch] = face.Pitch; raw[Roll] = face.Roll; raw[X] = face.X; raw[Y] = face.Y;
             raw[LookX] = ((double)s[OutL] - s[InL] + s[InR] - s[OutR]) / 2; raw[LookY] = ((double)s[DownL] + s[DownR] - s[UpL] - s[UpR]) / 2;
@@ -134,7 +139,7 @@ namespace Woora.Vtuber
             foreach (var h in links)
             {
                 h.On = Signals.OfVoice(h.Link.Signal) ? voice || mouth : Following; h.For = h.On ? h.For + dt : 0; bool full = h.For > Settled;
-                double to = h.On ? Value(h.Link) : 0; h.Value = full || h.Link.How == Link.Way.Switch ? to : h.Value + k * (to - h.Value); h.Share = full ? 1 : h.Share + k * ((h.On ? 1 : 0) - h.Share); if (!h.On && h.Share < 1e-3) { h.Share = 0; h.Value = 0; }
+                double to = h.On ? Value(h.Link) : 0; h.Value = full || h.Link.Picks ? to : h.Value + k * (to - h.Value); h.Share = full ? 1 : h.Share + k * ((h.On ? 1 : 0) - h.Share); if (!h.On && h.Share < 1e-3) { h.Share = 0; h.Value = 0; }
                 if (rig.Targets.ContainsKey(h.Link.Name)) skel.Set(h.Link.Name, (float)h.Value); foreach (int i in h.Over) hide[i] = Math.Max(hide[i], h.Share);
             }
             for (int i = 0; i < over.Length; i++) skel.Cover(over[i], (float)hide[i]);
@@ -151,6 +156,15 @@ namespace Woora.Vtuber
         }
         readonly Dictionary<Link, bool> on = new Dictionary<Link, bool>();
         bool Flipped(Link l) { float v = Signal[l.Signal]; on.TryGetValue(l, out bool was); return on[l] = v > (was ? l.Below : l.Above); }
+        readonly Dictionary<Link, int> band = new Dictionary<Link, int>();
+        /// <summary>Which band of a Steps link the signal stands in, counted from the one that holds 0. It takes slack past a step to leave a band, so a signal resting on one does not flutter between two.</summary>
+        int Band(Link l)
+        {
+            float v = Signal[l.Signal]; var s = l.Steps; if (!band.TryGetValue(l, out int at)) at = l.Rest;
+            while (at < s.Length && v > s[at] + l.Slack) at++;
+            while (at > 0 && v < s[at - 1] - l.Slack) at--;
+            return (band[l] = at) - l.Rest;
+        }
         double Value(Link l)
         {
             if (l.With != null && !Flipped(l.With)) return 0; double v = Signal[l.Signal];
@@ -159,6 +173,7 @@ namespace Woora.Vtuber
                 case Link.Way.Bend: return l.Most * Math.Tanh(Strength * v / l.Full); // never past what is drawn, and no hard stop
                 case Link.Way.Ramp: return l.From + (l.To - l.From) * Ramp(v, l.Low, l.High);
                 case Link.Way.Switch: return Flipped(l) ? 1 : 0;
+                case Link.Way.Steps: return Band(l);
                 default: return v;
             }
         }

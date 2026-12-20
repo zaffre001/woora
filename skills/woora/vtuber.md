@@ -59,6 +59,8 @@ Put `follow.json` beside the rig. This fits a rig with the controls above:
 
 Leave out what the rig does not have. If a smile already pushes the lids, look at a smile with shut eyes too.
 
+Where the figure has more than one view drawn — a three-quarter or a profile of its own — a control that picks one follows `steps` instead: `"view": { "from": "yaw", "steps": [-60, -25, 25, 60], "slack": 5 }` gives -2 to 2, counted from the band that holds 0, and `slack` keeps it from flickering while the head rests on a step. The value is whole and is never eased in, so put it on a control that swaps drawings (`.alpha`, a skin or a look), never on one that bends the face. A figure drawn from the front alone needs none of this: `turn` already does what one picture can.
+
 ## 4. Check it as the stream will see it
 
 ```bash

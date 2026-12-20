@@ -1020,6 +1020,7 @@ Which control follows what is written in a separate file, `follow.json` beside `
     "turn":   { "from": "yaw", "full": 26, "most": 14 },                // most * tanh(strength * yaw / full): never past 14
     "browR.y": { "from": "browR", "range": [-0.375, 0.625], "to": [3, -5] },    // a share of the way from 3 to -5
     "smileMouth": { "from": "smile", "above": 0.6, "below": 0.45 },     // a switch: 1 above 0.6, 0 again below 0.45
+    "view":   { "from": "yaw", "steps": [-60, -25, 25, 60], "slack": 5 },   // bands: -2 to 2 here, counted from the band that holds 0
     "purse":  { "from": "smile", "range": [0.5, 0.85], "to": [1, 0], "with": "smileMouth" },   // 0 while that switch is off
     "talk":   "talk"                                                    // the signal as it is
   }
@@ -1038,7 +1039,9 @@ Which control follows what is written in a separate file, `follow.json` beside `
 
 - Left and right are the figure's own, and the mirror is in the signals already.
 - How the person sits in the first half second counts as looking straight ahead. `Recenter` sets it again.
+- **Steps** cut a signal into bands and give which band it stands in as a whole number, counted from the band that holds 0: with `[-60, -25, 25, 60]` that is -2 to 2, so one link covers both sides where a switch covers one. The numbers must rise. It takes `slack` past a step to leave a band, so a head that rests on a step does not flutter between two. The value is never eased in: it picks, it does not move. Use it to choose a drawing, as a look or a skin does.
 - **Clips play on.** A followed control takes the place of what the clips do with it, with the channels it drives and with other controls that drive these, such as the `blink` of an idle clip. Hair, breath and arms go on. Without a face for 0.6 s everything goes back to the clips. In the core this is `skel.Cover(name, share)`.
+- **A face turned away** is lost by every tracker, and the figure is not to snap back to the front. So a face that goes missing while turned further than 35° is held for 3 s instead of 0.6 s, and the figure stands where it was until it comes back. `Follower.Away` says whether the last face was that far round.
 - A voice alone moves `talk` and `mouthForm`.
 - **Calibrated to one voice**, the lip sync tells the vowels *ah, ee, oo, eh* and *oh* apart (`a i u e o`). Let the person hold each of them for about a second: `Learn` before each, `Learned` says when it is enough, `Finish` gives a `Voice`. Its text is a small file (`"wooraVoice": 1`) of numbers about the vowels, with no sound in it; keep it and give it back as `LipSync.Voice`. It holds for that person and microphone. `Voice.Told` says which vowels sounded alike. Without calibration, the lip sync only tells round from wide, as a guess.
 - A **take** is what a tracker saw, as numbers: `{ "wooraTake": 1, "names": ["yaw", "jawOpen", …], "frames": [[0, 1.5, 0.2], [0.033], …] }`. A frame begins with its time; one with nothing else has no face. Names are `yaw pitch roll x y`, the 52 shapes of ARKit, `voice` and `voiceForm`. `woora follow rig.json --take t.json` plays it on the figure, so it can be checked without a camera.

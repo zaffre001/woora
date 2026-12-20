@@ -104,4 +104,5 @@ You need no server of your own and no OBS plugin.
 
 - The result depends a lot on how well the picture is split. It is not as fine as a Live2D model made by hand by a professional.
 - Small turns away from the front look natural, but one drawing cannot give you a side view.
+- Turn right away and no tracker can see your face any more. The figure then stays turned where it stood for three seconds, instead of falling back to the front at once, and picks your face up again when you come back.
 - Hands and body do not follow the camera. Gestures such as waving are buttons.

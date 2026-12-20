@@ -8,14 +8,19 @@ namespace Woora.Vtuber
     /// <summary>How one control or channel follows a signal.</summary>
     public sealed class Link
     {
-        public enum Way { Plain, Bend, Ramp, Switch }
+        public enum Way { Plain, Bend, Ramp, Switch, Steps }
         public string Name; public int Signal; public Way How;
         /// <summary>Bend: Most * tanh(strength * signal / Full). Ramp: Low..High becomes From..To. Switch: 1 from Above on, 0 again from Below down.</summary>
         public float Full, Most, Low, High, From, To, Above, Below;
+        /// <summary>Steps: where the signal is cut into bands, rising. The value counts the bands from the one that holds 0, so it is 0 at rest and negative below it.</summary>
+        public float[] Steps; public float Slack; internal int Rest;
         /// <summary>Another link, a switch: this one is 0 while that one is. Null if there is none.</summary>
         public Link With;
+        /// <summary>Whether it gives whole numbers, which are never eased into: they pick, they do not move.</summary>
+        public bool Picks => How == Way.Switch || How == Way.Steps;
         /// <summary>The furthest values it can give.</summary>
-        public (float min, float max) Reach() => How == Way.Bend ? (-Math.Abs(Most), Math.Abs(Most)) : How == Way.Ramp ? (Math.Min(From, To), Math.Max(From, To)) : How == Way.Switch ? (0, 1) : Signals.Reach(Signal);
+        public (float min, float max) Reach() => How == Way.Bend ? (-Math.Abs(Most), Math.Abs(Most)) : How == Way.Ramp ? (Math.Min(From, To), Math.Max(From, To)) : How == Way.Switch ? (0, 1)
+            : How == Way.Steps ? (-Rest, (Steps?.Length ?? 0) - Rest) : Signals.Reach(Signal);
     }
 
     /// <summary>What a Follower makes of a face and a voice. Left and right are the figure's own, and the mirror is in them already.</summary>
@@ -61,8 +66,8 @@ namespace Woora.Vtuber
             var from = plain ? n : n["from"]; string s = from.Str(); l.Signal = Array.IndexOf(Signals.Names, s);
             if (l.Signal < 0) { l.Signal = 0; from.Error(s == null ? "which signal does it follow?" : $"no signal named \"{s}\"", (s == null ? null : Names.Hint(s, Signals.Names)) ?? "signals: " + string.Join(", ", Signals.Names)); }
             if (plain) return l;
-            bool bend = n["full"].Exists | n["most"].Exists, ramp = n["range"].Exists | n["to"].Exists, flip = n["above"].Exists | n["below"].Exists;
-            if ((bend ? 1 : 0) + (ramp ? 1 : 0) + (flip ? 1 : 0) > 1) n.Error("goes one way only", "use full and most, or range and to, or above and below");
+            bool bend = n["full"].Exists | n["most"].Exists, ramp = n["range"].Exists | n["to"].Exists, flip = n["above"].Exists | n["below"].Exists, band = n["steps"].Exists | n["slack"].Exists;
+            if ((bend ? 1 : 0) + (ramp ? 1 : 0) + (flip ? 1 : 0) + (band ? 1 : 0) > 1) n.Error("goes one way only", "use full and most, or range and to, or above and below, or steps");
             else if (bend) { l.How = Link.Way.Bend; l.Full = Must(n, "full", 1, 1e-4f); l.Most = Must(n, "most", 1, -1e6f); }
             else if (ramp)
             {
@@ -71,9 +76,25 @@ namespace Woora.Vtuber
                 l.Low = r[0]; l.High = r[1]; l.From = t[0]; l.To = t[1];
             }
             else if (flip) { l.How = Link.Way.Switch; l.Above = Must(n, "above", 0.6f, -1e6f); l.Below = n["below"].Num(l.Above); if (l.Below > l.Above) n["below"].Error("must not be higher than \"above\""); }
+            else if (band) l.Steps = Bands(l, n);
             if (n["with"].Exists) with.Add((l, n["with"])); n.Done(); return l;
         }
         static float Must(Node n, string key, float def, float min) { if (!n[key].Exists) n[key].Error("is missing"); return n[key].Num(def, min); }
+
+        /// <summary>Where a signal is cut into bands, and how far past a step it must go to change. The hint is one list for both sides, as a head turns both ways.</summary>
+        static float[] Bands(Link l, Node n)
+        {
+            const string shape = "such as \"steps\": [-60, -25, 25, 60]";
+            l.How = Link.Way.Steps; var at = n["steps"]; var steps = new List<float>();
+            foreach (var it in at.Items()) steps.Add(it.Num(0, -1e6f, 1e6f));
+            if (!at.Exists) at.Error("is missing", shape); else if (steps.Count == 0) at.Error("needs at least one number", shape);
+            for (int i = 1; i < steps.Count; i++) if (!(steps[i - 1] < steps[i])) { at.Error("the numbers must rise", "each step stands higher than the one before it"); steps[i] = steps[i - 1] + 1; }
+            l.Slack = n["slack"].Num(0, 0);
+            foreach (float s in steps) if (s < 0) l.Rest++;             // the band that holds 0, which the value counts from
+            for (int i = 1; i < steps.Count; i++)
+                if (2 * l.Slack >= steps[i] - steps[i - 1]) { n["slack"].Warn($"{l.Slack} is as wide as the gap between {steps[i - 1]} and {steps[i]}", "a band that narrow can be stepped over"); break; }
+            return steps.ToArray();
+        }
 
         static void Fits(Link l, Node n, Rig rig)
         {
