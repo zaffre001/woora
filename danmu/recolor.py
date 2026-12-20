@@ -45,3 +45,4 @@ metal = big((sat > .25) & (rgb[..., 0] > rgb[..., 2] + 15) & (y > 630), 60); m =
 save("body_navy.png", out, alpha)
 
 rgb, alpha, light, sat, top = load("ribbon.png"); save("ribbon_wine.png", ramp(light, WINE), alpha)
+rgb, alpha, light, sat, top = load("collar_back.png"); save("collar_back_navy.png", ramp(light, NAVY), alpha)

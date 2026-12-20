@@ -72,7 +72,10 @@
   "layers": [
     { "name": "ribbon", "image": "ribbon.png", "at": [898, 324], "bind": { "base": "head", "chains": ["ribbon"], "fade": 60 }, "depth": { "offset": -20, "dome": 0 } },
     { "name": "ribbon wine", "image": "ribbon_wine.png", "at": [898, 324], "bind": { "base": "head", "chains": ["ribbon"], "fade": 60 }, "depth": { "offset": -20, "dome": 0 } },
-    { "name": "hair back", "image": "hair_back.png", "at": [202, 0], "bind": { "base": "head", "chains": ["backR", "backC", "backL"], "fade": 220 }, "depth": { "offset": -10, "dome": -0.3 }, "mesh": 36 },
+    { "name": "hair back", "cut": { "ink": [792, 474], "width": 4 }, "image": "hair_back.png", "at": [202, 0], "bind": { "base": "head", "chains": ["backR", "backC", "backL"], "fade": 220 }, "depth": { "offset": -10, "dome": -0.3 }, "mesh": 36 },
+    // the inside of the collar, seen behind the neck. The front of it belongs to the body
+    { "name": "collar back", "image": "collar_back.png", "at": [571, 563], "bind": { "base": "chest", "zones": { "collar": [668, 590, 170, 110], "trapR": [550, 690, 110, 70], "trapL": [780, 690, 110, 70] } }, "mesh": 22 },
+    { "name": "collar back navy", "image": "collar_back_navy.png", "at": [571, 563], "bind": { "base": "chest", "zones": { "collar": [668, 590, 170, 110], "trapR": [550, 690, 110, 70], "trapL": [780, 690, 110, 70] } }, "mesh": 22 },
     { "name": "neck", "image": "neck.png", "at": [586, 462], "bind": { "base": "chest", "zones": { "neck": [665, 480, 400, 190] } } },
     { "name": "body", "image": "body.png", "at": [282, 563],
       "bind": { "base": "chest", "zones": {
@@ -101,9 +104,9 @@
     { "name": "lash lower R", "image": "lash_lower_R.png", "at": [481, 426], "bind": "head" },
     { "name": "lash upper R", "image": "lash_upper_R.png", "at": [441, 383], "bind": "head", "mesh": 6 },
 
-    { "name": "hair side R", "image": "hair_side_R.png", "at": [334, 540], "bind": { "base": "head", "chains": ["bangR", "bangC", "bangL", "lockR", "lockL"], "fade": 130 }, "depth": 14, "mesh": 20 },
-    { "name": "hair side L", "image": "hair_side_L.png", "at": [752, 445], "bind": { "base": "head", "chains": ["bangR", "bangC", "bangL", "lockR", "lockL"], "fade": 130 }, "depth": 14, "mesh": 20 },
-    { "name": "hair front", "image": "hair_front.png", "at": [335, 21], "bind": { "base": "head", "chains": ["bangR", "bangC", "bangL", "lockR", "lockL"], "fade": 130 }, "depth": 14, "mesh": 20 },
+    { "name": "hair side R", "cut": { "ink": [453, 697], "width": 4 }, "image": "hair_side_R.png", "at": [334, 540], "bind": { "base": "head", "chains": ["bangR", "bangC", "bangL", "lockR", "lockL"], "fade": 130 }, "depth": 14, "mesh": 20 },
+    { "name": "hair side L", "cut": { "ink": [848, 678], "width": 4 }, "image": "hair_side_L.png", "at": [752, 445], "bind": { "base": "head", "chains": ["bangR", "bangC", "bangL", "lockR", "lockL"], "fade": 130 }, "depth": 14, "mesh": 20 },
+    { "name": "hair front", "cut": { "ink": [840, 432], "width": 4 }, "image": "hair_front.png", "at": [335, 21], "bind": { "base": "head", "chains": ["bangR", "bangC", "bangL", "lockR", "lockL"], "fade": 130 }, "depth": 14, "mesh": 20 },
 
     { "name": "eyewhite L", "image": "eyewhite_L.png", "at": [687, 358], "bind": "head", "mesh": 6 },
     { "name": "iris L", "image": "iris_L.png", "at": [696, 352], "bind": "irisL", "clip": "eyewhite L" },
@@ -115,7 +118,7 @@
 
   // 묶음마다 하나씩 입는다. "none"으로 벗는다: --wear ribbon=none
   "skins": {
-    "outfit": { "options": { "white": ["body"], "navy": ["body navy"] } },
+    "outfit": { "options": { "white": ["body", "collar back"], "navy": ["body navy", "collar back navy"] } },
     "ribbon": { "options": { "blue": ["ribbon"], "wine": ["ribbon wine"] } }
   },
 
