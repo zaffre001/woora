@@ -3,6 +3,10 @@
     <AssemblyName>woora</AssemblyName>
     <StartupObject>Woora.Cli.Program</StartupObject>
   </PropertyGroup>
+  <!-- A build ahead of time (NativeAOT, .github/workflows/release.yml) keeps all of woora's types: the reports read them by reflection. -->
+  <ItemGroup Condition="'$(PublishAot)' == 'true'">
+    <TrimmerRootAssembly Include="woora" />
+  </ItemGroup>
   <ItemGroup>
     <Compile Include="*.cs;../unity/Runtime/Core/*.cs;../unity-vtuber/Runtime/Core/*.cs" />
   </ItemGroup>

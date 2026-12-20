@@ -2,7 +2,7 @@
 
 > Open-source (MIT) 2D skeletal animation for AI agents, Unity and Godot. An agent rigs a layered PSD or PNG character by writing one text file and running commands, and checks the result in images and numbers. The same C# core draws on the command line and plays in Unity, Godot and the browser.
 
-Runs on Linux, macOS and Windows with the .NET SDK, 8 or newer. Unity or Godot is needed only to play rigs in a game. There is no editor for people, and no import or export of Spine or Live2D files.
+Runs on Linux, macOS and Windows with the .NET SDK, 8 or newer, or with the build for one system that each release carries. Unity or Godot is needed only to play rigs in a game. There is no editor for people, and no import or export of Spine or Live2D files.
 
 Install in Claude Code with `/plugin install woora --marketplace zaffre001/woora`. With any other agent, run `git clone https://github.com/zaffre001/woora` and follow `skills/woora/SKILL.md`.
 

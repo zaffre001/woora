@@ -6,7 +6,7 @@ license: MIT
 
 # Rigging with woora
 
-`woora` is the script at the root of the woora repository. In a Claude Code plugin it is `${CLAUDE_PLUGIN_ROOT}/woora`. If it is not on this machine, ask the user before cloning https://github.com/zaffre001/woora. It needs the .NET SDK, 8 or newer (on a Mac, Unity will do instead), and `ffmpeg` for videos. Ask before installing either. In cmd and PowerShell use `woora.cmd`, and quote values that contain commas.
+`woora` is the script at the root of the woora repository. In a Claude Code plugin it is `${CLAUDE_PLUGIN_ROOT}/woora`. If it is not on this machine, ask the user before cloning https://github.com/zaffre001/woora. It needs the .NET SDK, 8 or newer (on a Mac, Unity will do instead, and anywhere the `woora` of a release put in `.build/bin`), and `ffmpeg` for videos. Ask before installing either. In cmd and PowerShell use `woora.cmd`, and quote values that contain commas.
 
 The full format is in `SPEC.md` at the root of the repository. Read section 2 before writing a rig.
 

@@ -1072,7 +1072,7 @@ const link = receive({ follower, onstate, onmodel })               // OBS 안의
 
 예제는 `examples/claude`(그림 한 장으로 큰 기능마다 동작 하나씩), `danmu`(물리, 의상 교체, 눈썹·어깨·옷깃·소매의 보조 관절), `examples/walker`(IK로 걷기), `examples/bear`(보조 관절), `examples/snake`(경로 위의 뼈), `examples/robot`(레인, 이벤트, 그리는 순서, 영역과 점, 뼈가 딸린 의상, 늘어나는 팔, shape)이다.
 
-결과는 모두 JSON으로 나온다. 실패하면 종료 코드가 0이 아니다. `woora test`는 답을 아는 작은 리그로 코어를 검증한다. 빌드에는 .NET SDK 8 이상이 필요하며 Linux, macOS, Windows에서 된다(cmd와 PowerShell에서는 `woora.cmd`). SDK가 없는 Mac에서는 Unity에 들어 있는 컴파일러를 쓴다. `WOORA_UNITY`를 정하면 SDK가 있어도 Unity 것을 쓴다.
+결과는 모두 JSON으로 나온다. 실패하면 종료 코드가 0이 아니다. `woora test`는 답을 아는 작은 리그로 코어를 검증한다. 빌드에는 .NET SDK 8 이상이 필요하며 Linux, macOS, Windows에서 된다(cmd와 PowerShell에서는 `woora.cmd`). SDK가 없는 Mac에서는 Unity에 들어 있는 컴파일러를 쓴다. `WOORA_UNITY`를 정하면 SDK가 있어도 Unity 것을 쓴다. 둘 다 없으면 `woora`와 `woora.cmd`는 `.build/bin/woora`(`woora.exe`)가 있을 때 그것을 돌린다. 릴리스마다 붙는, 시스템 하나용으로 미리 빌드한 것이며 다른 것이 필요 없다.
 
 ## 6. v1에 넣지 않는 것
 

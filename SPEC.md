@@ -1072,7 +1072,7 @@ Rigging problems that `check` finds: loops that do not close, layers that fold o
 
 The examples are `examples/claude` (one clip for each big feature, on one picture), `danmu` (physics, outfits, and helpers for brows, shoulders, collar and sleeves), `examples/walker` (walking with IK), `examples/bear` (helpers), `examples/snake` (bones on a path) and `examples/robot` (lanes, events, drawing order, areas and points, outfits with bones, arms that lengthen, and shapes).
 
-All results are JSON. On failure the exit code is not 0. `woora test` verifies the core with small rigs whose answers are known. Building needs the .NET SDK, 8 or newer, on Linux, macOS or Windows (`woora.cmd` in cmd and PowerShell). On a Mac without the SDK, the compiler that comes with Unity is used; setting `WOORA_UNITY` picks it even when there is an SDK.
+All results are JSON. On failure the exit code is not 0. `woora test` verifies the core with small rigs whose answers are known. Building needs the .NET SDK, 8 or newer, on Linux, macOS or Windows (`woora.cmd` in cmd and PowerShell). On a Mac without the SDK, the compiler that comes with Unity is used; setting `WOORA_UNITY` picks it even when there is an SDK. With neither, `woora` and `woora.cmd` run `.build/bin/woora` (`woora.exe`) if it is there: the build for one system that each release carries, which needs nothing else.
 
 ## 6. Not in v1
 

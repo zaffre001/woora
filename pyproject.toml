@@ -1,0 +1,20 @@
+# The ComfyUI nodes in comfyui/, for the Comfy Registry and ComfyUI-Manager. Nothing else in woora is Python.
+# The version is woora's: .github/workflows/release.yml publishes the nodes with each release.
+[project]
+name = "woora"
+version = "0.3.0"
+description = "Turn a finished illustration into a rigged 2D character: See-through's parts to a layered PSD, a rig with hair physics, blinking, gaze, head turns and an idle loop, and a video of it. The rig plays in Unity, Godot and the browser."
+license = { file = "LICENSE" }
+dependencies = ["opencv-python"]
+classifiers = ["Operating System :: OS Independent"]
+
+[project.urls]
+Homepage = "https://zaffre001.github.io/woora/"
+Repository = "https://github.com/zaffre001/woora"
+Documentation = "https://github.com/zaffre001/woora/blob/main/comfyui/README.md"
+Issues = "https://github.com/zaffre001/woora/issues"
+
+[tool.comfy]
+PublisherId = "zaffre001"
+DisplayName = "Woora"
+Banner = "https://raw.githubusercontent.com/zaffre001/woora/main/docs/og/woora.png"

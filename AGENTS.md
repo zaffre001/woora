@@ -16,7 +16,9 @@ woora rigs and animates layered 2D characters from a text file and plays them in
 | `godot/` | the Godot extension (`src/`, built with `build.sh` by NativeAOT), the addon and its test project |
 | `cli/` | the commands and the headless renderer |
 | `tests/` | small rigs whose answers are known |
-| `comfyui/` | ComfyUI nodes: See-through's parts to a layered PSD (`parts.py`, `layers.py`, `psd.py`), a PSD to a rig by its layer names (`rigger.py`), and a video. Python; they run the `woora` of this clone |
+| `comfyui/` | ComfyUI nodes: See-through's parts to a layered PSD (`parts.py`, `layers.py`, `psd.py`), a PSD to a rig by its layer names (`rigger.py`), and a video. Python; they run the `woora` of this clone, or fetch the release's build of it when nothing can build it |
+| `__init__.py`, `pyproject.toml`, `requirements.txt`, `.comfyignore` | the nodes as ComfyUI-Manager and the Comfy Registry install them: the whole repository in `custom_nodes`, less what `.comfyignore` leaves out |
+| `.github/workflows/release.yml` | on each release: builds `woora` for each system ahead of time (NativeAOT) and attaches it, then publishes the nodes to the Comfy Registry |
 | `danmu/`, `examples/` | example rigs |
 | `woora`, `woora.cmd` | build when a source changed, then run. `woora.cmd` is for cmd and PowerShell |
 | `cli/woora.csproj`, `tests/tests.csproj`, `Directory.Build.props` | the build with the .NET SDK. Without one, `woora` uses the compiler inside Unity |

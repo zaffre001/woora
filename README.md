@@ -80,6 +80,7 @@ All but one of these come from one generated figure and one file, [examples/clau
 ## Requirements
 
 - Linux, macOS or Windows with the [.NET SDK](https://dotnet.microsoft.com/download), 8 or newer. `woora` builds itself the first time and downloads nothing. On a Mac without the SDK it uses the compiler inside Unity instead.
+- Or, without either, the `woora` built for your system that comes with each [release](https://github.com/zaffre001/woora/releases) (Linux x64, Windows x64, macOS on Apple silicon or Intel). Run it as it is, or put it in `.build/bin` of the clone for `./woora` to use.
 - `ffmpeg`, only for writing videos.
 - Unity, only to play rigs in a game. Tested with Unity 6000.2; the package asks for 2021.3 or newer, but older versions have not been tested.
 
@@ -181,7 +182,7 @@ In the demo that follows your face, the video stays in the page. The face tracke
 
 ## In ComfyUI
 
-Nodes that rig a finished illustration without an agent. [See-through](https://github.com/jtydhr88/ComfyUI-See-through) splits the picture into parts, and the nodes save them as a layered PSD, write a starting rig with hair physics, blinking, gaze, head turns and an idle loop, check it and draw a video of it. A PSD you already have can go straight to the rig. See [comfyui/README.md](comfyui/README.md).
+Nodes that rig a finished illustration without an agent. [See-through](https://github.com/jtydhr88/ComfyUI-See-through) splits the picture into parts, and the nodes save them as a layered PSD, write a starting rig with hair physics, blinking, gaze, head turns and an idle loop, check it and draw a video of it. A PSD you already have can go straight to the rig. Install it from ComfyUI-Manager with the Git URL of this repository; no .NET SDK is needed. See [comfyui/README.md](comfyui/README.md).
 
 ## For VTubers
 
