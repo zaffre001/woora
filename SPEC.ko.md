@@ -1086,6 +1086,7 @@ const link = receive({ follower, onstate, onmodel })               // OBS 안의
 | `woora convert hero.json -o 폴더` | Spine에서 내보낸 파일을 리그로 바꾼다. 폴더를 주면 안의 것을 한꺼번에 바꾸고, 캐릭터마다 폴더를 따로 만든다(아래) |
 | `woora review rig.json` | `check`, `range`, `sheet`, `trace`, `shake`를 한 번에 한다. 보고서 하나와 그림 한 장이 나온다 |
 | `woora diff 이전.json 이후.json` | 고친 뒤 모양이나 움직임이 달라진 것과 그대로인 것을 알려 준다 |
+| `woora match rig.json 원본.png` | 기본 자세의 캐릭터가 원본 그림과 다른 곳을 알려 준다(아래) |
 | `woora check rig.json` | 형식 오류와 리깅 문제를 JSON으로 알려 준다 |
 | `woora info rig.json` | 이름, 채널, 범위를 요약한다 |
 | `woora view rig.json --set head.turn=12 --show bones,grid` | 자세 한 장을 그린다 |
@@ -1139,6 +1140,15 @@ const link = receive({ follower, onstate, onmodel })               // OBS 안의
 - 레이어는 0.05px, 픽셀은 255단계 중 3단계부터 다르다고 본다. 24개 순간 사이에서만 생기는 일은 놓칠 수 있다
 
 한쪽 리그 옆에 그림이 없으면 다른 쪽 그림을 쓴다. 그래서 고치기 전 리그는 파일 하나면 된다. `git show HEAD:hero/rig.json > before.json` 다음에 `woora diff before.json hero/rig.json`을 쓴다.
+
+`match`는 기본 자세의 캐릭터를, 또는 `--set`과 `--wear`를 준 모습을 캔버스 크기로 그려 원본 그림(8비트 PNG)과 비교한다. 사람이나 모델이 일러스트에서 레이어를 나눈 뒤에 쓴다. 크기가 다른 그림은 맞춰 늘이거나 줄이지만(`fitted`), 캔버스와 같은 부분을 담고 있어야 한다. 보고서에는 원본과 255단계 중 12단계 안으로 같은 픽셀의 비율 `like`와, 다른 곳 `places`가 큰 것부터 나온다. 곳마다 상자, 그림에서 차지하는 비율, 그 자리 맨 앞의 레이어가 있다.
+
+- `blurred`: 세밀함이 원본의 0.6배보다 적다. `busy`: 1.7배보다 많다. 원본에 없는 선이 생긴 경우다
+- `darker`, `lighter`, `other colour`: 평균 색이 10단계보다 많이 다르다
+- `different`: 전체 색과 세밀함은 맞지만 픽셀이 다르다. 부품이 다른 자리에 있는 경우다
+- `missing`, `extra`: 구멍과, 원본 밖으로 나간 부분. 배경이 없는 원본에서만 나온다. 배경이 있으면 캐릭터 안쪽만 비교한다
+
+그림에는 원본, 캐릭터, 다른 곳을 색으로 칠한 것이 나오고, 가장 큰 네 곳이 확대되어 이어진다. 캔버스의 64분의 1 크기 칸으로 찾으므로 그보다 훨씬 작은 흠은 놓칠 수 있다. 얼굴 뒤의 머리카락처럼 원본에서 가려진 곳은 비교할 수 없다.
 
 `shake`는 멈춘 자세에서 세 가지를 해 본다. `step`은 옆으로 빠르게 한 걸음, `hop`은 뛰었다가 착지, `tilt`는 발을 중심으로 15도 기울였다 되돌리기다. `--clip`을 주면 동작 중에 한다. 그림에서 카메라는 캐릭터를 따라가되 기울지는 않는다. 사슬과 `spring`이 있는 보조 관절마다 나오는 값은 다음과 같다.
 

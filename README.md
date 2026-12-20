@@ -24,13 +24,14 @@ There is no editor for people. The same C# core draws on the command line and pl
 - **Layers that can be cut while they move.** A stroke cuts the mesh, the edge gets its outline, the lock falls down, and the rest swings on. Cuts can be undone. [Try it](https://zaffre001.github.io/woora/demo/cut/).
 - **Layers that can be taken by the hand.** A lock of hair bends under a finger, swings back when it is let go, or stays as it was left. [Try it](https://zaffre001.github.io/woora/demo/bend/).
 - **Layers that can be welded.** A ribbon stays on the hair it was put on, however it swings, and a lock that was cut off can be picked up and put on again. [Try it](https://zaffre001.github.io/woora/demo/cut/).
+- **Figures that feel alive.** A small script sets the controls: she looks about, breathes, blinks and smiles without a loop, and answers when her head is stroked, her cheek poked or her hair pulled. Hair and clothes follow by themselves. [Try it](https://zaffre001.github.io/woora/demo/alive/).
 - **Mouths that open and shut as drawn.** The lips bend between two lines and keep their thickness, and the tongue is uncovered, not squashed.
 - **Grids in grids, and keys for colours.** Lattices bend an area and can sit in one another. Keys move, turn, scale, slant and tint any layer, with the easings of tween libraries.
 - **Paths, holes and clothes from another file.** Bones follow a curve, a layer can be cut away where another one is, and a game can load a new outfit from a file of its own while the figure plays.
 - **Plays in the browser.** The same core as WebAssembly, about 1 MB to download, drawn with WebGL 2. The demo follows your face with the webcam.
 - **Ready for a game.** Play clips on top of each other, hear events, change the drawing order, ask what was hit and attach things to a hand.
 - **Deterministic.** Physics runs at a fixed 120 Hz; the same input gives the same output.
-- **Made for an agent's loop.** `review` checks, draws and measures a whole rig in one call, in about half a second for the figure above on an 18-core Mac. `diff` tells exactly what an edit changed.
+- **Made for an agent's loop.** `review` checks, draws and measures a whole rig in one call, in about half a second for the figure above on an 18-core Mac. `diff` tells exactly what an edit changed, and `match` where the figure is not like the picture it was made from.
 - **Errors meant to be acted on.** Each names its place in the file, the reason and similar names.
 
 <img src="docs/bear.gif" width="280" alt="A bear folding its arms; the elbows stay thick"> <img src="docs/walker.gif" width="200" alt="A figure walking on the spot, its legs driven by IK">
@@ -106,6 +107,7 @@ With any other agent, clone this repository and point the agent at [AGENTS.md](A
 git clone https://github.com/zaffre001/woora && cd woora
 ./woora review examples/bear/rig.json -o review.png    # every control, clip and shake in one report and one picture
 ./woora diff before.json after.json -o diff.png        # what an edit changed, and what it left alone
+./woora match hero/rig.json hero.png -o match.png      # where the figure is not like the picture it was made from
 ./woora view danmu/rig.json --set head.turn=12 --show bones -o view.png
 ```
 

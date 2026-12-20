@@ -1,0 +1,38 @@
+<!DOCTYPE html>
+<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>She is alive | woora</title>
+<meta name="description" content="A 2D character that looks about, breathes, blinks and smiles by herself, and answers when you stroke her head, poke her cheek or pull her hair. Live in the browser, with woora.">
+<link rel="canonical" href="https://zaffre001.github.io/woora/demo/alive/">
+<style>
+  :root { color-scheme: dark; --bg: #16161a; --head: #fffffe; --fg: #94a1b2; --line: #72757e } * { box-sizing: border-box }
+  body { margin: 0; height: 100dvh; display: grid; grid-template-rows: 1fr auto; background: var(--bg); color: var(--fg); font: 15px/1.45 system-ui, sans-serif } main { position: relative; min-height: 0; background: #f4efe6 }
+  canvas { position: absolute; inset: 0; width: 100%; height: 100%; touch-action: none } canvas.near { cursor: grab } canvas.held { cursor: grabbing }
+  footer { display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: center; min-height: 68px; padding: 12px 16px } p { margin: 0 auto 0 0 } a { color: var(--head) }
+</style>
+<main><canvas aria-label="the figure"></canvas></main>
+<footer><p id="note" role="status">Loading…</p><a href="../">More of woora</a></footer>
+<script type="module">
+  import { load } from '../../woora.js'
+  import { Alive } from './alive.js'
+  const $ = q => document.querySelector(q), HAIR = ['hair front', 'hair side R', 'hair side L', 'hair back', 'ribbon']
+  try {
+    const canvas = $('canvas'), f = window.figure = await load(canvas, { rig: 'rig.json', atlas: 'atlas.json', auto: false })
+    // fills the page at any shape: the picture is cut off straight above her head, and at its sides further down
+    const frame = () => { const wide = canvas.clientWidth / canvas.clientHeight, high = Math.min(1150, Math.max(850, 760 / wide)); f.crop = [632 - high * wide / 2, 0, high * wide, high] }; new ResizeObserver(frame).observe(canvas); frame()
+    const still = matchMedia('(prefers-reduced-motion: reduce)'), alive = window.alive = new Alive(f, { calm: still.matches ? 0 : 1 }); still.onchange = () => { alive.calm = still.matches ? 0 : 1 }
+    const tell = text => { if ($('#note').textContent !== text) $('#note').textContent = text }, hands = new Map(), on = e => f.hit(e.clientX, e.clientY), hair = e => { const [x, y] = f.place(e.clientX, e.clientY); return HAIR.some(n => f.covers(n, x, y)) }
+    canvas.onpointerdown = e => {
+      const at = f.place(e.clientX, e.clientY), area = on(e); alive.see(...at); let did = null
+      if (area === 'crown') { did = { kind: 'rub' }; alive.rub(at[0]); tell('She likes that.') }
+      else if (area === 'face') { did = { kind: 'poke' }; alive.poke(at[0]); tell('Hey!') }
+      else if (hair(e)) { const hand = f.grab(HAIR, e.clientX, e.clientY); if (hand) { did = { kind: 'pull', hand }; alive.hold(at); tell('That is her hair.') } }
+      if (did) { canvas.setPointerCapture(e.pointerId); hands.set(e.pointerId, did); canvas.classList.add('held') }
+    }
+    canvas.onpointermove = e => {
+      const at = f.place(e.clientX, e.clientY), did = hands.get(e.pointerId); alive.see(...at)
+      if (did?.kind === 'pull') { f.drag(did.hand, e.clientX, e.clientY); alive.hold(at) } else if (did?.kind === 'rub' && on(e) === 'crown') alive.rub(at[0]); else if (!did) canvas.classList.toggle('near', on(e) !== null || hair(e))
+    }
+    canvas.onpointerup = canvas.onpointercancel = e => { const did = hands.get(e.pointerId); if (!did) return; if (did.kind === 'pull') { f.drop(did.hand); alive.hold(null); tell('And back it swings.') } hands.delete(e.pointerId); canvas.classList.toggle('held', hands.size > 0) }
+    alive.step(0); f.settle(); let last; const tick = now => { const s = last === undefined ? 0 : Math.min(0.1, (now - last) / 1000); last = now; alive.step(s); f.frame(s); requestAnimationFrame(tick) }; requestAnimationFrame(tick)
+    tell('Stroke her head, poke her cheek or pull her hair.')
+  } catch (e) { $('#note').textContent = 'Could not start: ' + e.message; console.error(e) }
+</script></html>

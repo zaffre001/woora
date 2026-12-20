@@ -93,7 +93,7 @@ namespace Woora.Tests
             Ok("a layer may share a bone's name", Load(Bones + ",\"layers\":[{\"name\":\"a\",\"at\":[0,0],\"bind\":\"a\"}]").Ok);
             Ok("bad JSON names the line", Rig.Load("{\n \"woora\": 1\n \"canvas\": 2 }", null).Issues[0].Message.Contains("line 3"));
             IkTests(); HelperTests(); PhysicsTests(); SkinTests(); AtlasTests(); ShakeTests();
-            OutfitTests(); MeshTests(); SpineTests(); PlayTests(); EaseTests(); OrderTests(); AreaTests(); WearTests(); StretchTests(); ShapeTests(); FormTests(); FormSwingTests(); FaceTests(); OpeningTests(); LatticeTests(); MotionTests(); HairTests(); TogetherTests(); DiffTests(); BlendTests(); PathTests(); OutsideTests(); TuckTests(); CutTests(); GrabTests(); WeldTests();
+            OutfitTests(); MeshTests(); SpineTests(); PlayTests(); EaseTests(); OrderTests(); AreaTests(); WearTests(); StretchTests(); ShapeTests(); FormTests(); FormSwingTests(); FaceTests(); OpeningTests(); LatticeTests(); MotionTests(); HairTests(); TogetherTests(); DiffTests(); MatchTests(); BlendTests(); PathTests(); OutsideTests(); TuckTests(); CutTests(); GrabTests(); WeldTests();
             FollowTests(); LipSyncTests(); TrackerTests();
             Console.WriteLine($"{passed} passed, {failed} failed"); return failed == 0 ? 0 : 1;
         }
