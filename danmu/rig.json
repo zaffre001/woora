@@ -95,7 +95,7 @@
         "tieL_2": [712, 780, 60, 80], "tieL_3": [738, 885, 60, 90] } }, "mesh": 22 },
     { "name": "face", "image": "face.png", "at": [413, 166], "bind": "head" },
     { "name": "nose", "image": "nose.png", "at": [621, 438], "bind": "head", "depth": 22 },
-    { "name": "mouth", "image": "mouth.png", "at": [620, 503], "bind": "head", "depth": 6 },
+    { "name": "mouth", "image": "mouth.png", "at": [620, 503], "bind": "head", "depth": 6, "mesh": 4 },
     { "name": "ear R", "image": "ear_R.png", "at": [412, 399], "bind": "head" },
     { "name": "ear L", "image": "ear_L.png", "at": [805, 331], "bind": "head" },
 
@@ -137,6 +137,18 @@
     }
   },
 
+  // 미소. 입꼬리가 올라간다
+  "shapes": {
+    "smile": { "layers": ["mouth"], "points": [[622, 513, -4, -6], [637, 522, -2, -1], [652, 526, 0, 2], [668, 518, 3, -1], [685, 505, 6, -7]], "radius": 40 }
+  },
+
+  // 웃으면 볼이 아래 눈꺼풀을 밀어 올린다. 눈을 감으면 풀려서 위 속눈썹 밖으로 나오지 않는다
+  "forms": {
+    "cheeks": { "by": ["happy", "blink"], "layers": ["eyewhite R", "lash lower R", "eyewhite L", "lash lower L"],
+                "points": { "R1": [482, 428], "R2": [510, 442], "R3": [536, 446], "R4": [562, 438], "R5": [587, 427], "R6": [482, 396], "R7": [536, 396], "R8": [587, 396], "L1": [689, 392], "L2": [708, 402], "L3": [738, 404], "L4": [766, 397], "L5": [791, 384], "L6": [689, 360], "L7": [738, 360], "L8": [791, 360] }, "radius": 34,
+                "keys": [{ "at": [1, 0], "move": { "R2": [0, -4], "R3": [0, -5], "R4": [0, -4], "L2": [0, -4], "L3": [0, -5], "L4": [0, -4] } }, { "at": [0, 1], "move": {} }, { "at": [1, 1], "move": {} }] }
+  },
+
   "controls": {
     "blink":  { "range": [0, 1], "drive": { "lidR": 1, "lidL": 1, "browR.y": 4, "browL.y": 4 } },
     "lookX":  { "range": [-1, 1], "drive": { "irisR.x": 5, "irisL.x": 5 } },
@@ -145,7 +157,14 @@
     "shrug":  { "range": [0, 1], "drive": { "shoulderR.y": -24, "shoulderL.y": -24, "shoulderR.rot": 3, "shoulderL.rot": -3 } },
     "headTurn": { "range": [-12, 12], "drive": { "head.turn": 1, "neck.rot": 0.08 } },
     "headNod":  { "range": [-8, 8], "drive": { "head.nod": 1 } },
-    "headTilt": { "range": [-8, 8], "drive": { "head.rot": 0.65, "neck.rot": 0.35 } }
+    "headTilt": { "range": [-8, 8], "drive": { "head.rot": 0.65, "neck.rot": 0.35 } },
+    "happy":    { "range": [0, 1], "drive": { "smile": 1, "browR.y": -4, "browL.y": -4 } }
+  },
+
+  // 만질 수 있는 곳: web/demo/alive. 겹치면 뒤에 적은 것이 위다
+  "areas": {
+    "crown": { "bind": "head", "ellipse": [615, 200, 270, 190] },
+    "face":  { "bind": "head", "ellipse": [625, 455, 165, 135] }
   },
 
   "clips": {

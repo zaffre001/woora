@@ -13,7 +13,7 @@ The full format is in `SPEC.md` at the root of the repository. Read section 2 be
 ## The loop
 
 1. `woora import art.psd -o hero` (or a folder of PNGs) writes `hero/layers/*.png` and a starter `hero/rig.json`. PNGs that were cropped lose their place on the canvas: set each layer's `at` yourself. From a PSD, masks, opacity, clipping and hidden layers come along; read `lost` and `blendModesLost` in the report and tell the person what is missing. For a Spine export run `woora convert hero.json -o folder` instead, and read `lost` and `compared` before you edit; do not redraw its motion by hand.
-2. Look at the layers, and read joint positions off the picture in pixels. y grows downward.
+2. If you have the finished picture that the layers came from, run `woora match hero/rig.json original.png -o match.png`. Repair or ask about layers that are `blurred`, `missing` or of another colour before you rig: no rig hides them. Look at the layers, and read joint positions off the picture in pixels. y grows downward.
 3. Edit `rig.json`. Add one thing at a time: bones, then `bind`, then chains, warps, shapes, controls, forms and clips.
 4. `woora review hero/rig.json -o review.png` after an edit. One call checks the format, draws every control and clip in one picture, and measures clips and hair. Fix all errors, and read every warning.
 5. Before editing a rig that already works, copy it: `cp hero/rig.json before.json`. Afterwards `woora diff before.json hero/rig.json -o diff.png` tells which poses, clips, layers, events and areas changed and which did not. If something you did not mean to touch is under `changed`, fix it.
@@ -24,8 +24,18 @@ The full format is in `SPEC.md` at the root of the repository. Read section 2 be
    - `woora sheet hero/rig.json --clip idle -o sheet.png` for a clip
    - `woora trace ... --clip idle` for the path and speed of every point, and `woora shake ...` for all three shakes
 7. `woora video hero/rig.json --clip idle -o idle.mp4` (or `.gif`) to show the user.
+8. Let fresh eyes judge it before you say it is done (below).
 
 Results are JSON on stdout, and the exit code is not 0 on failure.
+
+## Fresh eyes
+
+Whoever built a figure sees what they meant to build. So if you can start an agent of your own, start one that knows nothing of this conversation, once, when you think the rig is done. Where you cannot, or the person does not want more agents, look yourself in the same way and say that nobody else did.
+
+- **Give it pictures only**: the original beside `woora view hero/rig.json -o rest.png`, close-ups of the eyes and the mouth made with `--crop`, and a few poses with `--set` or a `sheet` of the idle clip. No history, no numbers, no list of changes, and no hint of what might be wrong.
+- **Ask for this and no more**: its impression in one line, then 0 to 3 faults that anyone would notice at once, each with its place, or `none`, then `SHIP`, `MINOR` or `REJECT`. Tell it not to search for trifles: if the figure looks right, the answer is `none` and `SHIP`.
+- **Check a fault yourself before you fix it.** The judge can be wrong, and does not know what the person asked for.
+- **Fix and ask again at most twice**, each time with a new agent. After that tell the person what is left, and let them decide. Chasing pixels makes rigs worse.
 
 ## Rules that save time
 

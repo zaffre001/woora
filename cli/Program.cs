@@ -23,6 +23,8 @@ namespace Woora.Cli
   review <rig>  [--clip a,b]                       check, range, sheet, trace and shake in one go: one report, one
                                                    picture -> review.png
   diff   <before> <after>  [--clip a,b]            what looks or moves differently, and what does not -> diff.png
+  match  <rig> <original.png>                      the figure at rest beside the picture it was made from: where it lost
+                                                   detail, has another colour or a hole -> match.png
   check  <rig>                                     format errors and rigging problems
   info   <rig>                                     names, channels, ranges
   view   <rig>  [--set a=1,b=2] [--clip c --t s]   one pose            -> view.png
@@ -99,7 +101,8 @@ Shared options
                     case "pack": return PackCmd(pos[1]);
                     case "review": return Review(pos[1]);
                     case "diff": if (pos.Count < 3) throw new Fail("diff needs two rigs: the one before and the one after"); return Diff(pos[1], pos[2]);
-                    default: throw new Fail($"unknown command \"{pos[0]}\". {Names.Hint(pos[0], new[] { "import", "convert", "check", "info", "view", "range", "forms", "sheet", "trace", "shake", "video", "looks", "atlas", "pack", "review", "follow", "diff" })}");
+                    case "match": if (pos.Count < 3) throw new Fail("match needs a rig and the picture it was made from"); return MatchCmd(pos[1], pos[2]);
+                    default: throw new Fail($"unknown command \"{pos[0]}\". {Names.Hint(pos[0], new[] { "import", "convert", "check", "info", "view", "range", "forms", "sheet", "trace", "shake", "video", "looks", "atlas", "pack", "review", "follow", "diff", "match" })}");
                 }
             }
             catch (Exception e) when (e is Fail || e is ArgumentException || e is IOException || e is InvalidDataException || e is UnauthorizedAccessException) { Out(new { error = e.Message }); return 1; }

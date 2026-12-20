@@ -1084,6 +1084,7 @@ const link = receive({ follower, onstate, onmodel })               // the page i
 | `woora convert hero.json -o folder` | turns Spine exports into rigs, a file or everything in a folder at once. Each figure gets a folder of its own (below) |
 | `woora review rig.json` | `check`, `range`, `sheet`, `trace` and `shake` in one go: one report and one picture |
 | `woora diff before.json after.json` | tells what looks or moves differently after an edit, and what does not |
+| `woora match rig.json original.png` | tells where the figure at rest is not like the picture it was made from (below) |
 | `woora check rig.json` | reports format errors and rigging problems as JSON |
 | `woora info rig.json` | summarises names, channels and ranges |
 | `woora view rig.json --set head.turn=12 --show bones,grid` | draws one pose |
@@ -1139,6 +1140,15 @@ Commands that use a clip accept `--over wave,nod:add` for clips on lanes 1, 2 an
 - A layer counts as moved from 0.05 px, and a pixel as different from 3 steps of 255. Things that happen only between the 24 moments can be missed
 
 Pictures missing next to one rig are taken from the other, so the version before an edit can be a lone file: `git show HEAD:hero/rig.json > before.json`, then `woora diff before.json hero/rig.json`.
+
+`match` draws the figure at rest, or with `--set` and `--wear`, at the size of the canvas and compares it with the picture it was made from, an 8-bit PNG. Use it after layers were cut out of an illustration by a person or a model. A picture of another size is scaled (`fitted`), but it must show the same part as the canvas. The report gives `like`, the percent of the figure's pixels within 12 steps of 255 of the original, and the `places` that differ, largest first, each with its box, its share of the picture and the layers in front there:
+
+- `blurred`: less than 0.6 times the detail of the original. `busy`: more than 1.7 times, such as lines that are not in the original
+- `darker`, `lighter`, `other colour`: more than 10 steps off on average
+- `different`: pixels that differ while colour and detail agree on the whole, such as a part that is in another place
+- `missing`, `extra`: holes, and parts beyond the original. Only for an original without its background. Otherwise only what lies inside the figure is compared
+
+The picture shows the original, the figure and the places in colour, then the four largest close up. Places are found in squares of a 64th of the canvas, so a fault much smaller than that can be missed. What the original hides, such as the hair behind a face, cannot be compared.
 
 `shake` tries three things from a resting pose. `step` is a quick step sideways, `hop` a jump and landing, and `tilt` a lean of 15 degrees about the feet and back. With `--clip` it does them during the clip. In the picture the camera follows the figure but does not tilt. For each chain and each helper with a `spring` it gives:
 
