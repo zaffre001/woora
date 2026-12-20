@@ -60,6 +60,23 @@ namespace Woora.Godot
             Add("playing", VT.String, (p, a) => p.Skel.PlayingOn((int)a[0].Int), new[] { ("lane", VT.Int) }, 0);
             Add("set_control", VT.Nil, (p, a) => { p.Control(a[0].Text, a[1]); return default; }, new[] { ("name", VT.String), ("value", VT.Nil) });
             Add("wear", VT.Nil, (p, a) => { p.Skel.Wear(a[0].Text, Or(a[1])); return default; }, new[] { ("group", VT.String), ("option", VT.String) }, "");
+            Add("tuck", VT.Nil, (p, a) => { p.Skel.Tuck(a[0].Text, a[1].Bool); return default; }, new[] { ("group", VT.String), ("into", VT.Bool) }, true);
+            Add("tuck_as_worn", VT.Nil, (p, a) => { p.Skel.Tuck(a[0].Text, null); return default; }, new[] { ("group", VT.String) });
+            Add("tucked", VT.Bool, (p, a) => p.Skel.Tucked(a[0].Text), new[] { ("group", VT.String) });
+            Add("grab", VT.Int, (p, a) => { var at = p.ToCanvas(a[1].Vector2); return p.Skel.Grab(Or(a[0])?.Split(',').Select(n => n.Trim()).ToArray(), at.X, at.Y, a[2].Float); }, new[] { ("layers", VT.String), ("global_place", VT.Vector2), ("radius", VT.Float) }, 0.0);
+            Add("drag", VT.Bool, (p, a) => { var at = p.ToCanvas(a[1].Vector2); return p.Skel.Drag((int)a[0].Int, at.X, at.Y); }, new[] { ("hand", VT.Int), ("global_place", VT.Vector2) });
+            Add("drop", VT.Bool, (p, a) => p.Skel.Drop((int)a[0].Int, a[1].Bool), new[] { ("hand", VT.Int), ("keep", VT.Bool) }, false);
+            Add("unbend", VT.Bool, (p, a) => p.Skel.Unbend(a[0].Bool), new[] { ("all", VT.Bool) }, false);
+            Add("pick", VT.Int, (p, a) => { var at = p.ToCanvas(a[0].Vector2); return p.Skel.Pick(at.X, at.Y); }, new[] { ("global_place", VT.Vector2) });
+            Add("turn", VT.Bool, (p, a) => p.Skel.Turn((int)a[0].Int, a[1].Float), new[] { ("hand", VT.Int), ("degrees", VT.Float) });
+            Add("weld", VT.Bool, (p, a) => { var seam = p.Canvas(a[3]); return p.Skel.Weld(a[0].Text, a[1].Text, a[2].Float, seam.Length == 0 ? null : seam); }, new[] { ("layer", VT.String), ("onto", VT.String), ("fade", VT.Float), ("seam", VT.Vector2s) }, 0.0, new Packed(VT.Vector2s, 0).Value);
+            Add("weld_piece", VT.Bool, (p, a) => p.Skel.Weld((int)a[0].Int, a[1].Text == "" ? null : Array.ConvertAll(a[1].Text.Split(','), n => n.Trim())), new[] { ("hand", VT.Int), ("onto", VT.String) }, "");
+            Add("unweld", VT.Bool, (p, a) => a[0].Text == "" ? p.Skel.Unweld() : p.Skel.Unweld(a[0].Text), new[] { ("layer", VT.String) }, "");
+            Add("cut", VT.Int, (p, a) => p.CutAlong(a[0].Text, a[1]), new[] { ("layers", VT.String), ("global_places", VT.Vector2s) });
+            Add("uncut", VT.Bool, (p, a) => p.Skel.Uncut(), none);
+            Add("mend", VT.Nil, (p, a) => { p.Skel.Mend(Or(a[0])); return default; }, new[] { ("layer", VT.String) }, "");
+            Add("sweep", VT.Nil, (p, a) => { p.Skel.Sweep(); return default; }, none);
+            Add("pieces", VT.Int, (p, a) => p.Skel.Pieces, none);
             Add("worn", VT.String, (p, a) => p.Skel.Worn(a[0].Text), new[] { ("group", VT.String) });
             Add("add_outfit", VT.String, (p, a) => p.AddOutfit(a[0].Text, a[1].Text), new[] { ("path", VT.String), ("atlas", VT.String) }, "");
             Add("remove_outfit", VT.Bool, (p, a) => p.RemoveOutfit(a[0].Text), new[] { ("name", VT.String) });
@@ -171,6 +188,14 @@ namespace Woora.Godot
         }
 
         Vec2 ToCanvas(Vec2 global) { var m = Place(); var p = m.Back(global.X - m.Ox, global.Y - m.Oy); var r = Skel.Rig; return new Vec2(p.X + r.Width * 0.5f, p.Y + r.Height); }
+        /// <summary>Cuts layers, with commas between their names, along a PackedVector2Array of global places.</summary>
+        int CutAlong(string layers, in Variant places) => Skel.Cut(Array.ConvertAll(layers.Split(','), n => n.Trim()), Canvas(places));
+        float[] Canvas(in Variant places)
+        {
+            using var bytes = Gd.Call(places, "to_byte_array"); using var size = Gd.Call(places, "size"); var p = new float[2 * size.Int];
+            for (int i = 0; i < size.Int; i++) { using var x = Gd.Call(bytes, "decode_float", 8 * i); using var y = Gd.Call(bytes, "decode_float", 8 * i + 4); var at = ToCanvas(new Vec2(x.Float, y.Float)); p[2 * i] = at.X; p[2 * i + 1] = at.Y; }
+            return p;
+        }
         Xform Point(string name)
         {
             Skel.Point(name, out float x, out float y, out float degrees); float a = degrees * (MathF.PI / 180), c = MathF.Cos(a), s = MathF.Sin(a);
@@ -194,7 +219,7 @@ namespace Woora.Godot
         const long CustomFormat = 7L << 13 | 7L << 16 | 1L << 26; // both four floats, since the Compatibility renderer reads only the first of four bytes; and made to be updated
 
         Variant server; readonly List<Variant> pages = new List<Variant>(); readonly List<Rid> pageRids = new List<Rid>(); readonly Dictionary<(Mix, int), Rid> materials = new Dictionary<(Mix, int), Rid>();
-        readonly List<Sheet> sheets = new List<Sheet>(); readonly List<Run> runs = new List<Run>(); bool[] shown; bool arranged; int orderSeen; long filter; Rid parent;
+        readonly List<Sheet> sheets = new List<Sheet>(); readonly List<Run> runs = new List<Run>(); bool[] shown; bool arranged; int orderSeen, meshSeen; long filter; Rid parent;
         float[] cut = new float[1024]; int cutCount; // corners of clipped layers: x, y, uv, uv of the clipping picture
 
         void LoadPages(Atlas of, string dir)
@@ -265,6 +290,7 @@ namespace Woora.Godot
 
         void Draw()
         {
+            if (meshSeen != skel.MeshVersion) { meshSeen = skel.MeshVersion; arranged = false; } // a layer was cut
             foreach (var l in skel.Rig.Layers) { bool on = l.Count > 0 && skel.Alpha(l) > 0 && (l.Clip < 0 || skel.Rig.Layers[l.Clip].Count > 0); if (on != shown[l.Index]) { shown[l.Index] = on; arranged = false; } }
             if (!arranged || orderSeen != skel.OrderVersion) Arrange();
             for (int i = 0; i < runs.Count; i++) Fill(runs[i], sheets[i]);

@@ -47,7 +47,7 @@ namespace Woora
         {
             if (!Ok) throw new InvalidOperationException("the rig has errors:\n" + string.Join("\n", Issues));
             var r = new Rig { text = text, cut = cut, known = Layers.ToDictionary(l => l.Name), bringer = new Dictionary<string, Part>() };
-            var doc = (JObj)Json.Parse(text); bool whole = true; foreach (var p in all) whole &= r.Join(doc, p);
+            var doc = (JObj)Json.Parse(text); r.fine = Gathered(doc); bool whole = true; foreach (var p in all) whole &= r.Join(doc, p);
             if (whole) r.Read(new Node(doc, "", r.Issues), null); return r;
         }
 
@@ -88,6 +88,7 @@ namespace Woora
             if (name == null) { if (!at.Exists) at.Error("name is required", "the game takes the outfit off again by its name"); return false; }
             if (name.Length == 0 || name.IndexOfAny(new[] { '.', ':', '/', '\\' }) >= 0) { at.Error($"name \"{name}\" must not be empty or contain a dot, a colon or a slash"); return false; }
             p.Name = name; if (Array.Exists(parts, o => o.Name == name)) { at.Error($"an outfit named \"{name}\" is loaded already", "take it off before loading it again"); return false; }
+            var gathered = Gathered(root.V); foreach (var l in root["layers"].IsArr ? root["layers"].Items() : new List<Node>()) if (l["name"].V is string cloth && gathered.Contains(cloth) && !known.ContainsKey(cloth)) fine.Add(cloth); // the mesh of what is there stays
             parts = parts.Append(p).ToArray(); string front = name + ": "; root["images"].Str(); root["notes"].Str();
             void Put(JObj to, string key, Node n, string place) { to.Keys.Add(key); to.Map[key] = new Placed { V = n.V, Path = front + n.Path }; Origins[place] = name; }
 
@@ -155,7 +156,7 @@ namespace Woora
             if (known.TryGetValue(l.Name, out var was))
             {
                 Woora.Cell.Read(n, l.Image); l.Image = was.Image; l.File = was.File; l.Cell = was.Cell;
-                return new AlphaImage { W = was.W, H = was.H, GridX = was.GridX, GridY = was.GridY, Filled = was.Filled };
+                return new AlphaImage { W = was.W, H = was.H, GridX = was.GridX, GridY = was.GridY, Filled = was.Filled, Solid = was.Solid };
             }
             bool own = cut; cut = p.Cut;
             try { return Picture(l, n, i => p.Images(i, l.Name)); }
@@ -169,11 +170,11 @@ namespace Woora
         {
             var r = new Rig { cut = cut }; object v; try { v = Json.Parse(outfit); } catch (FormatException e) { r.Issues.Add(new Issue { Level = "error", Path = "", Message = "not valid JSON: " + e.Message }); return r; }
             var root = new Node(v, "", r.Issues); if (root["wooraOutfit"].Num(0) != 1) { root["wooraOutfit"].Error("this is not an outfit file", "an outfit file starts with \"wooraOutfit\": 1"); return r; }
-            JObj Obj(params (string, object)[] all) { var o = new JObj(); foreach (var (k, x) in all) { o.Keys.Add(k); o.Map[k] = x; } return o; } object Point(double x, double y) => new List<object> { x, y };
+            r.fine = Gathered(v); JObj Obj(params (string, object)[] all) { var o = new JObj(); foreach (var (k, x) in all) { o.Keys.Add(k); o.Map[k] = x; } return o; } object Point(double x, double y) => new List<object> { x, y };
             var names = root["layers"].Items().Select(l => l["name"].V as string).ToList(); var layers = new List<object>();
             foreach (var l in root["layers"].Items())
             {
-                var o = Obj(("bind", "all"), ("at", Point(0, 0))); foreach (var k in new[] { "name", "image", "mesh", "grid", "cell" }) if (l[k].Exists) { o.Keys.Add(k); o.Map[k] = l[k].V; }
+                var o = Obj(("bind", "all"), ("at", Point(0, 0))); foreach (var k in new[] { "name", "image", "mesh", "grid", "cell", "cut" }) if (l[k].Exists) { o.Keys.Add(k); o.Map[k] = l[k].V; }
                 if (Named(l["clip"].IsObj ? new Node(((JObj)l["clip"].V).Map.Values.FirstOrDefault(), "", r.Issues) : l["clip"]).Any(c => names.Contains(c.name))) { o.Keys.Add("clip"); o.Map["clip"] = l["clip"].V; } // the two go on one page
                 layers.Add(o);
             }

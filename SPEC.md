@@ -97,7 +97,8 @@ The bones are named `lockR_1` to `lockR_5`. Bend one link with `lockR_2.rot`. Th
   "mesh": 24,                    // grid spacing (px). Automatic when left out
   "clip": "eyewhite R",          // shown only inside this layer's alpha. { "outside": "hat" }: only where that layer is not
   "blend": "multiply",           // how it mixes with what is below: normal (default), multiply, add or screen
-  "hidden": false }             // true: another drawing of a part, not seen until its .alpha is 1. Default false
+  "hidden": false,               // true: another drawing of a part, not seen until its .alpha is 1. Default false
+  "cut": { "ink": [840, 432] } }  // for a game that cuts it (2.20)
 ```
 
 - **bind** has four forms.
@@ -352,6 +353,35 @@ Moves layers in front of or behind others during a clip, as when an arm goes beh
   - A helper that follows a bone that is off, or an IK whose target is off, sees a bone that rests on its parent.
 - When switched on, chains and soft masses start at rest in the pose, wind and gravity of that moment. They begin to feel the parent's motion over 0.1 s, so they do not jump even during a fast move. If switching on or off moves other bones, the chains hanging from them are carried along without feeling it.
 - What `Wear` changes shows in the pose from the next `Update`. `Update(0)` changes the pose without moving time.
+
+#### 2.8.1 tuck, waist: a top inside the trousers or over them
+
+```jsonc
+"skins": {
+  "bottom": { "default": null, "options": {
+    "jeans": { "show": ["jeans", "belt"], "waist": [[178, 394], [240, 397], [302, 394]] }        // the upper edge of the waistband
+  } },
+  "top": { "default": null, "options": {
+    "shirt": { "show": ["shirt", "print", "sleeves"], "tuck": ["shirt", "print"] }               // these layers go into it
+  } }
+}
+```
+
+What is put on later goes over what was there. Put on the jeans and then the shirt, and the shirt hangs over them. Put on the shirt and then the jeans, and they take it in. Nothing has to be drawn or written for the pairs: every `tuck` fits every `waist` of another group.
+
+- **waist** is a line of two or more places from the left end of the waistband to the right end, or `{ "line": [...], "layers": ["jeans"] }`. `layers` are those that cover what goes in; left out, all that the option shows. Name them if the option also shows something behind the body.
+- **tuck** is a list of layers that the option shows, or `{ "layers": [...], "puff": 6, "rise": 70 }`. List everything that is on the cloth, such as a print. Leave out sleeves, which must be layers of their own.
+- Tucked in, those layers are drawn right behind the waist, and right in front of it when they hang over. Nothing else changes places, so put the layers of tops and bottoms next to each other in `layers`. An `order` key of a clip (2.6.3) is applied first.
+- The picture is gathered at the waist. What is below the line is pressed into a short strip behind the waistband. What is wider than the line is brought in over `rise` px above it (default 0.6 times the width of the waist), where the cloth bulges by `puff` px (default 0.05 times). The border of the picture moves as a whole, so an outline keeps its width. Over the waist the picture is as drawn.
+- Draw the trousers up to the waistband and the top down to its hem, also where they cover each other.
+- The chains that `tuck` layers are bound to are off while these are inside, as with `with`. Another layer bound to the same chain stands still too.
+- Layers in `tuck` get a mesh of at most 8 px, unless `mesh` says otherwise.
+- With several waists at once the top goes behind all that were put on after it, and the last of them shapes it.
+- At the start nothing has been put on later, so it is as the layers lie: behind the waist is in. Wearing what is worn already changes nothing; take it off first.
+- `Tuck("top", true)` puts the top in, and `false` takes it out, whatever was put on first. This holds also for other clothes of that group until `Tuck("top", null)`. `Tucked("top")` tells how it is. Both show at once, like `Wear`.
+- `check` warns about a top that still shows below the line, about layers that lie between the two in the drawing order, and about a `tuck` or a `waist` that has no counterpart.
+
+[examples/closet](examples/closet/rig.json) has two tops and two bottoms: `woora looks examples/closet/rig.json`.
 
 ### 2.9 helpers: joints that move by themselves
 
@@ -775,6 +805,54 @@ Clothes that come after the character, such as downloaded content or things from
 
 `examples/bear/party` is one for the bear: `woora view examples/bear/rig.json --with examples/bear/party/outfit.json`. How a game loads it is in section 4.
 
+### 2.20 cut: layers that a game cuts
+
+A game can cut any layer while it plays, such as hair under scissors: `Cut("hair front", x, y, x, y, ...)` in section 4. The mesh is cut along the stroke, as the layer is bent at that moment. Nothing has to be written for this. What `cut` adds to a layer is how the cut looks and which part stays.
+
+```jsonc
+{ "name": "hair front", "bind": { "base": "head", "chains": ["bangs"] }, ...,
+  "cut": { "ink": [840, 432], "width": 4, "root": [640, 120] } }   // places in canvas pixels. All may be left out
+```
+
+- **ink** is a place in the outline of this layer. A line of the colour found there goes along the cut, `width` px wide (default 5), as far as the picture reaches. Without `ink` the cut is bare, which suits pictures without an outline.
+- **root** is a place in the part that stays. Without it, the part that hangs nearest the first bones stays: with chains that is where the hair grows. Of parts that hang about as low, as in a layer on one bone, the larger one stays, so write `root` for a layer without chains.
+- A stroke that ends inside makes a slit, and strokes that meet cut through together. One that closes cuts a hole.
+- What comes off keeps the bend it had, falls to the lower edge of the canvas (or to `Floor`), lies down there, and stays until `Sweep()`. It is drawn at the place of its layer, and goes and fades with it. What stays moves on as before, with its physics, warps, shapes, forms and tucks.
+- Layers with `"clip": "hair front"` are cut along with it, and what comes off takes them along. Those cut by `outside` are not.
+- The stroke is taken in the pose of that moment. Collect the places while the finger moves and cut when it lifts: a stroke given in bits meets a figure that has moved on between them.
+- `Uncut()` takes back the last cut, up to 64 of them. `Mend()` makes a layer whole again and forgets its cuts. A cut belongs to the one figure and is not saved, and it stays when an outfit is loaded or taken off.
+- Right after a cut `Rig` and its layers are other objects, and `MeshVersion` has gone up.
+- `check` warns about an `ink` where the picture is not solid, and about a `root` outside of it. Pack the atlas again after adding `cut`.
+
+Try it: `woora view danmu/rig.json --cut "hair front,hair side R,hair side L:280,650,540,670" --after 0.3`
+
+### 2.21 Taking hold of a layer
+
+A player can take hold of any layer and bend it while it plays: `Grab`, `Drag` and `Drop` in section 4. Nothing is written for this in the rig.
+
+- **What a chain carries bends**: the links from the root to the hand turn as little as they must to keep the place under the hand, and the lock keeps its length, but for 12% when the hand is out of reach. What hangs below the hand goes on swinging. Other chains of the layer within the radius come along a little.
+- **Everything else gives way like rubber** within `radius` canvas pixels (an eighth of the canvas when left out), most under the hand, and at most 0.45 times the radius, so that nothing folds. A layer on one bone does not turn its bone: for an arm that follows a finger use `MoveTo` (2.7).
+- `Grab` takes the layer at a place of the canvas, or within 1.5% of the canvas from it, since a finger is wider than a lock of hair. It gives a number for the hand, or 0 when nothing is there. `null` takes what is in front. Give several names for things that belong together, such as a cheek and the blush on it. Layers clipped into them come along. Several hands can hold at once.
+- `Drop(hand)` lets it swing back. `Drop(hand, true)` keeps the bend: the chain has its place of rest there now, swings around it and moves with the figure. Curling, parting and pinning hair are made of this. `Unbend()` takes back the last kept bend, and `Unbend(true)` all. 64 are kept at most, after which the oldest goes back.
+- Bends belong to the one figure and are not saved. They stay when it is cut and when an outfit comes or goes. A hand whose layer goes, or is cut off under it, holds nothing any more, and `Drag` gives false. Pieces that have come off are picked up with `Pick` (2.22).
+
+Try it: `woora view danmu/rig.json --grab "hair side R,hair front:450,790,230,700"`
+
+### 2.22 Welding layers together
+
+`Weld` (section 4) joins two meshes while the figure plays: any layer onto any other, at the places where the two lie on one another at that moment. Nothing is written for this in the rig.
+
+- `Weld("ribbon", "hair back")`: from then on the first layer goes where the second one goes, with everything that is clipped into it. It moves and turns as one, and near the weld it bends with what is under it. Its own bones, physics, warps and forms go on as well. Welding moves nothing at first, whatever the pose.
+- `Weld("cuff", "hand", 40)`: with a **fade** only what lies up to 40 canvas pixels from the weld follows, and the rest stays with its own bones. This closes the seam between two parts that move by themselves.
+- A fourth argument, x, y pairs in canvas pixels, is a **seam**: only there the two are joined, at the nearest places within 5% of the canvas. Use it when they lie on one another over a wide area, such as hair on a face.
+- Layers that only nearly touch, up to 1.5% of the canvas, keep the gap they have. If they are further apart nothing is welded, and the answer is false.
+- A layer can be welded onto several, and another layer onto it, but never onto something that follows it.
+- **Pieces that were cut off** (2.20) are welded by hand: `Pick(x, y)` takes one up, `Drag` and `Turn` hold it, `Weld(hand, "hair front", "hair back")` fixes it to whichever of these it covers most of, or without names to the layer it was cut from. False when it lies on none, and the hand still holds it. `Drop(hand)` lets it fall. A welded piece is not swept and cannot be picked up; it is drawn at the place of the layer that it was cut from.
+- `Unweld()` undoes the last weld, `Unweld(true)` all, and `Unweld("ribbon")` those of one layer. A layer goes back to its place in 0.3 s, and a piece falls. `Uncut()` takes back a cut together with the welds of its pieces.
+- Only the drawn mesh follows: bones, areas and points of the welded layer stay with their own bones. Drawing order stays as it is, and the two remain two layers. Welds belong to the one figure and are not saved. They stay when an outfit comes or goes. If all the places of a weld are cut off the layer under it, what it held goes back, and a piece falls.
+
+Try it: `woora view danmu/rig.json --weld "ribbon:hair back" --grab "hair back:960,640,1180,560"`
+
 ## 3. Order of computation
 
 Each step (1/120 s) does the following.
@@ -813,6 +891,14 @@ skel.MoveTo("footR", x, y)                        // moves a bone's pivot to can
 skel.OutOfReach(ik)                               // pixels by which the target is out of reach. With stretch, what is missing even at full length
 skel.Lengthened(ik)                               // how much longer it is. 0 is the original length, 0.5 is 1.5 times
 skel.Wear("outfit", "casual")                     // null or "none" takes it off. Bones and physics that come with it follow at the next Update
+skel.Tuck("top", true)                            // into the trousers, whichever was put on first. false: over them, null: as they were put on (2.8.1)
+skel.Cut("hair front", 280, 650, 540, 670)        // along x, y, x, y, ... of the canvas (2.20). Gives how many pieces came off. Several layers: Cut(new[] { "a", "b" }, ...)
+skel.Uncut(); skel.Mend("hair front"); skel.Sweep()  // take back the last cut; whole again (no name: every layer); away with the pieces. Also Cuts, Pieces, Floor
+float[] low = skel.Reach(new[] { "hair front", "hair back" }, 400, 500)   // how far down they reach now at these x, NaN where there is nothing: how long the hair is. skel.Covers("hair back", x, y): whether it is there
+int hand = skel.Grab("hair front", 450, 790)        // take hold at a place of the canvas (2.21). 0: nothing there. null: whatever is in front. Also Grab(new[] { "a", "b" }, x, y, radius)
+skel.Drag(hand, 230, 700); skel.Drop(hand)         // pull, and let go. Drop(hand, true) keeps the bend, Unbend() takes it back. Also Hands, Bends
+skel.Weld("ribbon", "hair back")                  // the first follows the second where they meet now (2.22). A fade: Weld("cuff", "hand", 40), a seam: Weld(a, b, 0, new[] { x, y, x, y })
+int piece = skel.Pick(400, 1200); skel.Turn(piece, 30); skel.Weld(piece, "hair front")   // a piece that was cut off, moved with Drag. Also Unweld(), Welds
 skel.Worn("outfit"); skel.Visible(layer); skel.Active(bone) // Active: whether a bone, IK or path moves in the current outfit
 skel.PathPoint(path, 0.5f, out x, out y, out angle) // a place on a path (2.18) by its share of the length. PastEnd(path): px by which a bone is past an end
 skel.Face("smile")                                // an expression (2.14). Also one group and a time: Face("wink", "eyes", 0.1f). null leaves it to the clips
@@ -840,7 +926,7 @@ The `unity/` folder is the package as it is. The core source is inside it, and t
 2. Copy `rig.json` and the layer folder under `Assets`. The files made by `woora atlas` can go in instead of the layers.
 3. Select `rig.json` and choose **Assets > Woora > Make Prefab**. If the layers are there, the atlas is packed anew. Running it again keeps the values set on the prefab. Without a window, use `-executeMethod Woora.EditorTools.SkelImport.FromCommandLine -wooraRig Assets/Name/rig.json`.
 
-On the prefab's `SkelPlayer`, call `Play("idle")`, `Set("blink", 1)`, `Wear("outfit", "navy")` and `MoveTo("footR", world position)`. If you change `rig` while playing, call `Build()`. The origin is the bottom centre of the canvas. Set what is worn at first in `outfits` in the inspector, and the first expression in `faces`, which covers those of the clips; `Face("smile")` changes it.
+On the prefab's `SkelPlayer`, call `Play("idle")`, `Set("blink", 1)`, `Wear("outfit", "navy")` and `MoveTo("footR", world position)`. If you change `rig` while playing, call `Build()`. The origin is the bottom centre of the canvas. Set what is worn at first in `outfits` in the inspector, and the first expression in `faces`, which covers those of the clips; `Face("smile")` changes it. In Unity, `SkelPlayer.Cut("hair front", from, to)` takes places in the world. `Grab`, `Drag` and `Drop` of `SkelPlayer` do too. `Weld` and `Pick` are there as well.
 
 - **Lanes**: `Play("wave", 0.2f, lane: 1)`, `Stop(1)`, `Strength(1, 0.5f)`. Without a time, `Play` and `Stop` take 0.2 s.
 - **Events**: connect `onEvent` in the inspector (it gets only the name), or listen to `Event` and `Ended` in code. Use those of `SkelPlayer`, not of `Skel`: they stay connected when the rig is built again.
@@ -870,6 +956,10 @@ When the object is moved or turned, hair lags, then hangs toward the bottom of t
 $Hero.play("idle")                                  # clip, fade = 0.2, lane = 0, add = false, ease = "". Also stop(lane, fade), strength(lane, value), playing(lane)
 $Hero.set_control("blink", 1)                       # a number, a Color, or null to release it
 $Hero.wear("outfit", "navy"); $Hero.face("smile")   # without an option or a name: take it off, leave it to the clips. Also worn(group), face_now(group)
+$Hero.tuck("top"); $Hero.tuck("top", false); $Hero.tuck_as_worn("top")   # in, over, as they were put on (2.8.1). Also tucked(group)
+$Hero.cut("hair front, hair side R", PackedVector2Array([from, to]))   # global places (2.20). Also uncut(), mend(layer), sweep(), pieces()
+var hand = $Hero.grab("hair front", place); $Hero.drag(hand, place); $Hero.drop(hand, keep)   # global places (2.21). "": whatever is in front. Also unbend(all)
+$Hero.weld("ribbon", "hair back", fade, seam); $Hero.weld_piece($Hero.pick(place), "hair front, hair back")   # (2.22). Also turn(hand, degrees), unweld(layer)
 $Hero.clip_event.connect(func(name, value, clip, lane): print(name))     # and clip_ended(clip, lane)
 $Sword.global_transform = $Hero.point("hand")       # an attachment point in the world, every frame
 $Area2D/CollisionPolygon2D.polygon = $Hero.area("head")   # the outline of an area, in the figure's own space
@@ -899,7 +989,7 @@ $Hero.add_outfit("user://party/outfit.json")        # an outfit file (2.19). Giv
 
 - `woora atlas outfit.json` packs an outfit file (2.19) by itself, without its rig, into an `atlas.json` and pages of its own. Give it another folder than that of the rig. In code, `atlas.With("party", outfitAtlas)` puts the two together, the pages of the outfit after those of the rig; its pictures are then called `party:cape.png`, as in `Layer.Image`.
 - `pad` pixels around each picture are left free, and transparent areas take the colour of the nearest opaque one, so no dark fringe appears at the edges.
-- `cells` are the cells of the mesh grid that contain picture (one bit each, in hexadecimal). The first cell is the highest bit of the first digit. This lets Unity build the same mesh without reading the texture. When layers with different grids share a picture, it is packed once and the other grids go in `"layers": { "name": { "grid", "cells" } }`.
+- `cells` are the cells of the mesh grid that contain picture (one bit each, in hexadecimal). The first cell is the highest bit of the first digit. This lets Unity build the same mesh without reading the texture. When layers with different grids share a picture, it is packed once and the other grids go in `"layers": { "name": { "grid", "cells" } }`. A picture with `cut` (2.20) also has `solid`: the squares of 2x2 pixels in which it is to be seen, in the same way.
 - A cell of a sheet (2.14) is listed under a name of its own, such as `mouths.png/4x2/5` or `mouths.png/100,0,50,30`.
 - Visible layers are gathered in order into one mesh. With a one-page atlas, one figure is one draw call.
 - For `clip`, the mesh of the cutting layer carries the coordinates of the cut layer, and the shader multiplies the alpha. If the cut layer is on the same page, is fixed to a single bone without a volume and has no written mesh, warp, shape, form, opening or lattice, it is cut as smoothly as in the command-line renderer. Otherwise it is cut with a stencil: the edge is hard and there are about four more draw calls. Give each iris its own bone.
@@ -1029,7 +1119,7 @@ The opacity of a folder is given to each layer in it, so where its layers overla
 - Skins in folders (`hair/red`) become one group for each folder, others the group `skin`. Where two groups have the same part, the one with fewer parts wins. A full outfit that is worn by default is taken off with `none`.
 - A clip is marked `loop` when its last pose meets its first. Change it in the rig if it should play once.
 
-Every command that draws accepts `--wear outfit=casual,hat=none` and `--face smile`, or for each group `--face eyes=wink,mouth=smile`. `--show ik` marks limbs and targets, `--show paths` the curves, their points and the bones on them, `--show helpers` the helper joints and the bones they follow, `--show areas` the areas and points, `--show vertices` the mesh vertices, and `--show forms` the points of the forms. What is off in the current outfit is not drawn.
+Every command that draws accepts `--wear outfit=casual,hat=none` and `--face smile`, or for each group `--face eyes=wink,mouth=smile`. `--show ik` marks limbs and targets, `--show paths` the curves, their points and the bones on them, `--show helpers` the helper joints and the bones they follow, `--show areas` the areas and points, `--show vertices` the mesh vertices, and `--show forms` the points of the forms. What is off in the current outfit is not drawn. `--wear` puts things on in the order written, and `--tuck top=in` or `top=over` sets where a top is (2.8.1). `view`, `sheet` and `video` cut with `--cut "layer,layer:x,y,x,y"`, more strokes after a semicolon, and `--after 0.3` lets the pieces fall for so long (2.20). They pull with `--grab "layer:x,y,x,y"`, from the first place to the last, and draw it held. `--drop back` lets go and `--drop keep` leaves it bent; `--after` says how long ago (2.21). `--weld "layer:onto"` or `--weld "layer:onto:fade"` welds first, in the pose that is drawn (2.22).
 
 `--with gown.json,hat.json` adds outfit files (2.19) to the rig, in this order, for every command that reads a rig. `check rig.json --with gown.json` finds the problems of the outfit together with its rig, and names those of the outfit `gown: ...`. `diff` adds them to both rigs.
 

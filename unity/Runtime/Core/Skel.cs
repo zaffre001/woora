@@ -39,7 +39,7 @@ namespace Woora
         /// <summary>Makes room for a rig. Swap calls it again for another one, so what is made here must be made anew, and numbers that are kept for longer stay as they are.</summary>
         void Start(Rig rig)
         {
-            Rig = rig; int n = rig.Bones.Count;
+            Rig = whole = rig; int n = rig.Bones.Count;
             World = new Mat[n]; Channels = new float[rig.ChannelCount]; controls = new float[rig.Controls.Count];
             manual = new float[rig.ChannelCount + rig.Controls.Count]; covered = new float[manual.Length]; covers = 0;
             rot = new float[n]; StartPlay();
@@ -49,6 +49,7 @@ namespace Woora
             verts = new float[rig.Layers.Count][]; dirty = new bool[verts.Length];
             runs = new int[verts.Length][];
             for (int i = 0; i < verts.Length; i++) { verts[i] = new float[2 * rig.Layers[i].Count]; runs[i] = Runs(rig.Layers[i]); }
+            if (pulled.Length == 0) Rebind(); // Swap does so by itself, once everything is in its place
         }
 
         /// <summary>Hold a control or channel at a value, added on top of the clip. 0 releases it.</summary>
@@ -75,7 +76,7 @@ namespace Woora
         /// <summary>Jump to a time with the springs already settled into the clip's rhythm. Lanes above 0 stay at their own time. No event is told.</summary>
         public void Settle(float at = 0, float seconds = 0)
         {
-            Land(); primed = false; Dress(); carry = 0; Array.Clear(angle, 0, angle.Length); Array.Clear(speed, 0, speed.Length);
+            Land(); RestBends(); primed = false; Dress(); carry = 0; Array.Clear(angle, 0, angle.Length); Array.Clear(speed, 0, speed.Length);
             float enough = EndFades(at); EndFaces(); if (seconds <= 0) seconds = enough;
             int n = (int)MathF.Round(seconds / Step);
             var was = Release(); for (int i = n; i > 0; i--) { Rewind((i - 1) * Step); Simulate(); } Physics = was;
@@ -90,11 +91,11 @@ namespace Woora
             for (int left = (int)((carry + 1e-6f) / Step); left > 0; left--)
             {
                 originX += pushX / left; originY += pushY / left; pushX -= pushX / left; pushY -= pushY / left;
-                StepTurn(); carry -= Step; StepVoices(); StepFaces();
+                StepTurn(); carry -= Step; StepVoices(); StepFaces(); if (dents.Count > 0 || pulling) StepBends(); if (welds.Count > 0) StepWelds();
                 Simulate();
             }
             if (carry < 0) carry = 0;
-            WrapVoices(); Refresh(); Listen(); Tell();
+            if (falls.Count > 0 && dt > 0) { StepFalls(dt); StepHoldings(dt); } WrapVoices(); Refresh(); Listen(); Tell();
         }
 
         // ---- evaluation ----
@@ -110,6 +111,7 @@ namespace Woora
                 var c = Rig.Controls[i]; float v = Math.Min(c.Max, Math.Max(c.Min, controls[i])); controls[i] = v;
                 if (v != 0) foreach (var (ch, g) in c.Drive) { Channels[ch] += v * g; if (ch == Rig.WindChannel) driven += v * g; }
             }
+            if (kept.Count > 0) for (int i = 0; i < keptTurn.Length; i++) if (keptTurn[i] != 0) Channels[i * Rig.PerBone] += keptTurn[i] * (180 / MathF.PI);
             if (muted) Mute();
         }
         internal static float Ease(float u) { u = Math.Min(1, Math.Max(0, u)); return u * u * (3 - 2 * u); }
@@ -128,13 +130,13 @@ namespace Woora
         {
             Dress();
             Evaluate(carry); Pose(false, primed ? carry / Step : 1);
-            for (int i = 0; i < balls.Length; i++)
+            for (int i = 0; i < Rig.Bones.Count; i++)
             {
                 if (Rig.Bones[i].Volume == null) continue; ref var v = ref balls[i]; v.Turned = Channels[i * Rig.PerBone + 5] != 0 || Channels[i * Rig.PerBone + 6] != 0; // not turned, Shift moves nothing
                 v.SinT = sinT[i]; v.CosT = cosT[i]; v.SinN = sinN[i]; v.CosN = cosN[i];
             }
-            posed++; // areas are worked out again when asked for
-            for (int i = 0; i < dirty.Length; i++) dirty[i] = true; PickOrder(); if (faces.Length > 0) PickFaces();
+            posed++; welded++; // areas are worked out again when asked for
+            for (int i = 0; i < dirty.Length; i++) dirty[i] = true; PickOrder(); if (faces.Length > 0) PickFaces(); foreach (var h in hands) ReachHand(h); if (joints.Count > 0) PlaceWelds();
         }
 
         void Pose(bool simulate, float blend)
@@ -152,7 +154,7 @@ namespace Woora
                 {
                     rigid[i] = (b.Link == 0 ? parentRot : rigid[p]) + r;
                     float target = (1 - b.Hang) * parentRot + r; if (figure != 0) target -= b.Hang * figure;
-                    if (simulate) { if (b.Chain.Mass != null) SwingMass(b, i, p, parentRot); else Swing(b, i, gx, gy, target); }
+                    if (simulate) { if (b.Chain.Mass != null) SwingMass(b, i, p, parentRot); else Swing(b, i, gx, gy, target); if (hands.Count > 0 && gripOf[b.Chain.First] is Grip grip) HoldLink(grip, b, i, gx, gy, parentRot, target); }
                     // drawn a little behind the last step, so that uneven frame times stay smooth
                     float a = simulate ? angle[i] : prevAngle[i] + (angle[i] - prevAngle[i]) * blend, e = simulate ? stretch[i] : prevStretch[i] + (stretch[i] - prevStretch[i]) * blend;
                     if (!simulate)
@@ -162,7 +164,7 @@ namespace Woora
                         float mix = MixOf(b);
                         if (mix != 1) { a = rigid[i] + mix * (a - rigid[i]); e *= mix; }
                     }
-                    rot[i] = a; float s = MathF.Sin(a), k = MathF.Cos(a);
+                    e += pulled[i]; rot[i] = a; float s = MathF.Sin(a), k = MathF.Cos(a);
                     m.A = k; m.B = s; m.C = -s; m.D = k;
                     if (e != 0)
                     {
@@ -234,13 +236,25 @@ namespace Woora
         public float[] Vertices(Layer l)
         {
             var o = verts[l.Index]; if (!dirty[l.Index]) return o;
-            dirty[l.Index] = false; Skin(l, Before(l, o), o); return o;
+            dirty[l.Index] = false; Skin(l, Before(l, o), o, runs[l.Index]); return o;
         }
 
         /// <summary>The picture of a layer now, before the bones move it: Rest itself if it is as drawn, else o, filled.</summary>
         internal float[] Before(Layer l, float[] o)
         {
-            var rest = l.Rest; int n = 2 * l.Count;
+            var rest = BeforeWeld(l, o); var joint = jointOf[l.Index]; bool loose = joints.Count > 0 && HoldsPieces(l), dented = dentOf[l.Index].Length > 0; if (joint == null && !loose && !dented) return rest;
+            if (rest != o) { Array.Copy(rest, o, 2 * l.Count); rest = o; } int n = 2 * (l.Count - l.Loose);
+            if (joint != null) AddWeld(joint, l, o, n); if (loose) BendPieces(l, o); if (dented) AddDents(l, o, n); return rest;
+        }
+        /// <summary>The same without what holds it: welds and hands.</summary>
+        float[] BeforeWeld(Layer l, float[] o)
+        {
+            var rest = l.Rest; int n = 2 * (l.Count - l.Loose); // pieces that have come off lie in the canvas, and nothing here moves them
+            foreach (var t in l.Tucks)
+            {
+                if (!gathered[t.Index]) continue; Own(); var at = t.At; var dx = t.Dx; var dy = t.Dy;
+                for (int k = 0; k < at.Length; k++) { int i = 2 * at[k]; o[i] += dx[k]; o[i + 1] += dy[k]; }
+            }
             foreach (var s in l.Shapes)
             {
                 float v = Channels[s.Channel]; if (v == 0) continue; Own(); var at = s.At; var dx = s.Dx; var dy = s.Dy;
@@ -252,7 +266,7 @@ namespace Woora
             if (l.Lattice != null && Any(l.Lattice, bent)) { Own(); for (int i = 0; i < n; i += 2) Bend(l.Lattice, ref o[i], ref o[i + 1]); }
             return rest;
 
-            void Own() { if (rest == o) return; Array.Copy(rest, o, n); rest = o; }
+            void Own() { if (rest == o) return; Array.Copy(rest, o, 2 * l.Count); rest = o; }
         }
 
         /// <summary>The vertices of a layer in runs that one bone holds alone: first vertex and bone, or -1 for a run whose vertices hang from several.</summary>
@@ -265,9 +279,9 @@ namespace Woora
 
         /// <summary>Moves places of the picture along with the bones. This is where most of the time goes, so it is written out, and whatever is the same for many vertices is taken out of the loops.
         /// The casts are for Mono, which would keep more digits than a float has: with them every runtime gives what Shift, X and Y give.</summary>
-        void Skin(Layer l, float[] rest, float[] o)
+        void Skin(Layer l, float[] rest, float[] o, int[] run)
         {
-            var run = runs[l.Index]; var world = World; var ball = balls; var weight = l.Weight; var bone = l.BoneIx; var depth = l.Z;
+            var world = World; var ball = balls; var weight = l.Weight; var bone = l.BoneIx; var depth = l.Z;
             for (int r = 0; r < run.Length; r += 2)
             {
                 int first = run[r], end = r + 2 < run.Length ? run[r + 2] : l.Count, only = run[r + 1];

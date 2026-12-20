@@ -45,6 +45,10 @@ Results are JSON on stdout, and the exit code is not 0 on failure.
 - Expressions go under `faces` (SPEC 2.14): the drawings straight from a facial sheet with `grid` and `cell`, the rest with `set`. `woora looks` shows them all, `--face smile` picks one.
 - A snake, a tentacle, a tank track or a thing on a rail goes under `paths` (SPEC 2.18): its bones follow a curve, `name.slide` moves them along it, and moving the bones in `bind` bends it. A tail that only trails behind stays a chain. Look at `view --show paths`.
 - A cape or an antenna that belongs to clothes goes under `with` in its option, so it moves only while worn.
+- A shirt that can go into trousers (SPEC 2.8.1): give the trousers `"waist": [[x, y], ...]`, the upper edge of the waistband from left to right, and the shirt `"tuck": ["shirt", "print"]`. What is put on later goes over. Sleeves must be layers of their own and stay out of `tuck`. Look at both with `woora view hero/rig.json --tuck top=in` and `--tuck top=over`.
+- A layer that the game cuts, such as hair under scissors (SPEC 2.20), can be cut as it is. If the art has outlines, add `"cut": { "ink": [x, y], "width": 4 }`, a place in the middle of the layer's outline, so that the cut gets one too. Without chains add `"root": [x, y]`, a place in the part that stays. Look at it with `woora view hero/rig.json --cut "hair:100,300,250,310" --after 0.3`.
+- Hair that a player pulls or styles (SPEC 2.21) needs nothing in the rig but chains with enough links, 5 or more for a long lock. Look at it with `woora view hero/rig.json --grab "hair:300,500,200,420"`.
+- Two layers that should stay together in play, such as a hairpin on hair or a sticker on a sleeve, can be welded by the game (SPEC 2.22). If they always belong together, bind them to the same bones instead. Look at it with `woora view hero/rig.json --weld "pin:hair" --grab "hair:300,500,200,420"`.
 - Clothes that a game loads later, from a file of their own, go into an outfit file (SPEC 2.19): `"wooraOutfit": 1`, a `name`, and layers placed with `behind` or `front`. Try it with `woora review hero/rig.json --with gown/outfit.json`, and pack it with `woora atlas gown/outfit.json`. Clothes that ship with the character stay in the rig.
 - Keys take easings by the names tween libraries use (`[0.4, 30, "outBack"]`), and a track can `repeat`, `yoyo` and `stagger` over several targets (SPEC 2.6). Do not write such motion out key by key.
 - `woora view ... --clip walk --over wave` shows one clip on top of another.
@@ -55,6 +59,7 @@ Results are JSON on stdout, and the exit code is not 0 on failure.
 
 - `examples/bear/rig.json`: elbows, muscles and a soft belly with helper joints
 - `examples/bear/party/outfit.json`: an outfit file for that bear, with a cape on chains
+- `examples/closet/rig.json`: tops and bottoms that know the order they were put on in
 - `examples/walker/rig.json`: walking with IK
 - `examples/snake/rig.json`: bones on a closed curve that winds, going round in a loop
 - `examples/claude/rig.json`: one picture with a clip for each big feature, and a face with `forms`; start here for a full human figure

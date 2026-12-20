@@ -51,7 +51,7 @@ namespace Woora
         /// <summary>Put the springs to rest for the current pose, wind and gravity, with no momentum. Clip time stays. For after a teleport, or when a hidden figure appears.</summary>
         public void ResetPhysics()
         {
-            Land(); Dress(); originX = originY = pushX = pushY = 0; // nothing remembers the old place any more
+            Land(); RestBends(); Dress(); originX = originY = pushX = pushY = 0; // nothing remembers the old place any more
             Evaluate(0); var was = Release(); resting = true; Pose(true, 1); resting = false; Physics = was; primed = true; Refresh();
         }
 

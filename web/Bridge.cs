@@ -59,6 +59,8 @@ namespace Woora.Web
                 }
                 return n / Run;
             }
+            /// <summary>After a cut the layers have other meshes.</summary>
+            public void Again() => Lay(Atlas);
             bool IsMask(Layer l) { foreach (var o in Skel.Rig.Layers) if (o.Clip == l.Index) return true; return false; }
         }
         static string Errors(Rig r) => string.Join("\n", r.Issues.Where(i => i.Level == "error"));
@@ -96,6 +98,33 @@ namespace Woora.Web
         [JSExport] internal static void Set(int f, string name, float value) => figures[f].Skel.Set(name, value);
         [JSExport] internal static void SetColor(int f, string name, string color) => figures[f].Skel.Set(name, color);
         [JSExport] internal static void Wear(int f, string group, string option) => figures[f].Skel.Wear(group, option);
+        /// <summary>into: 1 in, 0 over, -1 as they were put on.</summary>
+        [JSExport] internal static void Tuck(int f, string group, int into) => figures[f].Skel.Tuck(group, into < 0 ? (bool?)null : into > 0);
+        [JSExport] internal static bool Tucked(int f, string group) => figures[f].Skel.Tucked(group);
+        /// <summary>Takes hold of layers, or with null of whatever is in front, at a place of the canvas. 0 when nothing is there.</summary>
+        [JSExport] internal static int Grab(int f, string[] layers, double x, double y, double radius) => figures[f].Skel.Grab(layers, (float)x, (float)y, (float)radius);
+        [JSExport] internal static bool Drag(int f, int hand, double x, double y) => figures[f].Skel.Drag(hand, (float)x, (float)y);
+        [JSExport] internal static bool Drop(int f, int hand, bool keep) => figures[f].Skel.Drop(hand, keep);
+        [JSExport] internal static bool Unbend(int f, bool all) => figures[f].Skel.Unbend(all);
+        [JSExport] internal static int Bends(int f) => figures[f].Skel.Bends;
+        /// <summary>Picks up a piece that has come off. 0 when none is there.</summary>
+        [JSExport] internal static int Pick(int f, double x, double y) => figures[f].Skel.Pick((float)x, (float)y);
+        [JSExport] internal static bool Turn(int f, int hand, double degrees) => figures[f].Skel.Turn(hand, (float)degrees);
+        /// <summary>Welds one layer onto another, along a seam of x, y pairs or, with null, where they meet.</summary>
+        [JSExport] internal static bool Weld(int f, string layer, string onto, double fade, double[] seam) => figures[f].Skel.Weld(layer, onto, (float)fade, seam == null ? null : Array.ConvertAll(seam, v => (float)v));
+        [JSExport] internal static bool WeldPiece(int f, int hand, string[] onto) => figures[f].Skel.Weld(hand, onto);
+        [JSExport] internal static bool Unweld(int f, string layer, bool all) => layer == null ? figures[f].Skel.Unweld(all) : figures[f].Skel.Unweld(layer);
+        [JSExport] internal static int Welds(int f) => figures[f].Skel.Welds;
+        /// <summary>Cuts layers along x, y pairs of the canvas and gives the number of pieces that come off. Sizes and Memory are other ones after this, and after Uncut, Mend and Sweep.</summary>
+        [JSExport] internal static int Cut(int f, string[] layers, double[] stroke) { int n = figures[f].Skel.Cut(layers, Array.ConvertAll(stroke, v => (float)v)); figures[f].Again(); return n; }
+        [JSExport] internal static bool Uncut(int f) { bool any = figures[f].Skel.Uncut(); figures[f].Again(); return any; }
+        [JSExport] internal static void Mend(int f, string layer) { figures[f].Skel.Mend(layer); figures[f].Again(); }
+        [JSExport] internal static void Sweep(int f) { figures[f].Skel.Sweep(); figures[f].Again(); }
+        [JSExport] internal static void SetFloor(int f, double y) => figures[f].Skel.Floor = (float)y;
+        [JSExport] internal static bool Covers(int f, string layer, double x, double y) => figures[f].Skel.Covers(layer, (float)x, (float)y);
+        [JSExport] internal static double[] Reach(int f, string[] layers, double[] xs) => Array.ConvertAll(figures[f].Skel.Reach(layers, Array.ConvertAll(xs, v => (float)v)), v => (double)v);
+        [JSExport] internal static int Cuts(int f) => figures[f].Skel.Cuts;
+        [JSExport] internal static int Pieces(int f) => figures[f].Skel.Pieces;
         /// <summary>The expression, in one group or, with null, in every group that has it. A null name leaves it to the clips. fade below 0: as long as the rig says.</summary>
         [JSExport] internal static void ShowFace(int f, string name, string group, float fade) => figures[f].Skel.Face(name, group, fade);
         [JSExport] internal static void Moved(int f, float dx, float dy) => figures[f].Skel.Moved(dx, dy);

@@ -22,8 +22,8 @@ fi
 if stale; then
   mkdir -p "$out"; fx="$(ls -d "$WOORA_UNITY"/NetCoreRuntime/shared/Microsoft.NETCore.App/* | sort -V | tail -1)"; refs=()
   for f in "$fx"/System*.dll "$fx"/Microsoft*.dll "$fx"/netstandard.dll "$fx"/mscorlib.dll; do case "$f" in *Native*) ;; *) refs+=("-r:$f");; esac; done
-  "$dotnet" "$csc" -nologo -noconfig -nostdlib -langversion:9 -optimize+ -warnaserror- -nowarn:1701,1702 -main:$main -out:"$dll.tmp" "${refs[@]}" "${src[@]/%//*.cs}" >&2 || { rm -f "$dll.tmp"; exit 1; }
+  "$dotnet" "$csc" -nologo -noconfig -nostdlib -langversion:9 -optimize+ -warnaserror- -nowarn:1701,1702 -main:$main -out:"$dll.$$.tmp" "${refs[@]}" "${src[@]/%//*.cs}" >&2 || { rm -f "$dll.$$.tmp"; exit 1; }
   v="$(basename "$fx")"; printf '{"runtimeOptions":{"tfm":"net6.0","framework":{"name":"Microsoft.NETCore.App","version":"%s"},"configProperties":{"System.Globalization.Invariant":true}}}' "$v" > "$out/$name.runtimeconfig.json"
-  mv "$dll.tmp" "$dll"
+  mv "$dll.$$.tmp" "$dll"
 fi
 exec "$dotnet" "$dll" "$@"

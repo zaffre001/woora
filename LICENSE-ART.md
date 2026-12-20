@@ -8,6 +8,7 @@ The pictures and videos in `danmu/`, `examples/` and `docs/` are AI-generated an
 | `examples/bear/`, `docs/bear.gif` | Claude Fable |
 | `examples/walker/`, `docs/walker.gif` | Claude Fable |
 | `examples/robot/`, `docs/features/stretch.gif` | Claude Fable |
+| `examples/closet/` | Claude Opus, drawn with a script |
 | `examples/claude/`, the other `docs/features/*.gif` | NovelAI, then split into layers, partly repainted and recoloured |
 
 To the extent possible under law, Heejeong Park waives all copyright and related rights in these pictures and videos under

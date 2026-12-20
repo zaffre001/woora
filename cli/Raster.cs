@@ -16,12 +16,12 @@ namespace Woora.Cli
     public sealed class Raster
     {
         sealed class Tex { public int W, H; public float[] P; }  // premultiplied 0..1
-        readonly Rig rig; readonly Tex[] tex;
+        readonly Tex[] tex;
         public HashSet<string> Only, Hide;
 
         public Raster(Rig r, Func<string, Picture> images)
         {
-            rig = r; tex = new Tex[r.Layers.Count];
+            tex = new Tex[r.Layers.Count];
             Parallel.For(0, tex.Length, i =>
             {
                 var s = images(r.Layers[i].Image); var t = new Tex { W = s.W, H = s.H, P = new float[s.Px.Length] };
@@ -39,12 +39,12 @@ namespace Woora.Cli
             var masks = new Dictionary<int, float[]>();
             foreach (int at in skel.DrawOrder)
             {
-                var l = rig.Layers[at]; float a = skel.Alpha(l);
+                var l = skel.Rig.Layers[at]; float a = skel.Alpha(l);
                 if (a <= 0 || l.Count == 0 || Only != null && !Only.Contains(l.Name) || Hide != null && Hide.Contains(l.Name)) continue;
                 float[] mask = null;
                 if (l.Clip >= 0 && !masks.TryGetValue(l.Clip, out mask))
                 {
-                    var m = rig.Layers[l.Clip]; mask = new float[W * H]; masks[l.Clip] = mask;
+                    var m = skel.Rig.Layers[l.Clip]; mask = new float[W * H]; masks[l.Clip] = mask;
                     if (m.Count > 0) Mesh(m, skel.Vertices(m), v, s, W, H, null, mask, null, 1, null);
                 }
                 skel.Colors(l, out float cr, out float cg, out float cb, out float gr, out float gg, out float gb);

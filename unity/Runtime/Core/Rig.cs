@@ -6,7 +6,7 @@ using System.Linq;
 namespace Woora
 {
     /// <summary>Alpha channel of one layer picture, row 0 at the top. A packed layer has no pixels, only which mesh cells are filled.</summary>
-    public sealed class AlphaImage { public int W, H; public byte[] A; public int GridX, GridY; public bool[] Filled; }
+    public sealed class AlphaImage { public int W, H; public byte[] A; public int GridX, GridY; public bool[] Filled, Solid; }
 
     /// <summary>A rounded body. Turn and nod move each point by its depth on this surface.</summary>
     public sealed class Volume
@@ -99,6 +99,7 @@ namespace Woora
         public int[] BoneIx; public float[] Weight, Z;         // four per vertex
         public List<WarpUse> Warps = new List<WarpUse>();
         public List<ShapeUse> Shapes = new List<ShapeUse>();
+        public List<TuckUse> Tucks = new List<TuckUse>();
         public List<FormUse> Forms = new List<FormUse>(); public Lattice Lattice;
         /// <summary>The mesh is written in the rig, not made from the alpha, so its vertices have the order they are written in and Uv need not lie like Rest.</summary>
         public bool Written;
@@ -106,6 +107,11 @@ namespace Woora
         /// <summary>The outfit file that has brought this layer, or null for one of the rig.</summary>
         public string Outfit; internal Layer Beside;           // Beside: the layer that an outfit has put it next to
         internal string ClipName; internal Node Node;
+        /// <summary>"cut" in the rig: the place that stays when a game cuts the layer, the place whose colour the line along a cut has, and how wide that line is. Solid: see Rig.SolidOf. Only there when Cuts is true.</summary>
+        public float[] CutRoot, Ink; public float InkWide; public bool Cuts; public bool[] Solid;
+        /// <summary>A game has cut this layer. Its last Loose vertices are pieces that have come off, which nothing of the rig moves any more.</summary>
+        public bool Sliced; public int Loose;
+        internal Layer Copy() => (Layer)MemberwiseClone();
     }
 
     /// <summary>The bones that carry a picture or an outline, as written in the rig.</summary>
@@ -179,7 +185,7 @@ namespace Woora
         public int Width, Height; public string Images = "";
         public readonly List<Bone> Bones = new List<Bone>();
         public readonly List<Chain> Chains = new List<Chain>();
-        public readonly List<Layer> Layers = new List<Layer>();
+        public List<Layer> Layers { get; private set; } = new List<Layer>();
         public readonly List<string> Warps = new List<string>();
         public readonly List<Control> Controls = new List<Control>();
         public readonly Dictionary<string, Clip> Clips = new Dictionary<string, Clip>();
@@ -223,7 +229,7 @@ namespace Woora
             if (Bones.Count == 0) { n["bones"].Error("at least one bone is required"); return; }
             Order = Enumerable.Range(0, Bones.Count).ToArray(); ReadIk(n["ik"]); ReadPaths(n["paths"]); ReadHelpers();
             if (Iks.Count > 0 || Helpers.Count > 0 || Paths.Count > 0) OrderBones();
-            foreach (var l in n["layers"].Items()) ReadLayer(l, images);
+            fine ??= Gathered(n.V); foreach (var l in n["layers"].Items()) ReadLayer(l, images);
             PlaceLayers();
             foreach (var l in Layers)
             {
@@ -359,19 +365,20 @@ namespace Woora
             var l = new Layer { Name = name, Image = n["image"].Str(name + ".png"), Index = Layers.Count, ClipName = ReadClipName(n["clip"], out bool outside), Outside = outside, Node = n, Depth = ReadDepth(n["depth"], 1) };
             var at = n["at"].Nums(2, "a point [x, y]"); if (at != null) { l.X = at[0]; l.Y = at[1]; } else if (!n["at"].Exists && !n["mesh"]["uv"].Exists) n["at"].Error("at [x, y] (top left corner) is required");
             bool written = n["mesh"].IsObj; float step = written ? 0 : n["mesh"].Num(0, 0, 400); var bind = n["bind"]; var mesh = written ? ReadMesh(n["mesh"], bind.Exists) : null; l.Hidden = n["hidden"].Bool(false); l.Blend = ReadBlend(n["blend"]); var pivot = n["pivot"].Nums(2, "a point [x, y]");
-            AlphaImage img = null;
+            ReadCut(l, n["cut"]); AlphaImage img = null;
             try { img = Fetch(l, n, images); } catch (Exception e) { n["image"].Error($"cannot read \"{(cut ? l.Image : l.File)}\": {e.Message}"); }
             Layers.Add(l);
             var held = written && n["mesh"]["weights"].Exists ? null : ReadBind(bind);
             n.Done();
             if (img == null || written && mesh == null) return;
+            if (l.Cuts && (l.Solid = SolidOf(img)) == null) n["cut"].Warn("the atlas does not say where this picture is to be seen, so the line along a cut may reach past it", "pack the atlas again");
             if (written)
             {
                 l.W = img.W; l.H = img.H; if (mesh.Tris.Length == 0) { n["mesh"].Warn("the mesh has no triangles, so nothing is drawn"); return; }
                 Middle(mesh.Points, out l.PivotX, out l.PivotY); if (pivot != null) { l.PivotX = pivot[0]; l.PivotY = pivot[1]; } UseMesh(l, mesh, held); return;
             }
             l.W = img.W; l.H = img.H; l.PivotX = pivot?[0] ?? l.X + l.W * 0.5f; l.PivotY = pivot?[1] ?? l.Y + l.H * 0.5f;
-            try { BuildMesh(l, img, step > 0 ? step : Math.Min(36, Math.Max(6, MathF.Sqrt(l.W * (float)l.H) / 16))); }
+            try { BuildMesh(l, img, step > 0 ? step : Math.Min(fine.Contains(l.Name) ? FineStep : 36, Math.Max(6, MathF.Sqrt(l.W * (float)l.H) / 16))); }
             catch (InvalidOperationException e) { n.Error(e.Message, "pack the atlas again"); return; }
             if (l.Count == 0) { n.Warn("layer picture is fully transparent"); return; }
             BuildWeights(l.Rest, l.Depth, held, out l.BoneIx, out l.Weight, out l.Z);

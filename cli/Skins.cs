@@ -19,7 +19,7 @@ namespace Woora.Cli
         static object InfoSkins() => rig.SkinGroups.Select(g => new
         {
             name = g.Name, @default = Usual(g).Name,
-            options = g.Options.Select(o => new { name = o.Name, show = o.Show.Select(i => rig.Layers[i].Name), hide = o.Hide.Select(i => rig.Layers[i].Name), with = Brought(rig, o).Select(t => NameOf(rig, t)) })
+            options = g.Options.Select(o => new { name = o.Name, show = o.Show.Select(i => rig.Layers[i].Name), hide = o.Hide.Select(i => rig.Layers[i].Name), with = Brought(rig, o).Select(t => NameOf(rig, t)), tuck = InfoTuck(o.Tuck), waist = InfoWaist(o.Waist) })
         });
 
         /// <summary>Applies --wear group=option,group=none</summary>
@@ -30,7 +30,7 @@ namespace Woora.Cli
         static void Clothe(Skel s)
         {
             foreach (var p in List("wear") ?? new string[0]) { var kv = p.Split('='); if (kv.Length != 2) throw new Fail($"--wear expects group=option, got \"{p}\""); s.Wear(kv[0].Trim(), kv[1].Trim()); }
-            FaceOption(s);
+            TuckOption(s); FaceOption(s);
         }
 
         // ---- what an option brings: a number below the count of bones is a bone, helper or the first link of a chain, then come the limbs, then the paths ----
@@ -70,6 +70,7 @@ namespace Woora.Cli
             int dot = name.IndexOf('.'); if (dot >= 0) { if (name.EndsWith(".alpha")) return; name = name.Substring(0, dot); }
             int t = rig.Bones.FindIndex(b => b.Name == name || b.Chain?.Name == name), k = rig.Iks.FindIndex(x => x.Name == name), way = rig.Paths.FindIndex(x => x.Name == name);
             if (way >= 0 ? s.Active(rig.Paths[way]) : k >= 0 ? s.Active(rig.Iks[k]) : t < 0 || s.Active(rig.Bones[t])) return;
+            if (way < 0 && k < 0 && rig.Bones[t].Chain is Chain inside) { var tuck = rig.Tucks.Find(q => Array.IndexOf(q.Top.Chains, inside.First) >= 0 && s.Tucked(rig.SkinGroups[q.Group].Name)); if (tuck != null) throw new Fail($"{option}: \"{name}\" does not move while it is tucked in; it does with --tuck {rig.SkinGroups[tuck.Group].Name}=over"); }
             var need = Above(rig, way >= 0 ? rig.Bones.Count + rig.Iks.Count + way : k >= 0 ? rig.Bones.Count + k : t).Select(a => (Func<Skin, bool>)(o => Brings(rig, o, a))).ToArray();
             var fit = Outfit(rig.SkinGroups, rig.SkinGroups.Select(g => g.Options.Append(Bare).ToList()).ToList(), o => true, need); string wear = fit == null ? "" : Wearing(rig.SkinGroups, fit);
             throw new Fail($"{option}: \"{name}\" does not move in this outfit" + (fit == null ? "" : wear == "" ? "; it does in the default outfit" : $"; it does with --wear {wear}"));
@@ -125,7 +126,7 @@ namespace Woora.Cli
                              || (face ? o is Face f && f.Holds.Length > 0 : matters(g, o));
                     if (!real && face) { add(at, "the expression changes nothing: it looks the same as the picture as drawn", "name the layers it shows or hides, or the controls it sets"); continue; }
                     if (!real) { add(at, "the option changes nothing: it looks the same as wearing none", Brought(rig, o).Any() ? "no layer that can be seen with it is bound to what it brings" : o.Show.Length + o.Hide.Length == 0 ? "name the layers it shows or hides" : "its layers look the same without it"); continue; }
-                    var twin = groups[g].Options.Take(k).FirstOrDefault(x => new HashSet<int>(x.Show).SetEquals(o.Show) && new HashSet<int>(x.Hide).SetEquals(o.Hide) && new HashSet<int>(Brought(rig, x)).SetEquals(Brought(rig, o)) && SameHolds(x, o));
+                    var twin = groups[g].Options.Take(k).FirstOrDefault(x => new HashSet<int>(x.Show).SetEquals(o.Show) && new HashSet<int>(x.Hide).SetEquals(o.Hide) && new HashSet<int>(Brought(rig, x)).SetEquals(Brought(rig, o)) && SameHolds(x, o) && x.Tuck == null == (o.Tuck == null) && x.Waist == null == (o.Waist == null));
                     if (twin != null) add(at, $"the {(face ? "expression" : "option")} changes nothing: it looks the same as \"{twin.Name}\"", null);
                 }
         }
@@ -203,13 +204,17 @@ namespace Woora.Cli
             Meet(0); return best;
         }
 
+        static bool Wears(Skel s, Tuck t) => s.Worn(rig.SkinGroups[t.Group].Name) == rig.SkinGroups[t.Group].Options[t.Option].Name && s.Worn(rig.SkinGroups[t.Into].Name) == rig.SkinGroups[t.Into].Options[t.IntoOption].Name;
+
         static int Looks(string path)
         {
             Load(path); if (rig.SkinGroups.Count + rig.FaceGroups.Count == 0) throw new Fail("the rig has no skins, so there is nothing to compare; use view");
             var s = Posed(false); float at = Num("t", 0, 0, 3600); s.Settle(at); // one pose for every cell: clothes do not move it, unless they bring something that moves
             var all = rig.SkinGroups.Concat(rig.FaceGroups).Select(g => (group: g, options: Choices(g))).ToList(); int cols = Math.Min(6, all.Max(a => a.options.Count));
             var rows = new List<(SkinGroup group, List<Skin> options)>(); foreach (var (g, o) in all) for (int i = 0; i < o.Count; i += cols) rows.Add((g, o.Skip(i).Take(cols).ToList()));
-            var v = Frame(300); int w = v.PxW, h = v.PxH; var sheet = new Picture(cols * (w + 6) - 6, rows.Count * (h + 24)); var pen = new Pen(sheet); pen.Fill(0x303030);
+            // every cell shows one change, so a top stays in or out whatever is put on after it, and both have a row of their own
+            var tops = rig.Tucks.Select(t => rig.SkinGroups[t.Group].Name).Distinct().Where(g => rig.Tucks.Exists(t => rig.SkinGroups[t.Group].Name == g && Wears(s, t))).ToList(); foreach (var g in tops) s.Tuck(g, s.Tucked(g)); if (tops.Count > 0) cols = Math.Max(cols, 2);
+            var v = Frame(300); int w = v.PxW, h = v.PxH; var sheet = new Picture(cols * (w + 6) - 6, (rows.Count + tops.Count) * (h + 24)); var pen = new Pen(sheet); pen.Fill(0x303030);
             for (int r = 0; r < rows.Count; r++)
             {
                 var (g, options) = rows[r]; bool face = g is FaceGroup; string before = face ? null : s.Worn(g.Name);
@@ -221,7 +226,13 @@ namespace Woora.Cli
                 }
                 if (face) { s.Face(null, g.Name, 0); FaceOption(s); s.Settle(at); } else s.Wear(g.Name, before);
             }
-            Out(new { image = Save(sheet, "looks.png"), size = new[] { sheet.W, sheet.H }, rows = rows.Select(r => new { group = r.group.Name, options = r.options.Select(o => o.Name) }) }); return 0;
+            for (int r = 0; r < tops.Count; r++)
+            {
+                bool was = s.Tucked(tops[r]);
+                for (int i = 0; i < 2; i++) { s.Tuck(tops[r], i == 1); s.Settle(at); int x = i * (w + 6), y = (rows.Count + r) * (h + 24); pen.Paste(raster.Draw(s, v, Bg()), x, y + 20); pen.Text(x + 4, y + 4, $"{tops[r]} {(i == 1 ? "in" : "over")}", 0xFFFFFF, 2); }
+                s.Tuck(tops[r], was); s.Settle(at);
+            }
+            Out(new { image = Save(sheet, "looks.png"), size = new[] { sheet.W, sheet.H }, rows = rows.Select(r => new { group = r.group.Name, options = r.options.Select(o => o.Name) }), tucks = tops }); return 0;
         }
     }
 }

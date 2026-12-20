@@ -27,6 +27,13 @@ func run(t):
 	var box: PackedVector2Array = f.area("body"); var middle := Vector2.ZERO; for p in box: middle += p / box.size()
 	t.ok("areas and hits", f.hit(f.to_global(middle)) == "body" and f.hit(Vector2(-9999, 0)) == "")
 
+	var dressed: Array = t.show_figure("closet", Vector2i(480, 720)); var who = dressed[0]; who.wear("top", "shirt"); who.wear("bottom", "skirt"); t.ok("what is put on later goes over", who.tucked("top")); who.tuck("top", false); t.ok("or as the game says", not who.tucked("top")); who.tuck_as_worn("top"); t.ok("until it leaves it to them", who.tucked("top")); dressed[1].free()
+	dressed = t.show_figure("danmu", Vector2i(1280, 1280)); who = dressed[0]; var lock := PackedVector2Array([who.to_global(Vector2(-360, -630)), who.to_global(Vector2(-100, -610))])
+	t.ok("a cut", who.cut("hair front, hair side R", lock) > 0 and who.pieces() > 0); who.advance(0.5); t.ok("taken back", who.uncut() and not who.uncut() and who.pieces() == 0); who.cut("hair front", lock); who.sweep(); who.mend(); who.advance(0.1); t.ok("swept and mended", who.pieces() == 0 and not who.uncut())
+	var lock_at: Vector2 = who.to_global(Vector2(-190, -490)); var hand: int = who.grab("hair side R, hair front", lock_at); t.ok("a hand", hand > 0 and who.drag(hand, lock_at + Vector2(-60, 0))); who.advance(0.3); t.ok("keeps a bend", who.drop(hand, true) and not who.drag(hand, lock_at) and who.unbend() and not who.unbend(true)); t.ok("or takes nothing", who.grab("nose", lock_at) == 0)
+	who.cut("hair side R", lock); who.advance(0.1); var low: Vector2 = who.to_global(Vector2(-190, -440)); hand = who.pick(low); t.ok("a piece in the hand", hand > 0 and who.drag(hand, low) and who.turn(hand, 10.0)); who.advance(0.1); t.ok("welded on again", who.weld_piece(hand, "hair side R, hair back, body") and who.pieces() == 0 and who.unweld() and who.pieces() == 1)
+	t.ok("a layer onto another", who.weld("nose", "face") and who.weld("mouth", "face", 10.0, PackedVector2Array([who.to_global(Vector2(0, -760)), who.to_global(Vector2(20, -760))])) and who.unweld("nose") and not who.unweld("nose"))
+	dressed[1].free()
 	await outfits(t)
 
 	print("       the errors from here on are meant to be there")
