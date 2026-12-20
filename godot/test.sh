@@ -5,7 +5,7 @@ cd "$(dirname "${BASH_SOURCE[0]}")"; PATH="$PATH:$HOME/.dotnet"; godot="${GODOT:
 rm -rf $rigs; mkdir -p $rigs
 add() { mkdir -p "$rigs/$1"; cp "$2/rig.json" "$rigs/$1"; ../woora atlas "$2/rig.json" -o "$rigs/$1" >/dev/null; }
 pose() { local name="$1" rig="$2" from="$3"; shift 3; ../woora view "$from" "$@" -o "$rigs/$name.want.png" >/dev/null; printf '%s\t%s' "$name" "$rig" >> $rigs/poses.txt; printf '\t%s' "$@" >> $rigs/poses.txt; echo >> $rigs/poses.txt; }
-add claude ../examples/claude; add danmu ../danmu; add bear ../examples/bear; add robot ../examples/robot; add snake ../examples/snake
+add claude ../examples/claude; add danmu ../danmu; add bear ../examples/bear; add robot ../examples/robot; add snake ../examples/snake; add closet ../examples/closet
 [ -f ../examples/claude/follow.json ] && cp ../examples/claude/follow.json $rigs/claude/ # the follow file of claude, for test/follow.gd: only a build with the vtuber part reads it
 # an outfit file, with an atlas of its own
 mkdir -p $rigs/party; cp ../examples/bear/party/outfit.json $rigs/party; ../woora atlas ../examples/bear/party/outfit.json -o $rigs/party >/dev/null
@@ -28,6 +28,12 @@ pose bear bear ../examples/bear/rig.json --clip flex --t 0.7
 pose party bear ../examples/bear/rig.json --clip flex --t 0.7 --with ../examples/bear/party/outfit.json
 pose robot robot ../examples/robot/rig.json --clip pick --t 0.8
 pose snake snake ../examples/snake/rig.json --clip crawl --t 1.6
+pose over closet ../examples/closet/rig.json --clip sway --t 0.7 --wear bottom=jeans,top=shirt --tuck top=over
+pose tucked closet ../examples/closet/rig.json --clip sway --t 0.7 --wear bottom=skirt,top=tee --tuck top=in
+pose cut danmu ../danmu/rig.json --t 0 --cut 'hair front,hair side R,hair side L:280,650,540,670;hair front,hair side R,hair side L:730,640,980,640;hair back:150,760,1130,760' --after 0.5
+pose held danmu ../danmu/rig.json --t 0 --grab 'hair side R,hair front:450,790,230,700'
+pose welded danmu ../danmu/rig.json --t 0 --weld 'ribbon:hair back' --grab 'hair back:960,640,1180,560'
+pose kept danmu ../danmu/rig.json --t 0 --grab 'hair side R,hair front:450,790,230,700' --drop keep --after 0.5
 pose mixed mixed ../examples/claude/.mixed.json --clip look --t 0.7
 pose outside outside ../examples/claude/.outside.json --clip walk --t 0.4
 pose outside2 outside ../examples/claude/.outside.json --clip wave --t 1.1

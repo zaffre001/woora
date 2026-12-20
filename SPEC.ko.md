@@ -97,7 +97,8 @@
   "mesh": 24,                    // 격자 간격(px). 생략하면 자동
   "clip": "eyewhite R",          // 이 레이어의 알파 안에서만 보임. { "outside": "hat" }: 그 레이어가 없는 곳에서만 보임
   "blend": "multiply",           // 아래 그림과 섞는 방식. normal(기본), multiply, add, screen
-  "hidden": false }             // true: 같은 부위의 다른 그림. .alpha가 1이 될 때까지 안 보임. 기본 false
+  "hidden": false,               // true: 같은 부위의 다른 그림. .alpha가 1이 될 때까지 안 보임. 기본 false
+  "cut": { "ink": [840, 432] } }  // 게임이 자를 때 쓴다 (2.20)
 ```
 
 - **bind**는 네 가지다.
@@ -354,6 +355,35 @@ skel.Play("jump", 0.2f, ease: "outCubic");       // 섞이는 빠르기. 이름�
   - 꺼진 뼈를 따라가는 보조 관절이나 꺼진 목표를 향한 IK는, 부모에 가만히 붙어 있는 뼈로 본다.
 - 켜질 때 사슬과 무른 덩어리는 그 순간의 자세, 바람, 중력에서 멈춘 상태로 시작한다. 빠르게 움직이는 중이어도 튀지 않게, 부모의 움직임은 0.1초에 걸쳐 느끼기 시작한다. 켜거나 끌 때 다른 뼈의 자리가 바뀌면 거기 달린 사슬은 그 이동을 느끼지 않고 함께 옮겨진다.
 - `Wear`가 바꾼 것은 다음 `Update`부터 자세에 나타난다. `Update(0)`이면 시간은 그대로 두고 자세만 바뀐다.
+
+#### 2.8.1 tuck, waist: 넣어 입기와 빼 입기
+
+```jsonc
+"skins": {
+  "bottom": { "default": null, "options": {
+    "jeans": { "show": ["jeans", "belt"], "waist": [[178, 394], [240, 397], [302, 394]] }        // 허리단의 위쪽 선
+  } },
+  "top": { "default": null, "options": {
+    "shirt": { "show": ["shirt", "print", "sleeves"], "tuck": ["shirt", "print"] }               // 이 레이어들이 안으로 들어간다
+  } }
+}
+```
+
+나중에 입은 것이 먼저 입은 것 위로 온다. 바지를 입고 셔츠를 입으면 셔츠가 바지를 덮고, 셔츠를 입고 바지를 입으면 셔츠가 바지 안으로 들어간다. 조합마다 따로 그리거나 적을 것은 없다. 모든 `tuck`은 다른 묶음의 모든 `waist`에 맞춰진다.
+
+- **waist**는 허리단의 왼쪽 끝에서 오른쪽 끝까지 잇는 둘 이상의 점이다. `{ "line": [...], "layers": ["jeans"] }`로도 쓴다. `layers`는 들어간 것을 가리는 레이어이고, 생략하면 그 옵션이 보이는 레이어 전부다. 몸 뒤에 그리는 레이어도 함께 보이는 옵션이면 꼭 적는다.
+- **tuck**은 그 옵션이 보이는 레이어의 목록이다. `{ "layers": [...], "puff": 6, "rise": 70 }`로도 쓴다. 무늬처럼 천 위에 있는 것은 모두 적는다. 소매는 빼야 하므로 따로 나뉜 레이어여야 한다.
+- 넣어 입으면 이 레이어들을 허리 바로 뒤에, 빼 입으면 바로 앞에 그린다. 다른 레이어는 자리를 바꾸지 않으므로, `layers`에서 상의와 하의의 레이어를 나란히 둔다. 클립의 `order`(2.6.3)를 먼저 적용한다.
+- 그림은 허리에서 모인다. 선 아래는 허리단 뒤의 짧은 띠로 눌러 넣는다. 선보다 넓은 부분은 그 위 `rise` px(기본은 허리 너비의 0.6배)에 걸쳐 안으로 모으고, 그 사이 천을 `puff` px(기본은 0.05배)만큼 부풀린다. 그림의 가장자리는 통째로 옮기므로 외곽선 굵기가 그대로다. 빼 입으면 그린 그대로다.
+- 서로 가리는 부분도 그려 둔다. 바지는 허리단까지, 상의는 밑단까지.
+- `tuck` 레이어가 묶인 사슬은 안에 들어가 있는 동안 `with`처럼 꺼진다. 같은 사슬에 묶인 다른 레이어도 함께 멈춘다.
+- `tuck` 레이어의 메시는 `mesh`를 따로 적지 않으면 간격이 8 px을 넘지 않는다.
+- 허리가 여럿이면 상의는 자기보다 나중에 입은 것 모두의 뒤로 가고, 모양은 그중 마지막에 입은 것을 따른다.
+- 처음에는 나중에 입은 것이 없으므로 레이어가 놓인 대로다. 허리 뒤에 있으면 넣어 입은 것이다. 이미 입고 있는 것을 다시 입으면 아무것도 바뀌지 않는다. 먼저 벗어야 한다.
+- `Tuck("top", true)`는 입은 순서와 상관없이 넣고, `false`는 뺀다. 그 묶음의 옷을 갈아입어도 `Tuck("top", null)`까지 이어진다. `Tucked("top")`은 지금 들어가 있는지 알려준다. 둘 다 `Wear`처럼 바로 보인다.
+- `check`는 넣었는데도 선 아래로 보이는 상의, 그리는 순서에서 둘 사이에 낀 레이어, 짝이 없는 `tuck`과 `waist`를 경고한다.
+
+[examples/closet](examples/closet/rig.json)에 상의 둘과 하의 둘이 있다: `woora looks examples/closet/rig.json`.
 
 ### 2.9 helpers: 스스로 움직이는 보조 관절
 
@@ -777,6 +807,54 @@ skel.Play("jump", 0.2f, ease: "outCubic");       // 섞이는 빠르기. 이름�
 
 `examples/bear/party`가 곰의 예다: `woora view examples/bear/rig.json --with examples/bear/party/outfit.json`. 게임에서 불러오는 법은 4절에 있다.
 
+### 2.20 cut: 게임이 자르는 레이어
+
+게임은 실행 중에 어떤 레이어든 자를 수 있다. 가위로 머리카락을 자르는 것이 한 예다. 4장의 `Cut("hair front", x, y, x, y, ...)`를 부르면, 그 순간 휘어 있는 모습 그대로 메시가 선을 따라 잘린다. 자르기만 한다면 리그에 적을 것은 없다. 레이어의 `cut`은 자른 자리가 어떻게 보이는지, 어느 쪽이 남는지를 정한다.
+
+```jsonc
+{ "name": "hair front", "bind": { "base": "head", "chains": ["bangs"] }, ...,
+  "cut": { "ink": [840, 432], "width": 4, "root": [640, 120] } }   // 캔버스 픽셀 자리. 모두 생략할 수 있다
+```
+
+- **ink**는 이 레이어의 외곽선 위 한 점이다. 그 점의 색으로 자른 자리를 따라 `width` px(기본 5) 굵기의 선을 그린다. 선은 그림이 있는 곳까지만 그린다. `ink`가 없으면 선을 그리지 않으며, 외곽선이 없는 그림에 맞다.
+- **root**는 남을 쪽에 있는 한 점이다. 생략하면 첫 뼈에 가장 가까이 매달린 쪽이 남는다. 사슬에 묶인 머리카락이라면 머리카락이 나는 쪽이다. 뼈 하나에 묶인 레이어처럼 매달린 정도가 비슷하면 큰 쪽이 남으므로, 사슬이 없는 레이어에는 `root`를 적는다.
+- 안에서 끝나는 선은 칼집만 낸다. 여러 선이 만나면 함께 잘라낸다. 닫힌 선은 구멍을 낸다.
+- 잘린 조각은 휘어 있던 모양 그대로 캔버스 아래쪽 끝(또는 `Floor`)까지 떨어져 눕고, `Sweep()`까지 남는다. 자기 레이어의 순서에 그려지고, 레이어와 함께 숨거나 흐려진다. 남은 쪽은 물리, warp, shape, form, tuck을 그대로 이어 간다.
+- `"clip": "hair front"`인 레이어는 함께 잘리고, 떨어지는 조각을 따라간다. `outside`로 잘리는 레이어는 그대로다.
+- 선은 그 순간의 자세에서 자른다. 손가락이 움직이는 동안 자리를 모았다가 뗄 때 한 번에 자른다. 조금씩 나눠 부르면 그 사이에 캐릭터가 움직여 선이 어긋난다.
+- `Uncut()`은 마지막으로 자른 것을 되돌린다. 64번까지 된다. `Mend()`는 레이어를 원래대로 만들고 자른 기록을 지운다. 자른 상태는 그 캐릭터 하나의 것이고 저장되지 않는다. 의상 파일을 얹거나 빼도 유지된다.
+- 자른 뒤에는 `Rig`와 그 레이어가 다른 객체가 되고 `MeshVersion`이 올라간다.
+- `check`는 그림이 불투명하지 않은 자리의 `ink`와 그림 밖의 `root`를 경고한다. `cut`을 적은 뒤에는 아틀라스를 다시 만든다.
+
+해 보기: `woora view danmu/rig.json --cut "hair front,hair side R,hair side L:280,650,540,670" --after 0.3`
+
+### 2.21 레이어 잡아 구부리기
+
+플레이어는 실행 중에 어떤 레이어든 잡아서 구부릴 수 있다. 4장의 `Grab`, `Drag`, `Drop`을 쓴다. 리그에 적을 것은 없다.
+
+- **사슬에 묶인 것은 휜다.** 잡은 자리가 손 아래에 있도록 뿌리부터 손까지의 마디가 꼭 필요한 만큼만 돈다. 길이는 그대로이고, 손이 닿지 않는 곳까지 가면 12%까지만 늘어난다. 손 아래로 늘어진 부분은 계속 흔들린다. 반경 안에 있는 같은 레이어의 다른 사슬도 조금 따라온다.
+- **나머지는 고무처럼 밀린다.** 캔버스 픽셀 단위의 `radius`(생략하면 캔버스의 1/8) 안에서 손 아래가 가장 많이 밀리고, 접히지 않도록 반경의 0.45배까지만 밀린다. 뼈 하나에 묶인 레이어를 잡아도 그 뼈가 돌지는 않는다. 손가락을 따라가는 팔에는 `MoveTo`(2.7)를 쓴다.
+- `Grab`은 캔버스의 그 자리에 있는 레이어를 잡는다. 손가락은 머리카락보다 굵으므로 캔버스의 1.5% 안에 있으면 잡힌다. 손의 번호를 돌려주고, 아무것도 없으면 0을 돌려준다. `null`은 맨 앞에 보이는 것을 잡는다. 볼과 그 위의 홍조처럼 함께 움직여야 하는 것은 이름을 여럿 준다. 클리핑된 레이어도 함께 온다. 여러 손이 동시에 잡을 수 있다.
+- `Drop(hand)`는 놓아서 되돌아가게 한다. `Drop(hand, true)`는 구부린 모양을 남긴다. 사슬은 이제 그 자리를 중심으로 흔들리고 캐릭터를 따라 움직인다. 머리 말기, 가르마, 올림머리를 이것으로 만든다. `Unbend()`는 마지막으로 남긴 것을, `Unbend(true)`는 모두 되돌린다. 64개까지 남고, 넘으면 가장 오래된 것이 되돌아간다.
+- 구부린 상태는 그 캐릭터 하나의 것이고 저장되지 않는다. 자르거나 의상 파일을 얹고 빼도 유지된다. 잡고 있던 레이어가 없어지거나 잘려 나가면 그 손은 빈손이 되고 `Drag`가 false를 돌려준다. 잘려 떨어진 조각은 `Pick`으로 집는다(2.22).
+
+해 보기: `woora view danmu/rig.json --grab "hair side R,hair front:450,790,230,700"`
+
+### 2.22 레이어 용접
+
+`Weld`(4장)는 실행 중에 두 메시를 붙인다. 어떤 레이어든 다른 어떤 레이어에든, 그 순간 서로 겹쳐 있는 자리에서 붙는다. 리그에 적을 것은 없다.
+
+- `Weld("ribbon", "hair back")`: 이제 앞의 레이어가 뒤의 레이어를 따라간다. 앞의 레이어에 클리핑된 것도 함께 간다. 전체가 한 덩어리로 움직이고 돌며, 붙은 자리 가까이는 아래 레이어와 함께 휜다. 자기 뼈, 물리, warp, form도 그대로 이어진다. 어떤 자세에서 붙여도 붙이는 순간에는 아무것도 움직이지 않는다.
+- `Weld("cuff", "hand", 40)`: **fade**를 주면 붙은 자리에서 캔버스 40픽셀 안쪽만 따라가고 나머지는 자기 뼈에 남는다. 따로 움직이는 두 부위의 이음매를 닫을 때 쓴다.
+- 네 번째 인자는 캔버스 픽셀의 x, y 쌍으로 된 **이음선**이다. 선에서 캔버스의 5% 안에 있는 가장 가까운 자리끼리만 붙인다. 얼굴 위의 머리카락처럼 넓게 겹친 레이어에 쓴다.
+- 캔버스의 1.5%까지 살짝 떨어진 레이어는 그 틈을 유지한 채 붙는다. 더 멀면 붙이지 않고 false를 돌려준다.
+- 한 레이어를 여러 레이어에 붙일 수 있고, 그 위에 다른 레이어를 또 붙일 수 있다. 자기를 따라오는 것에는 붙일 수 없다.
+- **잘린 조각**(2.20)은 손으로 붙인다. `Pick(x, y)`로 집고, `Drag`와 `Turn`으로 옮기고 돌린다. `Weld(hand, "hair front", "hair back")`는 그중 가장 많이 겹친 레이어에 붙이고, 이름이 없으면 잘려 나온 레이어에 붙인다. 겹친 것이 없으면 false를 돌려주고 손에 그대로 있다. `Drop(hand)`는 떨어뜨린다. 붙은 조각은 `Sweep()`으로 치워지지 않고 집을 수도 없다. 그리는 순서는 잘려 나온 레이어의 자리다.
+- `Unweld()`는 마지막 용접을, `Unweld(true)`는 모두, `Unweld("ribbon")`은 그 레이어의 것을 뗀다. 레이어는 0.3초 동안 제자리로 돌아가고 조각은 떨어진다. `Uncut()`은 자른 것을 되돌리면서 그 조각의 용접도 없앤다.
+- 따라가는 것은 그려지는 메시뿐이다. 붙은 레이어의 뼈, area, point는 자기 뼈에 남는다. 그리는 순서도 그대로이고 레이어도 둘로 남는다. 용접은 그 캐릭터 하나의 것이고 저장되지 않는다. 의상 파일을 얹거나 빼도 유지된다. 붙은 자리가 모두 아래 레이어에서 잘려 나가면 레이어는 제자리로 돌아가고 조각은 떨어진다.
+
+해 보기: `woora view danmu/rig.json --weld "ribbon:hair back" --grab "hair back:960,640,1180,560"`
+
 ## 3. 계산 순서
 
 한 단계(1/120초)마다 다음을 한다.
@@ -815,6 +893,14 @@ skel.MoveTo("footR", x, y)                        // 뼈의 회전축을 캔버�
 skel.OutOfReach(ik)                               // 목표가 닿는 범위를 벗어난 픽셀. stretch가 있으면 늘어나고도 모자란 만큼
 skel.Lengthened(ik)                               // 늘어난 정도. 0은 원래 길이, 0.5는 1.5배
 skel.Wear("outfit", "casual")                    // null이나 "none"이면 벗는다. 딸린 뼈와 물리는 다음 Update부터
+skel.Tuck("top", true)                           // 입은 순서와 상관없이 넣는다. false: 뺀다, null: 입은 순서대로 (2.8.1)
+skel.Cut("hair front", 280, 650, 540, 670)       // 캔버스의 x, y, x, y, ...를 따라 자른다(2.20). 떨어진 조각 수를 돌려준다. 여러 레이어: Cut(new[] { "a", "b" }, ...)
+skel.Uncut(); skel.Mend("hair front"); skel.Sweep() // 마지막 자르기 되돌리기, 원래대로(이름이 없으면 모두), 조각 치우기. Cuts, Pieces, Floor도 있다
+float[] low = skel.Reach(new[] { "hair front", "hair back" }, 400, 500)  // 이 x들에서 지금 얼마나 아래까지 내려오는지. 없으면 NaN. 머리 길이를 잴 때 쓴다. skel.Covers("hair back", x, y)는 그 자리에 있는지
+int hand = skel.Grab("hair front", 450, 790)       // 캔버스의 한 자리를 잡는다(2.21). 0: 아무것도 없음. null: 맨 앞에 보이는 것. Grab(new[] { "a", "b" }, x, y, radius)도 있다
+skel.Drag(hand, 230, 700); skel.Drop(hand)        // 당기고 놓는다. Drop(hand, true)는 모양을 남기고 Unbend()가 되돌린다. Hands, Bends도 있다
+skel.Weld("ribbon", "hair back")                 // 지금 겹친 자리에서 앞의 것이 뒤의 것을 따라간다(2.22). fade: Weld("cuff", "hand", 40), 이음선: Weld(a, b, 0, new[] { x, y, x, y })
+int piece = skel.Pick(400, 1200); skel.Turn(piece, 30); skel.Weld(piece, "hair front")   // 잘린 조각. Drag로 옮긴다. Unweld(), Welds도 있다
 skel.Worn("outfit"); skel.Visible(layer); skel.Active(bone) // Active는 지금 의상에서 움직이는 뼈나 IK, 경로인지
 skel.PathPoint(path, 0.5f, out x, out y, out angle) // 경로(2.18)에서 길이의 비율로 찾은 자리. PastEnd(path)는 뼈가 끝을 지나친 px
 skel.Face("smile")                                // 표정(2.14). 묶음과 시간도 줄 수 있다: Face("wink", "eyes", 0.1f). null이면 동작에 맡긴다
@@ -842,7 +928,7 @@ skel.Swap(skel.Rig.Without("party"));             // 의상을 다시 뺀다. Ri
 2. `rig.json`과 레이어 폴더를 `Assets` 아래로 복사한다. 레이어 대신 `woora atlas`가 만든 파일들을 넣어도 된다.
 3. `rig.json`을 고르고 메뉴 **Assets > Woora > Make Prefab**을 누른다. 레이어가 있으면 아틀라스를 새로 묶는다. 다시 눌러도 프리팹에 설정한 값은 남는다. 화면 없이 할 때는 `-executeMethod Woora.EditorTools.SkelImport.FromCommandLine -wooraRig Assets/이름/rig.json`을 쓴다.
 
-프리팹의 `SkelPlayer`에서 `Play("idle")`, `Set("blink", 1)`, `Wear("outfit", "navy")`, `MoveTo("footR", 월드 좌표)`를 부른다. 실행 중에 `rig`을 바꿨으면 `Build()`를 부른다. 원점은 캔버스 아래쪽 가운데다. 처음 입을 옷은 인스펙터의 `outfits`에, 처음 표정은 `faces`에 적는다. `faces`의 표정은 동작의 표정보다 앞서고, `Face("smile")`로 바꾼다.
+프리팹의 `SkelPlayer`에서 `Play("idle")`, `Set("blink", 1)`, `Wear("outfit", "navy")`, `MoveTo("footR", 월드 좌표)`를 부른다. 실행 중에 `rig`을 바꿨으면 `Build()`를 부른다. 원점은 캔버스 아래쪽 가운데다. 처음 입을 옷은 인스펙터의 `outfits`에, 처음 표정은 `faces`에 적는다. `faces`의 표정은 동작의 표정보다 앞서고, `Face("smile")`로 바꾼다. Unity의 `SkelPlayer.Cut("hair front", from, to)`는 월드 좌표를 받는다. `SkelPlayer`의 `Grab`, `Drag`, `Drop`도 그렇다. `Weld`와 `Pick`도 있다.
 
 - **레인**: `Play("wave", 0.2f, lane: 1)`, `Stop(1)`, `Strength(1, 0.5f)`. `Play`와 `Stop`의 시간을 생략하면 0.2초다.
 - **이벤트**: 인스펙터의 `onEvent`에 연결하거나(이름만 받는다) 코드에서 `Event`와 `Ended`를 듣는다. 리그를 다시 만들어도 끊기지 않으므로 `Skel`이 아니라 `SkelPlayer`의 것을 쓴다.
@@ -872,6 +958,10 @@ skel.Swap(skel.Rig.Without("party"));             // 의상을 다시 뺀다. Ri
 $Hero.play("idle")                                  # clip, fade = 0.2, lane = 0, add = false, ease = "". stop(lane, fade), strength(lane, value), playing(lane)도 있다
 $Hero.set_control("blink", 1)                       # 숫자나 Color. null이면 놓는다
 $Hero.wear("outfit", "navy"); $Hero.face("smile")   # 옵션이나 이름을 빼면 벗거나 클립에 맡긴다. worn(group), face_now(group)도 있다
+$Hero.tuck("top"); $Hero.tuck("top", false); $Hero.tuck_as_worn("top")   # 넣기, 빼기, 입은 순서대로 (2.8.1). tucked(group)도 있다
+$Hero.cut("hair front, hair side R", PackedVector2Array([from, to]))   # 전역 좌표 (2.20). uncut(), mend(layer), sweep(), pieces()도 있다
+var hand = $Hero.grab("hair front", place); $Hero.drag(hand, place); $Hero.drop(hand, keep)   # 전역 좌표 (2.21). "": 맨 앞에 보이는 것. unbend(all)도 있다
+$Hero.weld("ribbon", "hair back", fade, seam); $Hero.weld_piece($Hero.pick(place), "hair front, hair back")   # (2.22). turn(hand, degrees), unweld(layer)도 있다
 $Hero.clip_event.connect(func(name, value, clip, lane): print(name))     # clip_ended(clip, lane)도 있다
 $Sword.global_transform = $Hero.point("hand")       # 부착점의 월드 위치. 매 프레임 넣는다
 $Area2D/CollisionPolygon2D.polygon = $Hero.area("head")   # 영역의 윤곽. 캐릭터 자신의 좌표다
@@ -901,7 +991,7 @@ $Hero.add_outfit("user://party/outfit.json")        # 의상 파일(2.19). 이�
 
 - `woora atlas outfit.json`은 의상 파일(2.19)을 리그 없이 따로 묶어 자기 `atlas.json`과 페이지를 만든다. 리그와 다른 폴더에 둔다. 코드에서는 `atlas.With("party", outfitAtlas)`로 둘을 합친다. 의상의 페이지는 리그의 페이지 뒤에 오고, 그림 이름은 `Layer.Image`처럼 `party:cape.png`가 된다.
 - 그림 둘레에 `pad` 픽셀을 비우고, 투명한 곳의 색은 가까운 불투명한 색으로 채워 가장자리에 검은 테가 생기지 않게 한다.
-- `cells`는 메시 격자에서 그림이 있는 칸이다(칸마다 1비트, 16진수). 첫 칸이 첫 글자의 가장 높은 비트다. 덕분에 Unity에서 텍스처를 읽지 않고도 같은 메시를 만든다. 한 그림을 격자가 다른 레이어들이 함께 쓰면 그림은 한 번만 넣고, 다른 격자는 `"layers": { "이름": { "grid", "cells" } }`에 적는다.
+- `cells`는 메시 격자에서 그림이 있는 칸이다(칸마다 1비트, 16진수). 첫 칸이 첫 글자의 가장 높은 비트다. 덕분에 Unity에서 텍스처를 읽지 않고도 같은 메시를 만든다. 한 그림을 격자가 다른 레이어들이 함께 쓰면 그림은 한 번만 넣고, 다른 격자는 `"layers": { "이름": { "grid", "cells" } }`에 적는다. `cut`(2.20)이 있는 그림에는 `solid`도 있다. 그림이 보이는 2x2 픽셀 칸을 같은 방식으로 적은 것이다.
 - 시트의 한 칸(2.14)은 `mouths.png/4x2/5`나 `mouths.png/100,0,50,30`처럼 따로 이름을 붙여 적는다.
 - 그릴 때는 화면에 보이는 레이어를 순서대로 메시 하나에 모은다. 한 장짜리 아틀라스면 캐릭터 하나가 드로콜 하나다.
 - `clip`은 자르는 레이어의 메시에 잘리는 레이어의 좌표를 실어 셰이더에서 알파를 곱한다. 잘리는 레이어가 같은 페이지에 있고 volume 없는 뼈 하나에 고정돼 있고 직접 적은 메시, 워프, shape, form, opening, 격자가 없으면 명령줄 렌더러와 똑같이 부드럽게 잘린다. 그렇지 않으면 스텐실로 자르며, 경계가 딱딱해지고 드로콜이 네 번쯤 늘어난다. 눈동자에는 자기 뼈를 따로 준다.
@@ -1031,7 +1121,7 @@ const link = receive({ follower, onstate, onmodel })               // OBS 안의
 - 폴더에 든 스킨(`hair/red`)은 폴더마다 한 묶음이 되고, 나머지는 `skin` 묶음이 된다. 두 묶음에 같은 부위가 있으면 부위가 적은 쪽을 쓴다. 기본으로 입은 전신 의상은 `none`으로 벗긴다.
 - 마지막 자세가 첫 자세와 이어지는 동작에는 `loop`를 켠다. 한 번만 틀 동작이면 리그에서 고친다.
 
-그리는 명령에는 모두 `--wear outfit=casual,hat=none`과 `--face smile`을 줄 수 있다. 묶음마다 정하려면 `--face eyes=wink,mouth=smile`로 쓴다. `--show ik`는 팔다리와 목표를, `--show paths`는 곡선과 점과 그 위의 뼈를, `--show helpers`는 보조 관절과 그것이 따라가는 뼈, `--show areas`는 영역과 점, `--show vertices`는 메시 정점, `--show forms`는 form의 점을 표시한다. 지금 의상에서 꺼진 것은 그리지 않는다.
+그리는 명령에는 모두 `--wear outfit=casual,hat=none`과 `--face smile`을 줄 수 있다. 묶음마다 정하려면 `--face eyes=wink,mouth=smile`로 쓴다. `--show ik`는 팔다리와 목표를, `--show paths`는 곡선과 점과 그 위의 뼈를, `--show helpers`는 보조 관절과 그것이 따라가는 뼈, `--show areas`는 영역과 점, `--show vertices`는 메시 정점, `--show forms`는 form의 점을 표시한다. 지금 의상에서 꺼진 것은 그리지 않는다. `--wear`는 적은 순서대로 입히고, `--tuck top=in`이나 `top=over`는 상의를 넣거나 뺀다(2.8.1). `view`, `sheet`, `video`는 `--cut "레이어,레이어:x,y,x,y"`로 자른다. 선이 여럿이면 세미콜론으로 나누고, `--after 0.3`은 조각이 떨어진 시간이다(2.20). `--grab "레이어:x,y,x,y"`는 첫 자리를 잡아 마지막 자리까지 당긴 모습을 그린다. `--drop back`은 놓고 `--drop keep`은 구부린 채로 남긴다. 그 뒤로 지난 시간은 `--after`로 적는다(2.21). `--weld "레이어:대상"` 또는 `--weld "레이어:대상:fade"`는 그리는 자세에서 먼저 붙인다(2.22).
 
 동작을 쓰는 명령에는 `--over wave,nod:add`로 레인 1, 2, …의 동작을 겹친다. `view --hit 320,160`은 그 자리의 영역을 알려 준다. `trace`와 `info`는 이벤트의 시각을, `info`는 `order` 키의 시각과 옵션의 `with`도 낸다. 시트의 칸과 표정은 쓰는 리그에서만 나온다.
 

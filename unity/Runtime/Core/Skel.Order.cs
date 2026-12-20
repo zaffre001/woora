@@ -25,7 +25,7 @@ namespace Woora
                 for (; i < voices.Count && voices[i].Lane == lane; i++) { var v = voices[i]; if (v.Clip == Silence) continue; sum += v.Weight; if (most == null || v.Weight > most.Weight) most = v; }
                 if (most?.Clip.Order != null && sum * strength[lane] >= 0.4999f) top = most;
             }
-            var now = top?.Clip.OrderAt(top.Time + carry) ?? plain; if (now == order) return;
+            var now = top?.Clip.OrderAt(top.Time + carry) ?? plain; now = WithTucks(now); if (now == order) return;
             bool same = true; for (int i = 0; i < now.Length; i++) same &= now[i] == order[i];
             order = now; if (!same) OrderVersion++;
         }

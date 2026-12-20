@@ -24,7 +24,7 @@ namespace Woora
             }
             foreach (var v in voices) Carry(v);
             foreach (var f in faces) { var was = Array.Find(old.faces, x => x.Group.Name == f.Group.Name); if (was != null) Carry(was, f); }
-            CarrySprings(old); CarryForms(old);
+            CarryTucks(old); CarrySprings(old); CarryForms(old); CarryBends(old); if (slices.Count > 0) Slices();
             Follow(); changed = true; muted = Array.IndexOf(live, false) >= 0; Look(visible); Refresh(); LookVersion++; OrderVersion++;
         }
 

@@ -22,7 +22,7 @@ namespace Woora
                 worn[g] = Rig.SkinGroups[g].Default;
                 foreach (var o in Rig.SkinGroups[g].Options) foreach (int i in o.Show) onlyWorn[i] = true;
             }
-            StartFaces(); Look(visible); StartBrought();
+            StartFaces(); Look(visible); StartTucks(); StartBrought();
         }
 
         void Look(bool[] v)
@@ -44,7 +44,7 @@ namespace Woora
                 if (o < 0) throw new ArgumentException($"\"{group}\" has no option named \"{option}\". {Suggest(option, all.Select(x => x.Name).Append("none").ToArray(), "options")}");
             }
             if (worn[g] == o) return;
-            worn[g] = o; if (brought.Length > 0) { Follow(); changed = true; } LookAgain();
+            worn[g] = o; when[g] = ++dressed; if (brought.Length > 0) { Follow(); changed = true; } TuckAgain(); LookAgain();
         }
         void LookAgain()
         {
@@ -73,6 +73,7 @@ namespace Woora
         {
             int n = Rig.Bones.Count, limbs = n + Rig.Iks.Count, all = limbs + Rig.Paths.Count; active = new bool[all]; live = new bool[all]; young = new int[n + Rig.Hair.Count]; bool any = false; brought = new bool[all];
             foreach (var g in Rig.SkinGroups) foreach (var o in g.Options) { foreach (int i in o.With) any = brought[i] = true; foreach (int k in o.Limbs) any = brought[n + k] = true; foreach (int k in o.Paths) any = brought[limbs + k] = true; }
+            any |= Rig.Tucks.Exists(t => t.Top.Chains.Length > 0);
             if (!any) brought = new bool[0];
             int some = any ? n : 0; fresh = new bool[some]; oldX = new float[some]; oldY = new float[some]; old = new Stance[some];
             Follow(); Array.Copy(active, live, all); muted = Array.IndexOf(live, false) >= 0;
@@ -89,6 +90,7 @@ namespace Woora
         {
             int n = Rig.Bones.Count, limbs = n + Rig.Iks.Count; for (int i = 0; i < active.Length; i++) active[i] = brought.Length == 0 || !brought[i];
             for (int g = 0; g < worn.Length; g++) if (worn[g] >= 0) { var o = Rig.SkinGroups[g].Options[worn[g]]; foreach (int i in o.With) active[i] = true; foreach (int k in o.Limbs) active[n + k] = true; foreach (int k in o.Paths) active[limbs + k] = true; }
+            foreach (var t in Rig.Tucks) if (tucks[t.Index] > 0) foreach (int i in t.Top.Chains) active[i] = false; // a hem inside the trousers does not swing
             for (int i = 0; i < n; i++) { int p = Rig.Bones[i].Parent; if (p >= 0 && !active[p]) active[i] = false; } // parents come first in the list
             for (int i = n; i < limbs; i++) { var k = Rig.Iks[i - n]; if (!active[k.First] || k.Second >= 0 && !active[k.Second]) active[i] = false; }
             foreach (var p in Rig.Paths) foreach (int b in p.Bones) if (!active[b]) active[limbs + p.Index] = false;

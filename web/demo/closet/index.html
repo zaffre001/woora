@@ -1,0 +1,32 @@
+<!DOCTYPE html>
+<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Tucked in or not? The order you dress in decides | woora</title>
+<meta name="description" content="A tiny dressing game: put the trousers on last and they take the shirt in, put the shirt on last and it hangs over them. Live 2D cloth from one text file, with woora.">
+<link rel="canonical" href="https://zaffre001.github.io/woora/demo/closet/">
+<style>
+  :root { color-scheme: dark; --bg: #16161a; --head: #fffffe; --fg: #94a1b2; --line: #72757e; --on: #7f5af0 } * { box-sizing: border-box }
+  body { margin: 0; height: 100dvh; display: grid; grid-template-columns: 1fr 280px; background: var(--bg); color: var(--fg); font: 15px/1.45 system-ui, sans-serif }
+  canvas { width: 100%; height: 100%; min-height: 0; display: block; background: #f4efe6 } aside { padding: 20px; overflow: auto } h1 { color: var(--head); font-size: 20px; margin: 0 0 4px } h2 { color: var(--head); font-size: 14px; margin: 20px 0 8px } p { margin: 0 }
+  .row { display: flex; flex-wrap: wrap; gap: 6px } button { font: inherit; color: inherit; background: none; border: 1px solid var(--line); border-radius: 6px; padding: 8px 14px; min-height: 44px; cursor: pointer } button[aria-pressed=true] { border-color: var(--on); color: var(--head); background: #7f5af033 } button:disabled { opacity: .4; cursor: default } a { color: var(--head) }
+  @media (max-width: 700px) { body { grid-template: 55dvh 1fr / 1fr } }
+</style>
+<canvas aria-label="the figure"></canvas>
+<aside><h1>Tucked in or not?</h1><p id="note" role="status">Loading…</p><h2>Top</h2><div class="row" id="top"></div><h2>Bottom</h2><div class="row" id="bottom"></div><h2>Or just pull it</h2><button id="pull" disabled>Tuck in</button>
+<p style="margin-top:24px"><a href="../">More of woora</a></p></aside>
+<script type="module">
+  import { load } from '../../woora.js'
+  const $ = q => document.querySelector(q), on = { top: null, bottom: null }
+  try {
+    const f = window.figure = await load($('canvas'), { rig: 'rig.json', atlas: 'atlas.json' }); f.play('sway', { fade: 0 })
+    const tell = () => {
+      const both = on.top && on.bottom, into = both && f.tucked('top'); $('#pull').disabled = !both; $('#pull').textContent = into ? 'Pull it out' : 'Tuck in'
+      $('#note').textContent = !both ? 'Put on a top and a bottom. The order matters.' : `The ${on.top} is ${into ? 'inside' : 'over'} the ${on.bottom}.`
+      for (const b of document.querySelectorAll('[data-of]')) b.setAttribute('aria-pressed', on[b.dataset.of] === b.textContent)
+    }
+    for (const name of f.outfits) {
+      const [group, option] = name.split('='), b = document.createElement('button'); b.textContent = option; b.dataset.of = group
+      b.onclick = () => { on[group] = on[group] === option ? null : option; f.tuck('top', null); f.wear(group, on[group]); tell() }; $('#' + group).append(b) // again takes it off
+    }
+    for (const group in on) f.wear(group, null)
+    $('#pull').onclick = () => { f.tuck('top', !f.tucked('top')); tell() }; tell()
+  } catch (e) { $('#note').textContent = 'Could not start: ' + e.message; console.error(e) }
+</script></html>

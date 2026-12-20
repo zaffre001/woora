@@ -30,7 +30,7 @@ jobs:
           dotnet --version
       - run: ./woora test
       - name: Check the examples
-        run: for r in danmu examples/bear examples/walker examples/robot examples/claude examples/snake; do ./woora check $r/rig.json; done
+        run: for r in danmu examples/bear examples/walker examples/robot examples/claude examples/snake examples/closet; do ./woora check $r/rig.json; done
       - name: The VTuber module stays out of games
         run: |
           if grep -rnil vtuber unity/ godot/src/*.cs web/Bridge.cs web/woora.js; then echo "a game would contain the module"; exit 1; fi

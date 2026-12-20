@@ -14,7 +14,7 @@ func show_figure(rig: String, size: Vector2i) -> Array:
 	view.add_child(figure); root.add_child(view); figure.set_process_internal(false); return [figure, view]
 func picture(view: SubViewport) -> Image:
 	if not seen: return null
-	await process_frame; await RenderingServer.frame_post_draw; var i := view.get_texture().get_image(); i.convert(Image.FORMAT_RGBA8); return i
+	await process_frame; RenderingServer.force_draw(); var i := view.get_texture().get_image(); i.convert(Image.FORMAT_RGBA8); return i
 
 func run():
 	await process_frame
@@ -25,8 +25,21 @@ func run():
 		figure.clip = option(words, "--clip")
 		if figure.clip != "": figure.play(figure.clip, 0)
 		if "--with" in words: figure.add_outfit("res://test/rigs/%s/outfit.json" % option(words, "--with").get_base_dir().get_file())
+		for pair in option(words, "--wear").split(",", false): figure.wear(pair.get_slice("=", 0), pair.get_slice("=", 1))
+		for pair in option(words, "--tuck").split(",", false): figure.tuck(pair.get_slice("=", 0), pair.get_slice("=", 1) == "in")
 		for pair in option(words, "--set").split(",", false): figure.set_control(pair.get_slice("=", 0), pair.get_slice("=", 1).to_float())
 		figure.settle(option(words, "--t").to_float())
+		for one in option(words, "--cut").split(";", false):
+			var at: PackedFloat64Array = one.get_slice(":", 1).split_floats(","); var stroke := PackedVector2Array(); for i in range(0, at.size(), 2): stroke.append(figure.to_global(Vector2(at[i] - want.get_width() * 0.5, at[i + 1] - want.get_height())))
+			figure.cut(one.get_slice(":", 0), stroke)
+		var names: String = option(words, "--weld"); if names != "": figure.weld(names.get_slice(":", 0), names.get_slice(":", 1))
+		if option(words, "--grab") != "":
+			var way: PackedFloat64Array = option(words, "--grab").get_slice(":", 1).split_floats(","); var to_place := func(x: float, y: float) -> Vector2: return figure.to_global(Vector2(x - want.get_width() * 0.5, y - want.get_height()))
+			var hand: int = figure.grab(option(words, "--grab").get_slice(":", 0), to_place.call(way[0], way[1]))
+			for i in range(1, 41): var u := minf(1, i / 20.0); figure.drag(hand, to_place.call(lerpf(way[0], way[2], u), lerpf(way[1], way[3], u))); figure.advance(1.0 / 60)
+			if option(words, "--drop") != "": figure.drop(hand, option(words, "--drop") == "keep")
+		for i in roundi(option(words, "--after").to_float() * 60): figure.advance(1.0 / 60)
+		figure.advance(0.0)
 		var got: Image = await picture(made[1]); got.save_png("res://test/rigs/%s.got.png" % words[0])
 		var a := want.get_data(); var b := got.get_data(); var far := 0; var most := 0
 		for i in range(0, a.size(), 4):

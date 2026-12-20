@@ -14,7 +14,7 @@ namespace Woora
         /// <summary>Which cells of a layer's mesh have anything in them, row by row.</summary>
         public sealed class Grid { public int X, Y; public bool[] Filled; }
         /// <summary>Where a picture is. Own holds the layers that cut the same picture into another grid.</summary>
-        public sealed class Entry { public int Page, X, Y, W, H; public Grid Grid; public Dictionary<string, Grid> Own = new Dictionary<string, Grid>(); }
+        public sealed class Entry { public int Page, X, Y, W, H; public Grid Grid; /** Where the picture is to be seen, for a layer that a game may cut, see Rig.SolidOf. Else null. */ public bool[] Solid; public Dictionary<string, Grid> Own = new Dictionary<string, Grid>(); }
 
         public readonly List<Page> Pages = new List<Page>();
         public readonly Dictionary<string, Entry> Images = new Dictionary<string, Entry>();
@@ -30,6 +30,7 @@ namespace Woora
             foreach (var f in n["images"].Fields())
             {
                 var i = f.Value; var at = Whole(i["at"], 2, 0); var s = Whole(i["size"], 2, 1); var e = new Entry { Page = (int)i["page"].Num(0), X = at[0], Y = at[1], W = s[0], H = s[1], Grid = ReadGrid(i) };
+                if (i["solid"].Exists) e.Solid = ReadBits(i["solid"], (e.W + 1) / 2 * ((e.H + 1) / 2), $"a picture of {e.W}x{e.H}");
                 foreach (var l in i["layers"].Fields()) { e.Own[l.Key] = ReadGrid(l.Value); l.Value.Done(); }
                 if (e.Page < 0 || e.Page >= a.Pages.Count) i["page"].Error("there is no such page");
                 else if (e.X + e.W > a.Pages[e.Page].W || e.Y + e.H > a.Pages[e.Page].H) i.Error("the picture does not fit on its page");
@@ -47,14 +48,17 @@ namespace Woora
         // of the first hex digit; unused bits at the end are 0.
         static Grid ReadGrid(Node n)
         {
-            var s = Whole(n["grid"], 2, 1); string hex = n["cells"].Str(""); var g = new Grid { X = s[0], Y = s[1], Filled = new bool[s[0] * s[1]] };
-            if (hex.Length != (g.Filled.Length + 3) / 4) { n["cells"].Error($"a {g.X}x{g.Y} grid needs {(g.Filled.Length + 3) / 4} hex digits, got {hex.Length}"); return g; }
-            for (int i = 0; i < g.Filled.Length; i++)
+            var s = Whole(n["grid"], 2, 1); return new Grid { X = s[0], Y = s[1], Filled = ReadBits(n["cells"], s[0] * s[1], $"a {s[0]}x{s[1]} grid") };
+        }
+        static bool[] ReadBits(Node n, int count, string what)
+        {
+            string hex = n.Str(""); var r = new bool[count]; if (hex.Length != (count + 3) / 4) { n.Error($"{what} needs {(count + 3) / 4} hex digits, got {hex.Length}"); return r; }
+            for (int i = 0; i < count; i++)
             {
-                int d = "0123456789abcdef".IndexOf(char.ToLowerInvariant(hex[i / 4])); if (d < 0) { n["cells"].Error($"'{hex[i / 4]}' is not a hex digit"); break; }
-                g.Filled[i] = (d >> (3 - i % 4) & 1) != 0;
+                int d = "0123456789abcdef".IndexOf(char.ToLowerInvariant(hex[i / 4])); if (d < 0) { n.Error($"'{hex[i / 4]}' is not a hex digit"); break; }
+                r[i] = (d >> (3 - i % 4) & 1) != 0;
             }
-            return g;
+            return r;
         }
 
         /// <summary>The same rig as from the layer pictures, without looking at pixels.</summary>
@@ -80,7 +84,7 @@ namespace Woora
         {
             if (!Images.TryGetValue(image, out var e)) throw new ArgumentException("it is not in the atlas, pack the atlas again");
             var g = layer != null && e.Own.TryGetValue(layer, out var own) ? own : e.Grid;
-            return new AlphaImage { W = e.W, H = e.H, GridX = g.X, GridY = g.Y, Filled = g.Filled };
+            return new AlphaImage { W = e.W, H = e.H, GridX = g.X, GridY = g.Y, Filled = g.Filled, Solid = e.Solid };
         }
 
         // ---- writing ----
@@ -88,14 +92,15 @@ namespace Woora
         public string ToJson()
         {
             var b = new StringBuilder("{\n  \"wooraAtlas\": 1,\n  \"pages\": [\n"); string C(int v) => v.ToString(CultureInfo.InvariantCulture);
-            string Cells(Grid g)
+            string Cells(Grid g) => $"\"grid\": [{C(g.X)}, {C(g.Y)}], \"cells\": {Bits(g.Filled)}";
+            string Bits(bool[] of)
             {
-                var s = new StringBuilder($"\"grid\": [{C(g.X)}, {C(g.Y)}], \"cells\": \"");
-                for (int i = 0; i < g.Filled.Length; i += 4) { int d = 0; for (int k = 0; k < 4; k++) d = d * 2 + (i + k < g.Filled.Length && g.Filled[i + k] ? 1 : 0); s.Append("0123456789abcdef"[d]); }
+                var s = new StringBuilder("\"");
+                for (int i = 0; i < of.Length; i += 4) { int d = 0; for (int k = 0; k < 4; k++) d = d * 2 + (i + k < of.Length && of[i + k] ? 1 : 0); s.Append("0123456789abcdef"[d]); }
                 return s.Append('"').ToString();
             }
             b.Append(string.Join(",\n", Pages.Select(p => $"    {{ \"image\": {Quote(p.Image)}, \"size\": [{C(p.W)}, {C(p.H)}] }}"))).Append("\n  ],\n  \"images\": {\n");
-            b.Append(string.Join(",\n", Images.Select(i => $"    {Quote(i.Key)}: {{ \"page\": {C(i.Value.Page)}, \"at\": [{C(i.Value.X)}, {C(i.Value.Y)}], \"size\": [{C(i.Value.W)}, {C(i.Value.H)}], {Cells(i.Value.Grid)}"
+            b.Append(string.Join(",\n", Images.Select(i => $"    {Quote(i.Key)}: {{ \"page\": {C(i.Value.Page)}, \"at\": [{C(i.Value.X)}, {C(i.Value.Y)}], \"size\": [{C(i.Value.W)}, {C(i.Value.H)}], {Cells(i.Value.Grid)}" + (i.Value.Solid == null ? "" : $", \"solid\": {Bits(i.Value.Solid)}")
                 + (i.Value.Own.Count == 0 ? "" : ", \"layers\": { " + string.Join(", ", i.Value.Own.Select(o => $"{Quote(o.Key)}: {{ {Cells(o.Value)} }}")) + " }") + " }")));
             return b.Append("\n  }\n}\n").ToString();
         }
@@ -125,6 +130,7 @@ namespace Woora
                 var e = a.Images[l.Image] = a.Images[names[k]]; // another name for the same part of a sheet shares the entry
                 if (e.Grid.X != g.X || e.Grid.Y != g.Y) e.Own[l.Name] = g;
             }
+            foreach (var l in rig.Layers) if (l.Solid != null) a.Images[l.Image].Solid = l.Solid;
             if (names.Count == 0) throw new ArgumentException("the rig has no layers");
             // Everything sits on a 4 pixel raster. Compressed textures work in blocks of 4x4, so no block holds two pictures,
             // and the first two mip levels do not mix them either.

@@ -49,14 +49,18 @@ Shared options
   --bg <rrggbb|none>   background, default ffffff
   --layers a,b         draw only these layers      --hide a,b   leave these out
   --with gown.json,hat.json                        outfit files to add to the rig, for every command that reads one
-  --wear outfit=casual,hat=none                    what to wear
+  --wear outfit=casual,hat=none                    what to wear, put on in this order
+  --tuck top=in                                    a top inside the trousers or the skirt, or top=over them
+  --cut ""hair:100,300,250,310""                     view, sheet, video: cut a layer along x,y,x,y. --after 0.3: what came off has fallen for so long
+  --weld ""cuff:hand""                                view, sheet, video: one layer stays on another where they meet now. ""cuff:hand:40"": only 40 pixels around
+  --grab ""hair:300,500,400,450""                    view, sheet, video: pull a layer from x,y to x,y. --drop back lets go, --drop keep leaves it bent
   --face smile         the expression, or one for each group: eyes=wink,mouth=smile
   --over wave,nod:add  clips on the lanes above --clip, lowest first; :add adds to what is below instead of covering it
   --show bones,names,grid,mesh,volume,ik,paths,helpers,areas,vertices,forms   overlays (view, video)
   --hit x,y            name the area at this place of the canvas (view)";
 
         static Dictionary<string, string> opt = new Dictionary<string, string>();
-        static readonly string[] Known = { "o", "set", "clip", "t", "only", "frames", "points", "gain", "fps", "loops", "crop", "size", "bg", "layers", "hide", "show", "wear", "face", "max", "pad", "pot", "over", "hit", "with", "replace", "take", "map" };
+        static readonly string[] Known = { "o", "set", "clip", "t", "only", "frames", "points", "gain", "fps", "loops", "crop", "size", "bg", "layers", "hide", "show", "wear", "tuck", "cut", "weld", "grab", "drop", "after", "face", "max", "pad", "pot", "over", "hit", "with", "replace", "take", "map" };
 
         internal static int Main(string[] argv)
         {
@@ -206,7 +210,7 @@ Shared options
                 bones = rig.Bones.Where(b => b.Chain == null && b.Helper == null).Select(b => new { name = b.Name, parent = b.Parent < 0 ? null : rig.Bones[b.Parent].Name, channels = string.Join(" ", Rig.BoneChannels.Take(b.Volume == null ? 5 : 7)) }),
                 chains = rig.Chains.Select(c => new { name = c.Name, parent = rig.Bones[rig.Bones[c.First].Parent].Name, bones = c.Count, length = MathF.Round(c.Length), channels = string.Join(" ", Rig.ChainChannels) }),
                 hair = rig.Hair.Count == 0 ? null : rig.Hair.Select(InfoMass),
-                layers = rig.Layers.Select(InfoLayer),
+                layers = rig.Layers.Select(InfoLayer), cuts = rig.Layers.Where(l => l.Cuts).Select(l => new { layer = l.Name, cut = InfoCut(l) }),
                 ik = InfoIk(),
                 paths = rig.Paths.Count == 0 ? null : InfoPaths(),
                 helpers = InfoHelpers(),
@@ -264,7 +268,7 @@ Shared options
                 // clips and controls are tried in all clothes that bring something, which is only the default outfit when none do
                 var said = new HashSet<string>(); Action<string, string, string> By(Skin[] fit) => In(fit, said, (a, m, h) => Add(a, m, h));
                 foreach (var fit in Fittings()) { CheckIk(By(fit), fit); CheckPaths(By(fit), fit); }
-                CheckSkins((a, m, h) => Add(a, m, h));
+                CheckSkins((a, m, h) => Add(a, m, h)); CheckTucks((a, m, h) => Add(a, m, h)); CheckCuts((a, m, h) => Add(a, m, h));
                 CheckPlay((a, m, h) => Add(a, m, h)); CheckOrder((a, m, h) => Add(a, m, h)); CheckAreas((a, m, h) => Add(a, m, h)); CheckShapes((a, m, h) => Add(a, m, h)); CheckForms((a, m, h) => Add(a, m, h)); CheckFaces((a, m, h) => Add(a, m, h));
                 foreach (var l in rig.Layers)
                 {
@@ -322,7 +326,7 @@ Shared options
 
         static int ViewCmd(string path)
         {
-            Load(path); var s = Posed(false); s.Settle(Num("t", 0, 0, 3600)); var v = Frame(0); var p = raster.Draw(s, v, Bg());
+            Load(path); var s = Posed(false); s.Settle(Num("t", 0, 0, 3600)); CutOption(s); var v = Frame(0); var p = raster.Draw(s, v, Bg());
             var show = List("show"); if (show != null) Overlay(p, s, v, show);
             if (Opt("hit") != null) { string hit = HitOption(s); Out(new { image = Save(p, "view.png"), size = new[] { p.W, p.H }, hit }); return 0; }
             Out(new { image = Save(p, "view.png"), size = new[] { p.W, p.H } }); return 0;
@@ -398,7 +402,7 @@ Shared options
         static int Sheet(string path)
         {
             Load(path); var s = Posed(true); var c = rig.Clips[s.Playing]; int n = (int)Num("frames", 12, 1, 200); var v = Frame(300); int w = v.PxW, h = v.PxH;
-            s.Settle(); var sheet = SheetOf(n, w, h, i => { if (i > 0) Run(s, c.Length / n); return raster.Draw(s, v, Bg()); }, i => $"{c.Length * i / n:0.00}s", out int cols);
+            s.Settle(); CutOption(s); var sheet = SheetOf(n, w, h, i => { if (i > 0) Run(s, c.Length / n); return raster.Draw(s, v, Bg()); }, i => $"{c.Length * i / n:0.00}s", out int cols);
             Out(new { image = Save(sheet, "sheet.png"), size = new[] { sheet.W, sheet.H }, columns = cols }); return 0;
         }
         /// <summary>n pictures of w x h in rows of cols, each with a label above it. draw(i) is asked for them in order, label(i) gives the words of each.</summary>
@@ -462,7 +466,7 @@ Shared options
         {
             Load(path); var s = Posed(true); var c = rig.Clips[s.Playing]; string o = Opt("o", c.Name + ".mp4"); float fps = Num("fps", 30, 1, 240); int loops = (int)Num("loops", 1, 1, 100), n = (int)MathF.Round(c.Length * fps) * loops;
             var show = List("show"); var v = VideoView(o, out int w, out int h); var bg = VideoBg(o);
-            s.Settle();
+            s.Settle(); CutOption(s);
             Encode(o, n, fps, w, h, f => { var p = raster.Draw(s, v, bg); if (show != null) Overlay(p, s, v, show); s.Update(1 / fps); return p; });
             Out(new { output = o, frames = n, fps, size = new[] { w, h } }); return 0;
         }

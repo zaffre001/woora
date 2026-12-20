@@ -47,6 +47,48 @@ namespace Woora
         public void Set(string name, string color) => Skel.Set(name, color);
         /// <summary>Change one group of clothes. null or "none" takes it off.</summary>
         public void Wear(string group, string option) => Skel.Wear(group, option);
+        /// <summary>Put the top of a group into the trousers or over them, whichever was put on first. null leaves it to that again: what is put on later goes over.</summary>
+        public void Tuck(string group, bool? into) => Skel.Tuck(group, into);
+        /// <summary>Cuts a layer, and what is clipped into it, along a stroke through the world, such as where a finger went. Gives the number of pieces that come off: they fall to Skel.Floor.</summary>
+        public int Cut(string layer, params Vector3[] stroke) => Cut(new[] { layer }, stroke);
+        /// <summary>Cuts several layers with one stroke, which Uncut takes back as one.</summary>
+        public int Cut(string[] layers, params Vector3[] stroke)
+        {
+            var p = new float[2 * stroke.Length]; var s = Skel; for (int i = 0; i < stroke.Length; i++) ToCanvas(stroke[i], out p[2 * i], out p[2 * i + 1]); return s.Cut(layers, p);
+        }
+        /// <summary>Takes back the last cut. False when there is none.</summary>
+        public bool Uncut() => Skel.Uncut();
+        /// <summary>Takes hold of a layer at a place in the world, such as where a finger is. Gives a number for Drag and Drop, or 0 when the layer is not there; null for whatever is in front. Radius is in canvas pixels, see Skel.Grab.</summary>
+        public int Grab(string layer, Vector3 at, float radius = 0) => Grab(layer == null ? null : new[] { layer }, at, radius);
+        /// <summary>Takes hold of several layers at once, which give way together.</summary>
+        public int Grab(string[] layers, Vector3 at, float radius = 0) { ToCanvas(at, out float x, out float y); return Skel.Grab(layers, x, y, radius); }
+        /// <summary>Moves a hand to a place in the world. False when it holds nothing any more.</summary>
+        public bool Drag(int hand, Vector3 to) { ToCanvas(to, out float x, out float y); return Skel.Drag(hand, x, y); }
+        /// <summary>Lets go. What was held swings back, or with keep stays bent as it is.</summary>
+        public bool Drop(int hand, bool keep = false) => Skel.Drop(hand, keep);
+        /// <summary>Picks up a piece that has come off, at a place in the world. Gives a number for Drag, Turn, Drop and Weld, or 0 when no piece is there.</summary>
+        public int Pick(Vector3 at) { ToCanvas(at, out float x, out float y); return Skel.Pick(x, y); }
+        /// <summary>Turns a piece in the hand to so many degrees clockwise from how it was when it was cut.</summary>
+        public bool Turn(int hand, float degrees) => Skel.Turn(hand, degrees);
+        /// <summary>Welds a layer onto another where the two lie on one another now. With a fade only what is that near to the weld, in canvas pixels, follows. False when they do not meet.</summary>
+        public bool Weld(string layer, string onto, float fade = 0) => Skel.Weld(layer, onto, fade);
+        /// <summary>The same along a seam through the world.</summary>
+        public bool Weld(string layer, string onto, float fade, Vector3[] seam)
+        {
+            var p = new float[2 * seam.Length]; for (int i = 0; i < seam.Length; i++) ToCanvas(seam[i], out p[2 * i], out p[2 * i + 1]); return Skel.Weld(layer, onto, fade, p);
+        }
+        /// <summary>Welds the piece that a hand holds onto one of these layers, or without names onto the one it was cut from.</summary>
+        public bool Weld(int hand, params string[] onto) => Skel.Weld(hand, onto);
+        /// <summary>Undoes the last weld, or all of them. False when there is none.</summary>
+        public bool Unweld(bool all = false) => Skel.Unweld(all);
+        /// <summary>Undoes what holds this layer and its pieces.</summary>
+        public bool Unweld(string layer) => Skel.Unweld(layer);
+        /// <summary>Takes back the last bend that was kept, or all of them. False when there is none.</summary>
+        public bool Unbend(bool all = false) => Skel.Unbend(all);
+        /// <summary>Makes a layer whole again, or every layer.</summary>
+        public void Mend(string layer = null) => Skel.Mend(layer);
+        /// <summary>Takes away the pieces that have come off.</summary>
+        public void Sweep() => Skel.Sweep();
         /// <summary>Change the expression, in every group that has one of this name or in one group. "neutral" is the picture as drawn, and null leaves it to the clips. Without a time it takes as long as the rig says.</summary>
         public void Face(string name, string group = null, float fade = -1) => Skel.Face(name, group, fade);
         /// <summary>Run, Hold (chains keep the shape they have now) or Off (chains are stiff).</summary>
@@ -80,7 +122,7 @@ namespace Woora
 
         Skel skel; Atlas sheet; Mesh mesh; bool stale, arranged, light; Vector3 last; float angle; int side; // where the object was, and how it was turned, when skel was last told
         bool[] drawable, easy, shown;                          // per layer; easy: clipped in the shader, without the stencil
-        Dye[] dyes; int[] tris; Piece[] pieces; Run[] runs; Material[][] lists; int vertCount, triCount, pieceCount, runCount, orderSeen;
+        Dye[] dyes; int[] tris; Piece[] pieces; Run[] runs; Material[][] lists; int vertCount, triCount, pieceCount, runCount, orderSeen, meshSeen, bendSeen;
         Material[] mats; readonly List<(Shader, Texture2D, Use, Mix)> held = new List<(Shader, Texture2D, Use, Mix)>();
         static readonly VertexAttributeDescriptor[] Format =
         {
@@ -126,11 +168,11 @@ namespace Woora
         /// <summary>Makes the mesh and all that has the size of a rig.</summary>
         void Lay(Rig r)
         {
-            Release(); int n = r.Layers.Count, nv = 0, nt = 0; drawable = new bool[n]; easy = new bool[n]; shown = new bool[n];
+            Release(); meshSeen = skel == null ? 0 : skel.MeshVersion; int n = r.Layers.Count, nv = 0, nt = 0; drawable = new bool[n]; easy = new bool[n]; shown = new bool[n];
             foreach (var l in r.Layers)
             {
                 var m = l.Clip < 0 ? null : r.Layers[l.Clip]; drawable[l.Index] = l.Count > 0 && (m == null || m.Count > 0); if (!drawable[l.Index]) continue;
-                easy[l.Index] = m != null && Rigid(r, l.Outside ? m : l) && PageOf(l) == PageOf(m); nv += l.Count + (m == null ? 0 : m.Count); nt += l.Tris.Length + (m == null ? 0 : m.Tris.Length);
+                easy[l.Index] = m != null && m.Loose == 0 && Rigid(r, l.Outside ? m : l) && PageOf(l) == PageOf(m); nv += l.Count + (m == null ? 0 : m.Count); nt += l.Tris.Length + (m == null ? 0 : m.Tris.Length);
             }
             Reserve(r, nv, 2 * n); dyes = new Dye[nv]; tris = new int[nt]; pieces = new Piece[2 * n]; runs = new Run[3 * n]; lists = new Material[3 * n + 1][]; mats = new Material[4 * Uses * sheet.Pages.Count]; arranged = false; light = r.Layers.Exists(l => l.Blend == Blend.Add);
             mesh = new Mesh { name = rig.name, hideFlags = HideFlags.HideAndDontSave, indexFormat = nv > 65535 ? IndexFormat.UInt32 : IndexFormat.UInt16 };
@@ -142,7 +184,7 @@ namespace Woora
         /// <summary>Moves with one bone and never bends, so one matrix says where any point falls in the picture. A written mesh may show its picture turned or stretched.</summary>
         static bool Rigid(Rig r, Layer l)
         {
-            if (l.Written || l.Warps.Count > 0 || l.Shapes.Count > 0 || l.Forms.Count > 0 || l.Lattice != null || r.Bones[l.BoneIx[0]].Volume != null) return false;
+            if (l.Written || l.Sliced || l.Warps.Count > 0 || l.Shapes.Count > 0 || l.Tucks.Count > 0 || l.Forms.Count > 0 || l.Lattice != null || r.Bones[l.BoneIx[0]].Volume != null) return false;
             for (int i = 0; i < l.Count; i++) if (l.BoneIx[4 * i] != l.BoneIx[0] || l.Weight[4 * i] < 0.9999f) return false; return true;
         }
 
@@ -184,7 +226,7 @@ namespace Woora
                 // A clipped layer is drawn on the mesh of the layer that clips it, and the shader multiplies the two alphas.
                 // That needs a rigid layer on the same page. Any other gets a stencil mask, with a harder edge and three more draw calls.
                 // A layer seen outside another keeps its own mesh, since it reaches past the other one, and there it is the other one that must be rigid.
-                int want = m == null || easy[l.Index] ? -1 : m.Index;
+                int want = m == null || easy[l.Index] && !skel.Dented(l.Outside ? m : l) ? -1 : m.Index;
                 if (mask != want)
                 {
                     if (mask >= 0) runs[runCount++] = off; // so that the mask cannot leak to the next figure

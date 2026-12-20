@@ -115,6 +115,46 @@ export class Figure {
   /** An expression, as listed under "faces": face('smile'), face('wink', { group: 'eyes' }). face(null) leaves it to the clips again. */
   face(name, { group = null, fade = -1 } = {}) { this.core.ShowFace(this.id, name, group, fade) }
   wear(group, option) { this.core.Wear(this.id, group, option) }
+  /** Puts the top of a group into what is worn at the waist (true) or over it (false). null: what was put on later goes over. */
+  tuck(group, into = true) { this.core.Tuck(this.id, group, into === null ? -1 : into ? 1 : 0) }
+  /** Takes hold of a layer, of several, or with null of whatever is in front, at a place of the page. Gives a number for drag and drop, or 0 when nothing is there. radius is in canvas pixels. */
+  grab(layers, clientX, clientY, radius = 0) { return this.core.Grab(this.id, layers == null ? null : [layers].flat(), ...this.place(clientX, clientY), radius) }
+  /** Moves a hand to a place of the page. False when it holds nothing any more. */
+  drag(hand, clientX, clientY) { return this.core.Drag(this.id, hand, ...this.place(clientX, clientY)) }
+  /** Lets go. What was held swings back, or with { keep: true } stays bent as it is. */
+  drop(hand, { keep = false } = {}) { return this.core.Drop(this.id, hand, keep) }
+  /** Takes back the last bend that was kept, or with { all: true } all of them. False when there is none. */
+  unbend({ all = false } = {}) { return this.core.Unbend(this.id, all) }
+  get bends() { return this.core.Bends(this.id) }
+  /** Picks up a piece that has come off, at a place of the page. Gives a number for drag, turn, drop and weldPiece, or 0 when no piece is there. */
+  pick(clientX, clientY) { return this.core.Pick(this.id, ...this.place(clientX, clientY)) }
+  /** Turns a piece in the hand to so many degrees clockwise from how it was when it was cut. */
+  turn(hand, degrees) { return this.core.Turn(this.id, hand, degrees) }
+  /** Welds a layer onto another where they lie on one another now, or along a seam [[clientX, clientY], ...]. With fade, only what is that near to the weld follows, in canvas pixels. False when they do not meet. */
+  weld(layer, onto, { fade = 0, seam = null } = {}) { return this.core.Weld(this.id, layer, onto, fade, seam && seam.flatMap(p => this.place(...p))) }
+  /** Welds the piece that a hand holds onto whichever of these layers it covers most of, or without names onto the one it was cut from. */
+  weldPiece(hand, onto = []) { return this.core.WeldPiece(this.id, hand, [onto].flat()) }
+  /** Undoes the last weld, those of one layer, or with { all: true } all of them. False when there is none. */
+  unweld(layer = null, { all = false } = {}) { return this.core.Unweld(this.id, layer, all) }
+  get welds() { return this.core.Welds(this.id) }
+  /** Cuts a layer, or several, along places of the page [[clientX, clientY], ...], and gives the number of pieces that come off. They fall to the lower edge of the canvas. */
+  cut(layers, places) { const n = this.core.Cut(this.id, [layers].flat(), places.flatMap(p => this.place(...p))); this.lay(); return n }
+  /** Takes back the last cut. False when there is none. */
+  uncut() { const any = this.core.Uncut(this.id); this.lay(); return any }
+  /** Makes a layer whole again, or every layer. */
+  mend(layer = null) { this.core.Mend(this.id, layer); this.lay() }
+  /** Takes away the pieces that have come off. */
+  sweep() { this.core.Sweep(this.id); this.lay() }
+  /** How many cuts uncut() can take back, and how many pieces lie about. */
+  get cuts() { return this.core.Cuts(this.id) }
+  get pieces() { return this.core.Pieces(this.id) }
+  /** Where pieces that come off land: a height in picture pixels. The lower edge of the canvas unless it is set. */
+  floor(y) { this.core.SetFloor(this.id, y) }
+  /** Whether a layer is seen at a place of the picture now, whatever lies in front of it. */
+  covers(layer, x, y) { return this.core.Covers(this.id, layer, x, y) }
+  /** How far down layers reach now at each x of the picture, in picture pixels, without pieces that have come off, unless they are welded on again. NaN where there is nothing. */
+  reach(layers, xs) { return this.core.Reach(this.id, [layers].flat(), xs) }
+  tucked(group) { return this.core.Tucked(this.id, group) }
   /** Loads clothes from an outfit file and its atlas.json (urls) while everything plays on, and gives the name of the outfit. wear() then puts on its options. If the file does not fit, this throws and the figure stays as it is. */
   async addOutfit({ outfit, atlas }) {
     const [outfitText, atlasText] = await Promise.all([text(outfit), atlas ? text(atlas) : null]), pages = atlas ? await this.textures(this.core.PagesOf(atlasText), new URL(atlas, document.baseURI)) : []
