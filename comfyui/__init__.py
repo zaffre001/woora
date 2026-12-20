@@ -19,6 +19,8 @@ import numpy as np
 import torch
 from PIL import Image
 
+import comfy.model_management
+import comfy.utils
 import folder_paths
 from comfy_api.latest import InputImpl
 
@@ -110,6 +112,51 @@ def inside(path):
 
 def given(path):
     return path.strip().strip('"') if isinstance(path, str) else ""
+
+
+def report_steps(pipeline, passes):
+    """Shows the sampling steps of a See-through pipeline as progress, and lets Cancel work between them."""
+    scheduler = getattr(pipeline, "scheduler", None)
+    if scheduler is None or getattr(scheduler, "_woora_progress", False):
+        return
+    step, state = scheduler.step, {"bar": None, "n": 0, "total": 0}
+
+    def wrapped(*args, **kwargs):
+        comfy.model_management.throw_exception_if_processing_interrupted()
+        out = step(*args, **kwargs)
+        total = passes * (getattr(scheduler, "num_inference_steps", None) or 1)
+        if state["bar"] is None or state["n"] >= state["total"] or state["total"] != total:
+            state.update(bar=comfy.utils.ProgressBar(total), n=0, total=total)
+        state["n"] += 1
+        state["bar"].update_absolute(state["n"])
+        return out
+
+    scheduler.step = wrapped
+    scheduler._woora_progress = True
+
+
+class WooraLowMemory:
+    @classmethod
+    def INPUT_TYPES(cls):
+        return {"required": {
+            "layerdiff_model": ("SEETHROUGH_LAYERDIFF_MODEL", {"tooltip": "The output of SeeThrough Load LayerDiff Model"}),
+            "depth_model": ("SEETHROUGH_DEPTH_MODEL", {"tooltip": "The output of SeeThrough Load Depth Model"}),
+        }}
+
+    RETURN_TYPES = ("SEETHROUGH_LAYERDIFF_MODEL", "SEETHROUGH_DEPTH_MODEL")
+    RETURN_NAMES = ("layerdiff_model", "depth_model")
+    FUNCTION = "patch"
+    CATEGORY = CATEGORY
+    DESCRIPTION = ("On a Mac (MPS), computes See-through's attention a few frames at a time, so that it does not run out of memory "
+                   "and swap. The result is the same. On other GPUs it only shows the steps as progress and lets Cancel work between them.")
+
+    def patch(self, layerdiff_model, depth_model):
+        if comfy.model_management.get_torch_device().type == "mps":
+            from . import lowmem  # needs diffusers, which comes with See-through
+            lowmem.apply(layerdiff_model)
+            lowmem.apply(depth_model)
+        report_steps(layerdiff_model, 2)  # one pass for the body, one for the head
+        return (layerdiff_model, depth_model)
 
 
 class WooraSavePSD:
@@ -234,5 +281,6 @@ class WooraVideo:
         return {"ui": ui, "result": (InputImpl.VideoFromFile(path),)}
 
 
-NODE_CLASS_MAPPINGS = {"WooraSavePSD": WooraSavePSD, "WooraAutoRig": WooraAutoRig, "WooraVideo": WooraVideo}
-NODE_DISPLAY_NAME_MAPPINGS = {"WooraSavePSD": "Woora Save PSD", "WooraAutoRig": "Woora Auto Rig", "WooraVideo": "Woora Video"}
+NODE_CLASS_MAPPINGS = {"WooraLowMemory": WooraLowMemory, "WooraSavePSD": WooraSavePSD, "WooraAutoRig": WooraAutoRig, "WooraVideo": WooraVideo}
+NODE_DISPLAY_NAME_MAPPINGS = {"WooraLowMemory": "Woora Low Memory (Mac)", "WooraSavePSD": "Woora Save PSD", "WooraAutoRig": "Woora Auto Rig",
+                              "WooraVideo": "Woora Video"}

@@ -140,7 +140,7 @@
   },
   {
    "id": 5,
-   "type": "SeeThroughLowMemory",
+   "type": "WooraLowMemory",
    "pos": [
     -200,
     1240
@@ -181,7 +181,7 @@
     }
    ],
    "properties": {
-    "Node name for S&R": "SeeThroughLowMemory"
+    "Node name for S&R": "WooraLowMemory"
    },
    "widgets_values": []
   },
