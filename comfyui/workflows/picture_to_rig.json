@@ -1,0 +1,825 @@
+{
+ "id": "86fc3527-87ca-4978-97f1-db3ba97d2df9",
+ "revision": 0,
+ "last_node_id": 15,
+ "last_link_id": 15,
+ "nodes": [
+  {
+   "id": 1,
+   "type": "MarkdownNote",
+   "pos": [
+    -700,
+    0
+   ],
+   "size": [
+    440,
+    620
+   ],
+   "flags": {},
+   "order": 0,
+   "mode": 0,
+   "inputs": [],
+   "outputs": [],
+   "properties": {},
+   "widgets_values": [
+    "## Picture -> PSD -> woora rig\n\n1. Choose a picture in **Load Image** and run.\n2. The results go in `output/woora/<name>_001/`. Each run makes a new folder and leaves the earlier ones alone.\n\n| File | What |\n|---|---|\n| `<name>.psd` | named layers. The last, `background`, is the picture without the figure, filled in |\n| `rig.json`, `layers/` | the woora rig. woora's README says how to play it in Unity, Godot or a page |\n| `review.png`, `idle.mp4` | every control at both ends and the clips, and the idle clip |\n\n**If the face comes out in pieces, or the clothes have holes**, change both `seed`s in group 2 to another same value and run again.\n\n**After editing the PSD by hand**, switch on the two nodes of group 5 (select them, Ctrl+M) and write the PSD's path in `psd_path`. Nothing else runs again. Keep the layer names.\n\n`R` in a name is the left side of the screen."
+   ],
+   "color": "#432",
+   "bgcolor": "#653",
+   "title": "How to use"
+  },
+  {
+   "id": 2,
+   "type": "LoadImage",
+   "pos": [
+    -200,
+    80
+   ],
+   "size": [
+    340,
+    560
+   ],
+   "flags": {},
+   "order": 1,
+   "mode": 0,
+   "inputs": [],
+   "outputs": [
+    {
+     "name": "IMAGE",
+     "type": "IMAGE",
+     "links": [
+      3,
+      9
+     ]
+    },
+    {
+     "name": "MASK",
+     "type": "MASK",
+     "links": []
+    }
+   ],
+   "properties": {
+    "Node name for S&R": "LoadImage"
+   },
+   "widgets_values": [
+    "example.png",
+    "image"
+   ]
+  },
+  {
+   "id": 3,
+   "type": "SeeThrough_LoadLayerDiffModel",
+   "pos": [
+    -200,
+    700
+   ],
+   "size": [
+    330,
+    240
+   ],
+   "flags": {},
+   "order": 2,
+   "mode": 0,
+   "inputs": [],
+   "outputs": [
+    {
+     "name": "layerdiff_model",
+     "type": "SEETHROUGH_LAYERDIFF_MODEL",
+     "links": [
+      1
+     ]
+    }
+   ],
+   "properties": {
+    "Node name for S&R": "SeeThrough_LoadLayerDiffModel"
+   },
+   "widgets_values": [
+    "layerdifforg/seethroughv0.0.2_layerdiff3d",
+    "",
+    "",
+    "none",
+    true,
+    false,
+    true
+   ]
+  },
+  {
+   "id": 4,
+   "type": "SeeThrough_LoadDepthModel",
+   "pos": [
+    -200,
+    1000
+   ],
+   "size": [
+    330,
+    180
+   ],
+   "flags": {},
+   "order": 3,
+   "mode": 0,
+   "inputs": [],
+   "outputs": [
+    {
+     "name": "depth_model",
+     "type": "SEETHROUGH_DEPTH_MODEL",
+     "links": [
+      2
+     ]
+    }
+   ],
+   "properties": {
+    "Node name for S&R": "SeeThrough_LoadDepthModel"
+   },
+   "widgets_values": [
+    "layerdifforg/seethroughv0.0.1_marigold",
+    "none",
+    true,
+    false,
+    true
+   ]
+  },
+  {
+   "id": 5,
+   "type": "SeeThroughLowMemory",
+   "pos": [
+    -200,
+    1240
+   ],
+   "size": [
+    330,
+    80
+   ],
+   "flags": {},
+   "order": 4,
+   "mode": 0,
+   "inputs": [
+    {
+     "name": "layerdiff_model",
+     "type": "SEETHROUGH_LAYERDIFF_MODEL",
+     "link": 1
+    },
+    {
+     "name": "depth_model",
+     "type": "SEETHROUGH_DEPTH_MODEL",
+     "link": 2
+    }
+   ],
+   "outputs": [
+    {
+     "name": "layerdiff_model",
+     "type": "SEETHROUGH_LAYERDIFF_MODEL",
+     "links": [
+      4
+     ]
+    },
+    {
+     "name": "depth_model",
+     "type": "SEETHROUGH_DEPTH_MODEL",
+     "links": [
+      6
+     ]
+    }
+   ],
+   "properties": {
+    "Node name for S&R": "SeeThroughLowMemory"
+   },
+   "widgets_values": []
+  },
+  {
+   "id": 6,
+   "type": "SeeThrough_GenerateLayers",
+   "pos": [
+    210,
+    80
+   ],
+   "size": [
+    320,
+    190
+   ],
+   "flags": {},
+   "order": 5,
+   "mode": 0,
+   "inputs": [
+    {
+     "name": "image",
+     "type": "IMAGE",
+     "link": 3
+    },
+    {
+     "name": "layerdiff_model",
+     "type": "SEETHROUGH_LAYERDIFF_MODEL",
+     "link": 4
+    }
+   ],
+   "outputs": [
+    {
+     "name": "layers",
+     "type": "SEETHROUGH_LAYERS",
+     "links": [
+      5
+     ]
+    },
+    {
+     "name": "preview",
+     "type": "IMAGE",
+     "links": []
+    }
+   ],
+   "properties": {
+    "Node name for S&R": "SeeThrough_GenerateLayers"
+   },
+   "widgets_values": [
+    42,
+    "fixed",
+    1280,
+    30
+   ]
+  },
+  {
+   "id": 7,
+   "type": "SeeThrough_GenerateDepth",
+   "pos": [
+    210,
+    330
+   ],
+   "size": [
+    320,
+    170
+   ],
+   "flags": {},
+   "order": 6,
+   "mode": 0,
+   "inputs": [
+    {
+     "name": "layers",
+     "type": "SEETHROUGH_LAYERS",
+     "link": 5
+    },
+    {
+     "name": "depth_model",
+     "type": "SEETHROUGH_DEPTH_MODEL",
+     "link": 6
+    }
+   ],
+   "outputs": [
+    {
+     "name": "layers_depth",
+     "type": "SEETHROUGH_LAYERS_DEPTH",
+     "links": [
+      7
+     ]
+    },
+    {
+     "name": "preview",
+     "type": "IMAGE",
+     "links": []
+    }
+   ],
+   "properties": {
+    "Node name for S&R": "SeeThrough_GenerateDepth"
+   },
+   "widgets_values": [
+    42,
+    "fixed",
+    -1
+   ]
+  },
+  {
+   "id": 8,
+   "type": "SeeThrough_PostProcess",
+   "pos": [
+    210,
+    560
+   ],
+   "size": [
+    320,
+    130
+   ],
+   "flags": {},
+   "order": 7,
+   "mode": 0,
+   "inputs": [
+    {
+     "name": "layers_depth",
+     "type": "SEETHROUGH_LAYERS_DEPTH",
+     "link": 7
+    }
+   ],
+   "outputs": [
+    {
+     "name": "parts",
+     "type": "SEETHROUGH_PARTS",
+     "links": [
+      8
+     ]
+    },
+    {
+     "name": "preview",
+     "type": "IMAGE",
+     "links": []
+    }
+   ],
+   "properties": {
+    "Node name for S&R": "SeeThrough_PostProcess"
+   },
+   "widgets_values": [
+    true,
+    true
+   ]
+  },
+  {
+   "id": 9,
+   "type": "WooraSavePSD",
+   "pos": [
+    610,
+    80
+   ],
+   "size": [
+    360,
+    170
+   ],
+   "flags": {},
+   "order": 8,
+   "mode": 0,
+   "inputs": [
+    {
+     "name": "parts",
+     "type": "SEETHROUGH_PARTS",
+     "link": 8
+    },
+    {
+     "name": "image",
+     "type": "IMAGE",
+     "link": 9
+    }
+   ],
+   "outputs": [
+    {
+     "name": "psd_path",
+     "type": "STRING",
+     "links": [
+      12
+     ]
+    },
+    {
+     "name": "preview",
+     "type": "IMAGE",
+     "links": [
+      11
+     ]
+    }
+   ],
+   "properties": {
+    "Node name for S&R": "WooraSavePSD"
+   },
+   "widgets_values": [
+    "figure",
+    true
+   ]
+  },
+  {
+   "id": 10,
+   "type": "PreviewImage",
+   "pos": [
+    610,
+    310
+   ],
+   "size": [
+    360,
+    560
+   ],
+   "flags": {},
+   "order": 9,
+   "mode": 0,
+   "inputs": [
+    {
+     "name": "images",
+     "type": "IMAGE",
+     "link": 11
+    }
+   ],
+   "outputs": [],
+   "properties": {
+    "Node name for S&R": "PreviewImage"
+   },
+   "widgets_values": [],
+   "title": "The layers together"
+  },
+  {
+   "id": 11,
+   "type": "WooraAutoRig",
+   "pos": [
+    1050,
+    80
+   ],
+   "size": [
+    520,
+    560
+   ],
+   "flags": {},
+   "order": 10,
+   "mode": 0,
+   "inputs": [
+    {
+     "name": "psd_path",
+     "type": "STRING",
+     "link": 12,
+     "widget": {
+      "name": "psd_path"
+     }
+    }
+   ],
+   "outputs": [
+    {
+     "name": "rig_path",
+     "type": "STRING",
+     "links": [
+      14
+     ]
+    },
+    {
+     "name": "review",
+     "type": "IMAGE",
+     "links": []
+    },
+    {
+     "name": "report",
+     "type": "STRING",
+     "links": [
+      13
+     ]
+    }
+   ],
+   "properties": {
+    "Node name for S&R": "WooraAutoRig"
+   },
+   "widgets_values": [
+    "",
+    1.0,
+    1.0,
+    "auto"
+   ]
+  },
+  {
+   "id": 12,
+   "type": "PreviewAny",
+   "pos": [
+    1050,
+    700
+   ],
+   "size": [
+    520,
+    240
+   ],
+   "flags": {},
+   "order": 11,
+   "mode": 0,
+   "inputs": [
+    {
+     "name": "source",
+     "type": "*",
+     "link": 13
+    }
+   ],
+   "outputs": [
+    {
+     "name": "STRING",
+     "type": "STRING",
+     "links": []
+    }
+   ],
+   "properties": {
+    "Node name for S&R": "PreviewAny"
+   },
+   "widgets_values": [],
+   "title": "Rigging report"
+  },
+  {
+   "id": 13,
+   "type": "WooraVideo",
+   "pos": [
+    1630,
+    80
+   ],
+   "size": [
+    520,
+    860
+   ],
+   "flags": {},
+   "order": 12,
+   "mode": 0,
+   "inputs": [
+    {
+     "name": "rig_path",
+     "type": "STRING",
+     "link": 14,
+     "widget": {
+      "name": "rig_path"
+     }
+    }
+   ],
+   "outputs": [
+    {
+     "name": "VIDEO",
+     "type": "VIDEO",
+     "links": []
+    }
+   ],
+   "properties": {
+    "Node name for S&R": "WooraVideo"
+   },
+   "widgets_values": [
+    "",
+    "idle",
+    30,
+    1
+   ]
+  },
+  {
+   "id": 14,
+   "type": "WooraAutoRig",
+   "pos": [
+    610,
+    1080
+   ],
+   "size": [
+    520,
+    460
+   ],
+   "flags": {},
+   "order": 13,
+   "mode": 2,
+   "inputs": [
+    {
+     "name": "psd_path",
+     "type": "STRING",
+     "link": null,
+     "widget": {
+      "name": "psd_path"
+     }
+    }
+   ],
+   "outputs": [
+    {
+     "name": "rig_path",
+     "type": "STRING",
+     "links": [
+      15
+     ]
+    },
+    {
+     "name": "review",
+     "type": "IMAGE",
+     "links": []
+    },
+    {
+     "name": "report",
+     "type": "STRING",
+     "links": []
+    }
+   ],
+   "properties": {
+    "Node name for S&R": "WooraAutoRig"
+   },
+   "widgets_values": [
+    "",
+    1.0,
+    1.0,
+    "auto"
+   ]
+  },
+  {
+   "id": 15,
+   "type": "WooraVideo",
+   "pos": [
+    1190,
+    1080
+   ],
+   "size": [
+    420,
+    460
+   ],
+   "flags": {},
+   "order": 14,
+   "mode": 2,
+   "inputs": [
+    {
+     "name": "rig_path",
+     "type": "STRING",
+     "link": 15,
+     "widget": {
+      "name": "rig_path"
+     }
+    }
+   ],
+   "outputs": [
+    {
+     "name": "VIDEO",
+     "type": "VIDEO",
+     "links": []
+    }
+   ],
+   "properties": {
+    "Node name for S&R": "WooraVideo"
+   },
+   "widgets_values": [
+    "",
+    "idle",
+    30,
+    1
+   ]
+  }
+ ],
+ "links": [
+  [
+   1,
+   3,
+   0,
+   5,
+   0,
+   "SEETHROUGH_LAYERDIFF_MODEL"
+  ],
+  [
+   2,
+   4,
+   0,
+   5,
+   1,
+   "SEETHROUGH_DEPTH_MODEL"
+  ],
+  [
+   3,
+   2,
+   0,
+   6,
+   0,
+   "IMAGE"
+  ],
+  [
+   4,
+   5,
+   0,
+   6,
+   1,
+   "SEETHROUGH_LAYERDIFF_MODEL"
+  ],
+  [
+   5,
+   6,
+   0,
+   7,
+   0,
+   "SEETHROUGH_LAYERS"
+  ],
+  [
+   6,
+   5,
+   1,
+   7,
+   1,
+   "SEETHROUGH_DEPTH_MODEL"
+  ],
+  [
+   7,
+   7,
+   0,
+   8,
+   0,
+   "SEETHROUGH_LAYERS_DEPTH"
+  ],
+  [
+   8,
+   8,
+   0,
+   9,
+   0,
+   "SEETHROUGH_PARTS"
+  ],
+  [
+   9,
+   2,
+   0,
+   9,
+   1,
+   "IMAGE"
+  ],
+  [
+   11,
+   9,
+   1,
+   10,
+   0,
+   "IMAGE"
+  ],
+  [
+   12,
+   9,
+   0,
+   11,
+   0,
+   "STRING"
+  ],
+  [
+   13,
+   11,
+   2,
+   12,
+   0,
+   "*"
+  ],
+  [
+   14,
+   11,
+   0,
+   13,
+   0,
+   "STRING"
+  ],
+  [
+   15,
+   14,
+   0,
+   15,
+   0,
+   "STRING"
+  ]
+ ],
+ "groups": [
+  {
+   "id": 1,
+   "title": "1. Picture and models",
+   "bounding": [
+    -220,
+    0,
+    370,
+    1340
+   ],
+   "color": "#3f789e",
+   "font_size": 24,
+   "flags": {}
+  },
+  {
+   "id": 2,
+   "title": "2. Parts (See-through)",
+   "bounding": [
+    190,
+    0,
+    360,
+    710
+   ],
+   "color": "#8A8",
+   "font_size": 24,
+   "flags": {}
+  },
+  {
+   "id": 3,
+   "title": "3. Save the PSD",
+   "bounding": [
+    590,
+    0,
+    400,
+    890
+   ],
+   "color": "#a1309b",
+   "font_size": 24,
+   "flags": {}
+  },
+  {
+   "id": 4,
+   "title": "4. Rig with woora",
+   "bounding": [
+    1030,
+    0,
+    1140,
+    960
+   ],
+   "color": "#b58b2a",
+   "font_size": 24,
+   "flags": {}
+  },
+  {
+   "id": 5,
+   "title": "5. Rig an edited PSD again (off)",
+   "bounding": [
+    590,
+    1000,
+    1040,
+    560
+   ],
+   "color": "#666",
+   "font_size": 24,
+   "flags": {}
+  }
+ ],
+ "config": {},
+ "extra": {
+  "ds": {
+   "scale": 0.55,
+   "offset": [
+    760,
+    120
+   ]
+  }
+ },
+ "version": 0.4
+}

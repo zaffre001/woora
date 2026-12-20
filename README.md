@@ -173,7 +173,7 @@ In the demo that follows your face, the video stays in the page. The face tracke
 
 ## In ComfyUI
 
-Two nodes rig a layered PSD without an agent: they write a starting rig with hair physics, blinking, gaze, head turns and an idle loop, check it and draw a video of it. Layers are found by name, as [See-through](https://github.com/jtydhr88/ComfyUI-See-through) names the parts it splits a picture into. See [comfyui/README.md](comfyui/README.md).
+Nodes that rig a finished illustration without an agent. [See-through](https://github.com/jtydhr88/ComfyUI-See-through) splits the picture into parts, and the nodes save them as a layered PSD, write a starting rig with hair physics, blinking, gaze, head turns and an idle loop, check it and draw a video of it. A PSD you already have can go straight to the rig. See [comfyui/README.md](comfyui/README.md).
 
 ## For VTubers
 

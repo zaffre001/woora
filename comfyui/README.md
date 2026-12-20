@@ -1,7 +1,8 @@
 # woora in ComfyUI
 
-Two nodes that turn a layered PSD into a woora rig, without an agent:
+Nodes that turn a finished illustration into a woora rig, without an agent:
 
+- **Woora Save PSD** takes the parts that [See-through](https://github.com/jtydhr88/ComfyUI-See-through) splits a picture into and saves them as a PSD of named layers, back to front. It puts the lashes, iris and white of each eye in order and splits the lashes into the upper lid and the lower lashes. It cleans up what See-through often gets wrong, such as long hair made up behind the body, a second eye in a profile and gaps along hems. Where a part can be seen, it takes the picture's own pixels. The last layer is the picture without the figure, filled in.
 - **Woora Auto Rig** measures the layers and writes `rig.json`: bones, hair chains, blink, gaze, head turns, breathing and an 8-second idle loop. Then `woora review` checks it and draws every control and clip into one picture. It stops if the check finds an error.
 - **Woora Video** draws a clip of the rig to an mp4 beside it, as it looks in Unity.
 
@@ -18,10 +19,15 @@ The rig is a start, not a finished figure: open it with an agent, or by hand, to
 
    On Windows, `mklink /J ComfyUI\custom_nodes\woora woora\comfyui`. To keep woora elsewhere, set `WOORA_HOME` to its folder.
 2. Install what the nodes need into ComfyUI's Python: `pip install -r woora/comfyui/requirements.txt`. woora itself needs the .NET SDK (see the [README](../README.md#requirements)), and Woora Video needs `ffmpeg`.
-3. Restart ComfyUI and open [workflows/psd_to_rig.json](workflows/psd_to_rig.json).
+3. For Woora Save PSD, install [ComfyUI-See-through](https://github.com/jtydhr88/ComfyUI-See-through) too.
+4. Restart ComfyUI and open a workflow:
+   - [workflows/picture_to_rig.json](workflows/picture_to_rig.json): from a picture, through See-through, to a PSD, a rig and a video.
+   - [workflows/psd_to_rig.json](workflows/psd_to_rig.json): from a PSD you already have.
+
+On macOS 14 or later, Woora Save PSD also asks the system where the figure is, through a small Swift program that it compiles once (`figure.swift`), and adds to the layers what See-through left out of every part, such as a veil. Elsewhere it does without.
 
 ## The layers
 
-Each layer is found by its name, so name them as [See-through](https://github.com/jtydhr88/ComfyUI-See-through) names the parts it splits a picture into (`front hair`, `back hair`, `face`, `irides`, `eyewhite`, `eyelash`, `topwear`...), or as woora's examples do (`hair front`, `iris L`, `lash upper R`, `body`...). A name may end in `L` or `R`; `R` is the left side of the screen. A layer named `background` stays still.
+Each layer is found by its name, so name them as See-through names its parts (`front hair`, `back hair`, `face`, `irides`, `eyewhite`, `eyelash`, `topwear`...), or as woora's examples do (`hair front`, `iris L`, `lash upper R`, `body`...). A name may end in `L` or `R`; `R` is the left side of the screen. A layer named `background` stays still.
 
 Everything is measured on the layers' alpha, so a PSD edited by hand can be rigged again. The rig goes beside the PSD, or under `output/woora/<name>/` for a PSD outside ComfyUI's output folder, and never over a rig that is there already.

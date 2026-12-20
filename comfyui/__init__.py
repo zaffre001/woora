@@ -1,5 +1,5 @@
-"""ComfyUI nodes for woora: a PSD with named layers -> rig.json with hair physics, blink, gaze, head turns and an idle loop,
-checked by woora, and a video of it.
+"""ComfyUI nodes for woora: a finished illustration, split into parts by See-through -> a PSD with named layers -> rig.json
+with hair physics, blink, gaze, head turns and an idle loop, checked by woora -> a video of it.
 
 Put this folder (or a link to it) in ComfyUI's custom_nodes. It runs the woora beside it, or the one in WOORA_HOME.
 """
@@ -15,7 +15,7 @@ from PIL import Image
 import folder_paths
 from comfy_api.latest import InputImpl
 
-from . import rigger
+from . import layers, psd, rigger
 
 CATEGORY = "Woora"
 
@@ -58,12 +58,44 @@ def given(path):
     return path.strip().strip('"') if isinstance(path, str) else ""
 
 
+class WooraSavePSD:
+    @classmethod
+    def INPUT_TYPES(cls):
+        return {"required": {
+            "parts": ("SEETHROUGH_PARTS", {"tooltip": "The parts output of SeeThrough Post Process"}),
+            "image": ("IMAGE", {"tooltip": "The picture that was split. Where a part can be seen, its own pixels are used."}),
+            "name": ("STRING", {"default": "figure", "tooltip": "The name of the folder to make under output/woora"}),
+            "background": ("BOOLEAN", {"default": True, "tooltip": "Put the picture without the figure, filled in, as the last layer"}),
+        }}
+
+    RETURN_TYPES = ("STRING", "IMAGE")
+    RETURN_NAMES = ("psd_path", "preview")
+    FUNCTION = "save"
+    CATEGORY = CATEGORY
+    OUTPUT_NODE = True
+    DESCRIPTION = "Saves See-through's parts as a PSD of named layers, in a new folder each time, so nothing is written over."
+
+    def save(self, parts, image, name, background):
+        name = re.sub(r'[<>:"/\\|?*.\x00-\x1f]', "_", name).strip() or "figure"
+        root = os.path.join(folder_paths.get_output_directory(), "woora")
+        n = 1
+        while os.path.exists(os.path.join(root, f"{name}_{n:03}")):
+            n += 1
+        stack, flat = layers.build(parts, image[0, ..., :3].cpu().float().numpy(), background)
+        folder = os.path.join(root, f"{name}_{n:03}")
+        os.makedirs(folder)
+        h, w = flat.shape[:2]
+        path = os.path.join(folder, f"{name}.psd")
+        psd.write(path, w, h, stack, np.rint(flat * 255).astype(np.uint8))
+        return (path, torch.from_numpy(flat.astype(np.float32))[None])
+
+
 class WooraAutoRig:
     @classmethod
     def INPUT_TYPES(cls):
         amount = {"default": 1.0, "min": 0.0, "max": 2.0, "step": 0.05}
         return {"required": {
-            "psd_path": ("STRING", {"default": "", "tooltip": "A PSD whose layers have the names of See-through's parts or of woora's examples"}),
+            "psd_path": ("STRING", {"default": "", "tooltip": "What Woora Save PSD gives, or a PSD whose layers have the names of See-through's parts or of woora's examples"}),
             "motion": ("FLOAT", {**amount, "tooltip": "How much the idle clip moves. At 0 only the eyes and the hair move."}),
             "wind": ("FLOAT", {**amount, "tooltip": "How hard the wind of the idle clip blows"}),
             "hair_feel": (["auto", "silky", "light silky", "long heavy silky", "stiff", "bouncy", "loose", "calm"],
@@ -148,5 +180,5 @@ class WooraVideo:
         return {"ui": ui, "result": (InputImpl.VideoFromFile(path),)}
 
 
-NODE_CLASS_MAPPINGS = {"WooraAutoRig": WooraAutoRig, "WooraVideo": WooraVideo}
-NODE_DISPLAY_NAME_MAPPINGS = {"WooraAutoRig": "Woora Auto Rig", "WooraVideo": "Woora Video"}
+NODE_CLASS_MAPPINGS = {"WooraSavePSD": WooraSavePSD, "WooraAutoRig": WooraAutoRig, "WooraVideo": WooraVideo}
+NODE_DISPLAY_NAME_MAPPINGS = {"WooraSavePSD": "Woora Save PSD", "WooraAutoRig": "Woora Auto Rig", "WooraVideo": "Woora Video"}
