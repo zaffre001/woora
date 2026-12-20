@@ -1090,6 +1090,8 @@ const link = receive({ follower, onstate, onmodel })               // OBS 안의
 | `woora match rig.json 원본.png` | 기본 포즈의 캐릭터가 원본 그림과 다른 곳을 알려 준다(아래) |
 | `woora check rig.json` | 형식 오류와 리깅 문제를 JSON으로 알려 준다 |
 | `woora info rig.json` | 이름, 채널, 범위를 요약한다 |
+| `woora get rig.json blink "hair front"` | 리그의 일부를 적힌 그대로 보여 주고, 그것이 쓰는 것과 그것을 쓰는 것을 알려 준다. 이름을 주지 않으면 모든 것의 이름을 보여 준다(아래) |
+| `woora set rig.json clips.idle.length 8` | 일부를 바꾸거나 더하거나 빼거나 옮긴다. 새 오류가 생기지 않을 때만 파일에 쓴다(아래) |
 | `woora view rig.json --set head.turn=12 --show bones,grid` | 포즈 한 장을 그린다 |
 | `woora range rig.json` | 컨트롤마다, 그리고 어느 컨트롤도 움직이지 않는 shape마다 최소·중간·최대를 한 장에 그린다 |
 | `woora forms rig.json` | form, opening, 래티스마다 모든 모양을 그리드대로 그리고, 직접 적은 것·뒤집은 것·더한 것과 form이 읽는 체인이 흔들리는 범위를 알려 준다 |
@@ -1103,6 +1105,37 @@ const link = receive({ follower, onstate, onmodel })               // OBS 안의
 | `woora notes rig.json` | 아직 답하지 않은 지시를 보여 준다. `--done 2 --say "바꾼 것"`으로 답한다(아래) |
 | `woora atlas rig.json` | 레이어를 아틀라스로 묶는다. `woora atlas outfit.json`은 의상 파일(2.19)을 묶는다 |
 | `woora pack rig.json -o hero.woora` | 리그, 아틀라스, 페이지와 옆에 있는 `follow.json`(또는 `--map`)까지 캐릭터 전체를 파일 하나로 묶는다. `--crop`은 페이지가 처음에 보여 줄 부분이다. 4절의 방송 페이지에서 쓴다 |
+
+`get`과 `set`은 한 번에 한 부분씩 읽고 바꾼다. 파일 전체를 읽거나 다시 쓸 필요가 없다. `get`은 JSON이 아니라 글로 낸다. JSON 안에 넣으면 따옴표 때문에 더 길어지기 때문이다.
+
+```
+$ woora get danmu/rig.json blink
+controls.blink  (line 153)
+"blink":  { "range": [0, 1], "drive": { "lidR": 1, "lidL": 1, "browR.y": 4, "browL.y": 4 } }
+uses: warps lidR, lidL; helpers browR, browL
+used by: forms cheeks; clips idle, shrug, gaze, sway
+```
+
+- **경로**는 오류 메시지에 나오는 것과 같다: `bones.head.at`, `clips.idle.tracks.head.rot`, `layers[3].bind`. 레이어는 `layers.hair front.bind`처럼 이름으로도 가리킬 수 있고, 이렇게 하면 순서가 바뀌어도 맞다. 이름만 적어도 된다. 체인과 레이어처럼 같은 이름이 여럿이면 `get`은 모두 보여 주고, `set`은 어느 것인지 묻는다. `lockR_2` 같은 체인 본은 그 체인을 뜻한다.
+- `get`은 바로 위의 주석 줄과 뒤에 붙은 주석까지 함께 보여 준다. `uses`(쓰는 것)와 `used by`(쓰이는 곳)는 한 단계만, 이름만 나온다. `clips.idle.tracks`처럼 부분의 안쪽을 가리키면 나오지 않는다.
+- `set`은 경로와 JSON 값을 짝지어 받는다. 값 대신 `remove`라고 적으면 뺀다. 그 글자만 바뀌고 주석, 빈칸, 나머지는 그대로다. 목록 끝의 다음 번호 `[n]`은 목록에 더하고, 없는 항목(section)은 만든다.
+- **쓰기 전에 바뀐 리그를 읽어 본다.** 전에 없던 오류가 있으면 파일은 그대로 두고 종료 코드 1로 끝나며, `issues`와 `stillUsed`가 까닭을 알려 준다. 그러니 새 본과 그 본에 묶인 레이어처럼 서로 필요한 것은 한 번에 바꾼다. 전부터 있던 오류는 막지 않고 `errorsBefore`에 개수만 나온다. `set`은 형식 오류만 찾는다. 결과는 `review`로 본다.
+- 새 레이어는 맨 앞에 놓이고 이름은 경로에서 온다. `--front face`나 `--behind face`는 이번에 바꾸는 레이어를 적은 순서대로 그 레이어의 바로 앞이나 뒤에 놓는다. 옮기기만 하려면 값 없이 적는다: `woora set rig.json nose --front "hair front"`.
+- `commentsGone`은 바뀌거나 빠진 것과 함께 없어진 주석이다. 그 부분만의 주석이 아니었다면 다시 적는다.
+- 긴 것은 파일(`--edits changes.json`)이나 표준 입력(`--edits -`)으로 준다. 셸이 따옴표를 건드리지도 않는다. 경로 위의 주석 줄은 그 부분 위에, 있던 주석 대신 들어간다:
+
+```
+woora set hero/rig.json --edits - --front "hair front" <<'END'
+{
+  // 스스로 돈다. 클립 twinkle 참고
+  "bones.pin": { "parent": "head", "at": [510, 210] },
+  "layers.star": { "at": [480, 180], "bind": "pin" },
+  "remove": ["clips.old"]
+}
+END
+```
+
+`get`은 의상 파일(2.19)도 읽지만, 그 파일 안에 있는 이름만 잇는다. `set`은 의상 파일을 바꾸지 않는다. 맞는지는 리그가 있어야 알 수 있기 때문이다.
 
 `ask`와 `notes`는 사람이 지시하고 다른 누군가(보통 AI 에이전트)가 고치는 방식이다. **화면은 리그를 바꾸지 않는다.** 클립을 재생하고 옷과 표정, 컨트롤을 바꿔 볼 수 있지만 모두 보기만 하는 것이다. 마우스를 드래그해 그림을 그려 자리를 표시하고 수정할 내용을 입력하면 리그 옆의 `notes/`에 남는다. `notes.jsonl`에 한 줄, 그리고 표시가 그려진 그림 한 장이다.
 
@@ -1182,7 +1215,7 @@ const link = receive({ follower, onstate, onmodel })               // OBS 안의
 
 예제는 `examples/claude`(그림 한 장으로 큰 기능마다 클립 하나씩), `danmu`(물리, 의상 교체, 눈썹·어깨·옷깃·소매의 헬퍼), `examples/walker`(IK로 걷기), `examples/bear`(헬퍼), `examples/snake`(경로 위의 본), `examples/robot`(레인, 이벤트, 그리는 순서, 영역과 점, 본이 딸린 의상, 늘어나는 팔, shape)이다.
 
-결과는 모두 JSON으로 나온다. 실패하면 종료 코드가 0이 아니다. `woora test`는 답을 아는 작은 리그로 코어를 검증한다. 빌드에는 .NET SDK 8 이상이 필요하며 Linux, macOS, Windows에서 된다(cmd와 PowerShell에서는 `woora.cmd`). SDK가 없는 Mac에서는 Unity에 들어 있는 컴파일러를 쓴다. `WOORA_UNITY`를 정하면 SDK가 있어도 Unity 것을 쓴다. 둘 다 없으면 `woora`와 `woora.cmd`는 `.build/bin/woora`(`woora.exe`)가 있을 때 그것을 돌린다. 릴리스마다 붙는, 시스템 하나용으로 미리 빌드한 것이며 다른 것이 필요 없다.
+`get`을 빼면 결과는 모두 JSON으로 나온다. 실패하면 종료 코드가 0이 아니다. `woora test`는 답을 아는 작은 리그로 코어를 검증한다. 빌드에는 .NET SDK 8 이상이 필요하며 Linux, macOS, Windows에서 된다(cmd와 PowerShell에서는 `woora.cmd`). SDK가 없는 Mac에서는 Unity에 들어 있는 컴파일러를 쓴다. `WOORA_UNITY`를 정하면 SDK가 있어도 Unity 것을 쓴다. 둘 다 없으면 `woora`와 `woora.cmd`는 `.build/bin/woora`(`woora.exe`)가 있을 때 그것을 돌린다. 릴리스마다 붙는, 시스템 하나용으로 미리 빌드한 것이며 다른 것이 필요 없다.
 
 ## 6. v1에 넣지 않는 것
 

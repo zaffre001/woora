@@ -15,7 +15,7 @@ woora rigs and animates layered 2D characters from a text file and plays them in
 | `unity/Runtime/`, `unity/Editor/` | the Unity player and the prefab maker |
 | `unity-vtuber/` | the VTuber module, a Unity package of its own: follows a face and a voice. `Runtime/Core/` must not use `UnityEngine`, and nothing in `unity/` or in a default build of `godot/` and `web/` may contain it |
 | `godot/` | the Godot extension (`src/`, built with `build.sh` by NativeAOT), the addon and its test project |
-| `cli/` | the commands and the headless renderer. `Notes.cs` is `ask` and `notes`, `NotesPage.cs` the page of `ask`: one C# string, so no double quotes in it |
+| `cli/` | the commands and the headless renderer. `Notes.cs` is `ask` and `notes`, `NotesPage.cs` the page of `ask`: one C# string, so no double quotes in it. `Source.cs` is a rig as text with the place of each value and who names whom, `Edit.cs` is `get` and `set` on top of it: a new key of the format that names a bone or a layer goes into the tables in `Source.cs` |
 | `tests/` | small rigs whose answers are known |
 | `comfyui/` | ComfyUI nodes: See-through's parts to a layered PSD (`parts.py`, `layers.py`, `psd.py`), a PSD to a rig by its layer names (`rigger.py`), and a video. Python; they run the `woora` of this clone, or fetch the release's build of it when nothing can build it |
 | `__init__.py`, `pyproject.toml`, `requirements.txt`, `.comfyignore` | the nodes as ComfyUI-Manager and the Comfy Registry install them: the whole repository in `custom_nodes`, less what `.comfyignore` leaves out |

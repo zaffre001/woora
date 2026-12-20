@@ -14,7 +14,7 @@ The full format is in `SPEC.md` at the root of the repository. Read section 2 be
 
 1. `woora import art.psd -o hero` (or a folder of PNGs) writes `hero/layers/*.png` and a starter `hero/rig.json`. PNGs that were cropped lose their place on the canvas: set each layer's `at` yourself. From a PSD, masks, opacity, clipping and hidden layers come along; read `lost` and `blendModesLost` in the report and tell the person what is missing. For a Spine export run `woora convert hero.json -o folder` instead, and read `lost` and `compared` before you edit; do not redraw its motion by hand.
 2. If you have the finished picture that the layers came from, run `woora match hero/rig.json original.png -o match.png`. Repair or ask about layers that are `blurred`, `missing` or of another colour before you rig: no rig hides them. Look at the layers, and read joint positions off the picture in pixels. y grows downward.
-3. Edit `rig.json`. Add one thing at a time: bones, then `bind`, then chains, warps, shapes, controls, forms and clips.
+3. Edit `rig.json`. Add one thing at a time: bones, then `bind`, then chains, warps, shapes, controls, forms and clips. In a rig that is there already, do not read the whole file (below).
 4. `woora review hero/rig.json -o review.png` after an edit. One call checks the format, draws every control and clip in one picture, and measures clips and hair. Fix all errors, and read every warning.
 5. Before editing a rig that already works, copy it: `cp hero/rig.json before.json`. Afterwards `woora diff before.json hero/rig.json -o diff.png` tells which poses, clips, layers, events and areas changed and which did not. If something you did not mean to touch is under `changed`, fix it.
 6. Look closer where it matters:
@@ -26,7 +26,33 @@ The full format is in `SPEC.md` at the root of the repository. Read section 2 be
 7. `woora video hero/rig.json --clip idle -o idle.mp4` (or `.gif`) to show the user. If they want to point at what should change, open `woora ask` (below).
 8. Let fresh eyes judge it before you say it is done (below).
 
-Results are JSON on stdout, and the exit code is not 0 on failure.
+Results are JSON on stdout (`get` prints text), and the exit code is not 0 on failure.
+
+## Reading and changing a part
+
+A rig can be 50 KB, and one change needs a few hundred bytes of it.
+
+1. `woora get hero/rig.json` lists the names of everything.
+2. `woora get hero/rig.json blink "hair front" clips.idle` shows these parts as they are written, with their comments, what each uses and what uses it. Follow the names that matter, not all of them: half the rig hangs from the head.
+3. `woora set hero/rig.json clips.idle.length 8 controls.blink.range "[0, 0.9]"` changes only that text. `remove` in place of a value takes a part out. For anything longer, or with quotes in it, use the standard input:
+
+```
+woora set hero/rig.json --edits - --front face <<'END'
+{
+  // the pin sways with the head
+  "bones.pin": { "parent": "head", "at": [510, 210] },
+  "layers.star": { "at": [480, 180], "bind": "pin" },
+  "remove": ["clips.old"]
+}
+END
+```
+
+- The file is written only if it has no new errors, so put a bone and the layer that needs it into one call. If `saved` is false, nothing has changed: read `issues`.
+- `--front` and `--behind` place the layers of the call. Without them a new layer is in front of everything. `woora set hero/rig.json nose --front "hair front"` only moves one.
+- Say why in a comment above what you add, for whoever edits next. If `commentsGone` names one that was about more than the part, put it back.
+- `set` finds errors of the format, not bad motion. Look with `review` as always.
+
+Write a new rig, or most of one, as a file. An outfit file is edited as text too.
 
 ## Notes from the person
 

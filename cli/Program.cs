@@ -27,6 +27,11 @@ namespace Woora.Cli
                                                    detail, has another colour or a hole -> match.png
   check  <rig>                                     format errors and rigging problems
   info   <rig>                                     names, channels, ranges
+  get    <rig>  [head ""hair front"" clips.idle]     parts as they are written, what they use and what uses them.
+                                                   Without a name: the names of everything in the rig
+  set    <rig>  clips.idle.length 8 bones.x remove change, add or take out parts, and write the file only if that
+                [--edits e.json | --edits -]       makes no new errors. Values are JSON
+                [--front layer | --behind layer]   where the layers among them go
   view   <rig>  [--set a=1,b=2] [--clip c --t s]   one pose            -> view.png
   range  <rig>  [--only a,b]                       each control, and each shape without one, at min, half and max -> range.png
   forms  <rig>  [--only a,b]                       every look of each form on its grid -> forms.png
@@ -65,7 +70,7 @@ Shared options
   --hit x,y            name the area at this place of the canvas (view)";
 
         static Dictionary<string, string> opt = new Dictionary<string, string>();
-        static readonly string[] Known = { "o", "set", "clip", "t", "only", "frames", "points", "gain", "fps", "loops", "crop", "size", "bg", "layers", "hide", "show", "wear", "tuck", "cut", "weld", "grab", "drop", "after", "face", "max", "pad", "pot", "over", "hit", "with", "replace", "take", "map", "port", "open", "done", "say" };
+        static readonly string[] Known = { "o", "set", "clip", "t", "only", "frames", "points", "gain", "fps", "loops", "crop", "size", "bg", "layers", "hide", "show", "wear", "tuck", "cut", "weld", "grab", "drop", "after", "face", "max", "pad", "pot", "over", "hit", "with", "replace", "take", "map", "port", "open", "done", "say", "edits", "front", "behind" };
 
         internal static int Main(string[] argv)
         {
@@ -91,6 +96,8 @@ Shared options
                     case "convert": return Convert(pos.Skip(1).ToList());
                     case "check": return Check(pos[1]);
                     case "info": return Info(pos[1]);
+                    case "get": return Get(pos[1], pos.Skip(2).ToList());
+                    case "set": return SetCmd(pos[1], pos.Skip(2).ToList());
                     case "view": return ViewCmd(pos[1]);
                     case "range": return Range(pos[1]);
                     case "forms": return FormsCmd(pos[1]);
@@ -107,7 +114,7 @@ Shared options
                     case "review": return Review(pos[1]);
                     case "diff": if (pos.Count < 3) throw new Fail("diff needs two rigs: the one before and the one after"); return Diff(pos[1], pos[2]);
                     case "match": if (pos.Count < 3) throw new Fail("match needs a rig and the picture it was made from"); return MatchCmd(pos[1], pos[2]);
-                    default: throw new Fail($"unknown command \"{pos[0]}\". {Names.Hint(pos[0], new[] { "import", "convert", "check", "info", "view", "range", "forms", "sheet", "trace", "shake", "video", "looks", "ask", "notes", "atlas", "pack", "review", "follow", "diff", "match" })}");
+                    default: throw new Fail($"unknown command \"{pos[0]}\". {Names.Hint(pos[0], new[] { "import", "convert", "check", "info", "get", "set", "view", "range", "forms", "sheet", "trace", "shake", "video", "looks", "ask", "notes", "atlas", "pack", "review", "follow", "diff", "match" })}");
                 }
             }
             catch (Exception e) when (e is Fail || e is ArgumentException || e is IOException || e is InvalidDataException || e is UnauthorizedAccessException) { Out(new { error = e.Message }); return 1; }
