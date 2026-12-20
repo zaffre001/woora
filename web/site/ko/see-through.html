@@ -2,6 +2,7 @@
 <html lang="ko"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>일러스트 한 장을 레이어로 분리하기: See-through와 ComfyUI로 내 컴퓨터에서 | woora</title>
 <meta name="description" content="완성된 일러스트 한 장을 See-through와 ComfyUI로 내 컴퓨터(로컬)에서 머리카락, 눈, 얼굴, 옷 레이어로 분리해 PSD로 저장하는 방법입니다. 설치, 그래픽 카드 메모리 설정, 잘 안 나올 때 고치는 법, 그리고 움직이는 캐릭터로 만드는 것까지 설명합니다.">
 <link rel="canonical" href="https://zaffre001.github.io/woora/ko/see-through.html">
+<link rel="alternate" hreflang="ko" href="https://zaffre001.github.io/woora/ko/see-through.html"><link rel="alternate" hreflang="ja" href="https://zaffre001.github.io/woora/ja/see-through.html">
 <meta property="og:type" content="article"><meta property="og:site_name" content="woora"><meta property="og:locale" content="ko_KR"><meta property="og:url" content="https://zaffre001.github.io/woora/ko/see-through.html">
 <meta property="og:title" content="일러스트 한 장을 레이어로 분리하기: See-through와 ComfyUI로 내 컴퓨터에서">
 <meta property="og:description" content="완성된 일러스트 한 장을 내 컴퓨터에서 머리카락, 눈, 얼굴, 옷 레이어로 분리해 PSD로 저장하는 방법.">
@@ -29,7 +30,7 @@
   nav, footer { font-size: 14px } nav { margin: 0 0 24px } footer { margin: 48px 0 0; padding-top: 16px; border-top: 1px solid var(--line) }
 </style>
 <main>
-<nav><a href="./">woora</a> · <a href="psd-vtuber.html">PSD로 버튜버 모델 만들기</a> · <a href="live2d-alternative.html">Live2D 없이 버튜버 되기</a> · <a href="spine-alternative.html">Spine 무료 대안</a> · <a href="../" hreflang="en" lang="en">English</a></nav>
+<nav><a href="./">woora</a> · <a href="psd-vtuber.html">PSD로 버튜버 모델 만들기</a> · <a href="live2d-alternative.html">Live2D 없이 버튜버 되기</a> · <a href="spine-alternative.html">Spine 무료 대안</a> · <a href="../ja/see-through.html" hreflang="ja" lang="ja">日本語</a> · <a href="../" hreflang="en" lang="en">English</a></nav>
 <h1>일러스트 한 장을 레이어로 분리하기</h1>
 <p>캐릭터를 움직이려면 머리카락, 눈, 얼굴, 옷이 따로 나뉜 레이어가 필요합니다. 그런데 가진 것이 완성된 그림 한 장뿐일 때가 많습니다. <a href="https://github.com/jtydhr88/ComfyUI-See-through">See-through</a>는 애니메이션풍 일러스트 한 장을 최대 24개의 투명 레이어로 나누고, 가려져 있던 부분까지 채워 주는 AI입니다. ComfyUI에서 돌리면 내 컴퓨터(로컬)에서 처리됩니다.</p>
 <p>이 글은 See-through로 그림을 나눠 PSD로 저장하는 방법과, 이어서 <a href="./">woora</a>로 움직이는 캐릭터까지 만드는 방법을 설명합니다. 둘 다 무료 오픈 소스(MIT)입니다.</p>
