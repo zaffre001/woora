@@ -75,7 +75,7 @@ Then open the [face page](https://zaffre001.github.io/woora/demo/face.html) in C
 
 ## 4. Ask for changes
 
-Say **when, where and how** it looks wrong. You need no numbers and no technical words. A screenshot helps.
+Say **when, where and how** it looks wrong. You need no numbers and no technical words. A screenshot helps. Or say "open woora ask": on the page that opens you pause the character, draw on the place and describe the change. Tell the agent when you have saved your notes.
 
 | Too vague | Easy to act on |
 |---|---|
