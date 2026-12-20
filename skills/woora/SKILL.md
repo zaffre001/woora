@@ -78,7 +78,7 @@ Whoever built a figure sees what they meant to build. So if you can start an age
 
 ## Unity
 
-Add `"com.woora.runtime": "https://github.com/zaffre001/woora.git?path=/unity#v0.5.1"` to `Packages/manifest.json`, copy `rig.json` and its layers into `Assets`, select `rig.json` and choose **Assets > Woora > Make Prefab**. Then call `Play`, `Set` and `Wear` on `Woora.SkelPlayer`.
+Add `"com.woora.runtime": "https://github.com/zaffre001/woora.git?path=/unity#v0.5.1"` to `Packages/manifest.json`, copy `rig.json` and its layers into `Assets`, select `rig.json` and choose **Assets > Woora > Make Prefab**. Then call `Play`, `Set` and `Wear` on `Woora.SkelPlayer`. If several figures stand in a 3D scene, put `Woora.SkelSort` on the camera, so that they cover one another by where their feet are.
 
 ## Godot
 
