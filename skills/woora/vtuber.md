@@ -1,6 +1,6 @@
 # Making a streaming model with woora
 
-For an agent that gets a layered PSD and is to hand back a `.woora` file that follows the person's face on a stream. [SKILL.md](SKILL.md) tells how to rig; this tells what a streaming model needs on top, in which order, and when it is done. Numbers like 2.12 are sections of `SPEC.md`.
+For an agent that gets a layered PSD and has to deliver a `.woora` file that follows the person's face on a stream. [SKILL.md](SKILL.md) explains how to rig; this file covers what else a streaming model needs, in which order, and when it is done. Numbers like 2.12 are sections of `SPEC.md`.
 
 The person is often not a programmer. Run the commands yourself, show pictures, and speak of "the left eye" and not of `lidR`.
 
@@ -30,7 +30,7 @@ Copy the structure of `examples/claude/rig.json` (a face with `forms` and `openi
 1. **Bones**: `root`, `chest`, `neck`, `head`, `irisR` and `irisL`, shoulders if arms are seen. Bind every layer; what sits on the head hangs from `head`. Clothes to change go under `skins` (2.8); take away the `hidden` that `import` gave them.
 2. **Eyes**: iris with `clip` to the white, a warp for each lid (2.4), and `blink`, `lookX`, `lookY`. Read the lines off a close-up with `--show grid`. `from` and `to` run over the **whole** lash, from the inner corner to the tip of the wing, also where it is longer than the white. The inner corner comes down as well, or the line curls up there. `to` lies on the lower edge of the white, not above it, also toward the outer corner. At `lidR=1` no white and no iris may show. An iris must not come off its white at the ends of `lookX` and `lookY`.
 3. **Mouth**: `openings` (2.13) with `"by": ["talk", "mouthForm"]`, so that it can say *ah*, *oo* and *ee*. Give `mouthForm` an empty `drive`. Keys for `talk` 0, 0.5 and 1, each with `mouthForm` -1, 0 and 1. The lower lip is the picture of the shut line used a second time, as `lip lower` in the example. At *oo* make the mouth narrow **and** high, about as high as wide; at *ee* leave enough height to see the inside. If the shut mouth slants, let the lines of every key slant with it. For a smile raise the corners with a shape, or change over to another drawing.
-4. **Head**: `turn`, `nod` and `tilt` as controls. `turn` and `nod` go into `forms` (2.12) for the whole face, with `mirror` at the middle between the eyes if the face looks straight at us; a face drawn from the side or tilted needs keys for both ways. Move the head bone a little too. Ears are the part that is forgotten. If hair covers most of them, put their layers below the face, or the far one ends up on the cheek; if they are seen, give them a form of their own, as `ear look` in the example. The front hair needs a form too. On a turn it goes by a third to a half of what the eyes do. On a nod, bangs that end just above the eyes go by two thirds or more, or they cover the eyes when the figure looks up.
+4. **Head**: `turn`, `nod` and `tilt` as controls. `turn` and `nod` go into `forms` (2.12) for the whole face, with `mirror` at the middle between the eyes if the face looks straight at us; a face drawn from the side or tilted needs keys for both ways. Move the head bone a little too. Ears are often forgotten. If hair covers most of them, put their layers below the face, or the far one ends up on the cheek; if they are seen, give them a form of their own, as `ear look` in the example. The front hair needs a form too. On a turn it goes by a third to a half of what the eyes do. On a nod, bangs that end just above the eyes go by two thirds or more, or they cover the eyes when the figure looks up.
 5. **Hair and cloth**: chains under `hair` (2.17), with `avoid` for the face. **Where a lock goes on from one layer into another, both layers get the same `bind`**: the same list of chains and the same `fade`, as `hair side R`, `hair side L` and `hair front` in `danmu`. With different chains the lock breaks in a straight step at the edge. Draw the layers one by one to find where they meet. Check with `woora shake`.
 6. **Body**: `breath`, and the whole body leaning a little with the head.
 7. **Clips**: `idle`, a loop of 6 to 10 s with breath and small sways. It must hold up on its own: it is what shows when the camera loses the face. Then short clips for buttons, such as `wave`, if the art has an arm for it.
@@ -78,7 +78,7 @@ woora follow hero/rig.json --take <folder of this file>/poses.take.json --frames
 | 7, 8 | tilts to the left, to the right | 19 | laughs: smile and *ah* |
 | 9, 10 | eyes to the right, eyes down | | |
 
-**This picture is too small to judge by.** Faults that spoil a stream are a few pixels wide and pass for fine in it. Draw these close-ups too and look at each one by itself, asking what is wrong with it and not whether it is all right:
+**This picture is too small to judge by.** Faults that spoil a stream are only a few pixels wide and look fine at this size. Draw these close-ups too and look at each one by itself, asking what is wrong with it and not whether it is all right:
 
 ```bash
 woora view hero/rig.json --set lidR=1,lidL=1 --crop <one eye> --size 1200 -o eyeR.png       # each eye by itself, also at 0.5
@@ -87,7 +87,7 @@ woora view hero/rig.json --set turn=14,nod=-10 --crop <face and side hair> --siz
 woora shake hero/rig.json --crop <all the hair> -o shake.png
 ```
 
-What is easily missed: a strip of white under a shut lid, above all at the outer corner; a lash that curls up at one end; the end of a lash painted on the hair, which stays when the eye shuts; an ear lying on the cheek; an eye under the bangs when looking up; a lock of hair that breaks in a straight step where two layers meet; a gap between bangs and face; an *oo* that is only a smaller *ah*; a smile that looks like the face at rest.
+Easy to miss: a strip of white under a shut lid, above all at the outer corner; a lash that curls up at one end; the end of a lash painted on the hair, which stays when the eye shuts; an ear lying on the cheek; an eye under the bangs when looking up; a lock of hair that breaks in a straight step where two layers meet; a gap between bangs and face; an *oo* that is only a smaller *ah*; a smile that looks like the face at rest.
 
 **Done means all of these hold:**
 
@@ -114,7 +114,7 @@ Give the person the `.woora` file, `poses.png`, a short video of `idle`, the nam
 
 1. Open https://zaffre001.github.io/woora/demo/face.html in Chrome, open the file and start the camera.
 2. In OBS, *Tools > WebSocket Server Settings*: switch the server on and copy the password.
-3. On the page, connect with it and put the figure into the scene.
+3. On the page, connect with it and add the character to the scene.
 
 You have not seen it with their face. Ask them to turn, blink, smile and say *ah, ee, oo* in front of the camera, and to tell you what looks wrong.
 
@@ -125,7 +125,7 @@ You have not seen it with their face. Ask them to turn, blink, smile and say *ah
 | eyes do not shut, or a white line stays | `to` and `hold` of the lid |
 | the eyes are half shut all the time | usually the camera: light from the front, glasses. Then `strength` and the drives of `happy` |
 | the mouth hardly opens, or too much | the keys at `talk` 1 |
-| vowels look alike | the keys at `mouthForm` -1 and 1; let them fit the page to their voice |
+| vowels look alike | the keys at `mouthForm` -1 and 1; have them calibrate the page to their voice |
 | hair swings too much, too stiff | the words in `feel`, then `shake` |
 | left and right are swapped | the mirror on the page, not the rig |
 

@@ -1,6 +1,6 @@
 <!DOCTYPE html>
 <html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Pull her hair | woora</title>
-<meta name="description" content="Take a lock of hair and bend it. It swings back when you let go, or stays as you left it. Live 2D animation in the browser, with woora.">
+<meta name="description" content="Grab a lock of hair and bend it. It swings back when you let go, or stays as you left it. Live 2D animation in the browser, with woora.">
 <link rel="canonical" href="https://zaffre001.github.io/woora/demo/bend/">
 <style>
   :root { color-scheme: dark; --bg: #16161a; --head: #fffffe; --fg: #94a1b2; --line: #72757e } * { box-sizing: border-box }
@@ -9,7 +9,7 @@
   footer { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; padding: 12px 16px } p { margin: 0 auto 0 0 } button { font: inherit; color: inherit; background: none; border: 1px solid var(--line); border-radius: 6px; padding: 8px 14px; min-height: 44px; cursor: pointer } button:disabled { opacity: .4; cursor: default } a { color: var(--head) }
 </style>
 <main><canvas aria-label="the figure"></canvas></main>
-<footer><p id="note" role="status">Loading…</p><label><input type="checkbox" id="keep"> Stays bent</label><button id="undo" disabled>Undo</button><button id="all" disabled>As it was</button><a href="../">More of woora</a></footer>
+<footer><p id="note" role="status">Loading…</p><label><input type="checkbox" id="keep"> Keep it bent</label><button id="undo" disabled>Undo</button><button id="all" disabled>Reset</button><a href="../">More woora demos</a></footer>
 <script type="module">
   import { load } from '../../woora.js'
   const $ = q => document.querySelector(q)
@@ -25,7 +25,7 @@
     canvas.onpointerup = canvas.onpointercancel = e => {
       if (!hands.has(e.pointerId)) return; const keep = e.type === 'pointerup' && $('#keep').checked; f.drop(hands.get(e.pointerId), { keep }); hands.delete(e.pointerId); tell(keep ? 'It stays like that.' : 'And back it swings.')
     }
-    $('#undo').onclick = () => { f.unbend(); tell('One bend less.') }; $('#all').onclick = () => { f.unbend({ all: true }); tell('As it was.') }
-    tell('Take her hair and pull.')
+    $('#undo').onclick = () => { f.unbend(); tell('Last bend undone.') }; $('#all').onclick = () => { f.unbend({ all: true }); tell('Back to normal.') }
+    tell('Grab her hair and pull.')
   } catch (e) { $('#note').textContent = 'Could not start: ' + e.message; console.error(e) }
 </script></html>

@@ -1,8 +1,8 @@
 <!DOCTYPE html>
-<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Christmas jelly: join emoji that rig themselves, with woora</title>
-<meta name="description" content="Drop jelly emoji and join two alike, up to the Christmas tree. Every emoji is rigged by the page itself and wobbles with woora, open-source 2D skeletal animation.">
+<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Christmas jelly: merge emoji that rig themselves, with woora</title>
+<meta name="description" content="Drop jelly emoji and merge matching pairs until you reach the Christmas tree. Every emoji is rigged by the page itself and wobbles with woora, open-source 2D skeletal animation.">
 <link rel="canonical" href="https://zaffre001.github.io/woora/demo/jelly/">
-<meta property="og:type" content="website"><meta property="og:site_name" content="woora"><meta property="og:url" content="https://zaffre001.github.io/woora/demo/jelly/"><meta property="og:title" content="Christmas jelly"><meta property="og:description" content="Drop jelly emoji and join two alike, up to the Christmas tree. Everyone gets the same box today.">
+<meta property="og:type" content="website"><meta property="og:site_name" content="woora"><meta property="og:url" content="https://zaffre001.github.io/woora/demo/jelly/"><meta property="og:title" content="Christmas jelly"><meta property="og:description" content="Drop jelly emoji and merge matching pairs until you reach the Christmas tree. Everyone gets the same box today.">
 <meta property="og:image" content="https://zaffre001.github.io/woora/img/jelly.png"><meta property="og:image:width" content="1200"><meta property="og:image:height" content="630"><meta property="og:image:alt" content="Christmas jelly: ten emoji from a candy to a Christmas tree, each larger than the one before"><meta name="twitter:card" content="summary_large_image">
 <style>
   :root { --bg: #12372f; --fg: #f4f1e6; --gold: #f8c34a; --red: #d8413a } * { box-sizing: border-box }
@@ -32,14 +32,14 @@
   try {
     const stage = await Stage.open($('#stage'), WIDTH, HEIGHT), texts = await Promise.all(NAMES.map(async (n, i) => { const r = await fetch(file(i)); if (!r.ok) throw new Error(`${n}.svg: ${r.status}`); return r.text() }))
     const kinds = []; for (const t of texts) kinds.push(await stage.kind(t)); const rigged = kinds.reduce((sum, k) => sum + k.ms, 0)
-    const welcome = `Join two alike, up to the tree. This page rigged all ${NAMES.length} emoji by itself, in ${(rigged / 1000).toFixed(1)} s.`
+    const welcome = `Merge matching pairs until you reach the tree. This page rigged all ${NAMES.length} emoji by itself, in ${(rigged / 1000).toFixed(1)} s.`
     $('#chain').append(...NAMES.map((n, i) => Object.assign(new Image(), { src: file(i), alt: TITLES[i], title: TITLES[i] }))); $('#line').style.top = `${100 * LINE / HEIGHT}%`
     const over = $('#over').getContext('2d'); let view, left = 0, last, keys = 0, shown = {}, mode = {}, speed = 1 // mode: { day } or { seed } for play, or { tape } for a replay
     const fresh = () => crypto.getRandomValues(new Uint32Array(1))[0] || 1, pressed = (q, on) => $(q).setAttribute('aria-pressed', on), say = t => { $('#note').textContent = t }
     const start = m => {
       mode = m; speed = 1; shown = {}; keys = 0; view?.free(); view = new View(stage, kinds, new Game(m.tape?.seed ?? m.seed ?? seedOf(m.day))); m.at = 0; const days = m.tape ? null : m.day
       $('#end').hidden = $('#link').hidden = true; $('#tag').hidden = $('#fast').hidden = !m.tape; pressed('#fast', false); pressed('#today', !!days); pressed('#free', !m.tape && !days); $('#which').textContent = days ? "Today's best" : 'Best'; $('#again').textContent = m.tape ? 'Play this box yourself' : 'Play again'; $('#share').textContent = m.tape ? 'Watch again' : 'Copy replay link'
-      say(m.tape ? `A replay of ${m.tape.score} points. It is played again from where and when each one was dropped.` : days ? 'Everyone gets the same jellies today, in the same order.' : welcome); if (!m.tape && location.hash) history.replaceState(null, '', location.pathname + location.search)
+      say(m.tape ? `A replay of ${m.tape.score} points. It replays where and when each one was dropped.` : days ? 'Everyone gets the same jellies today, in the same order.' : welcome); if (!m.tape && location.hash) history.replaceState(null, '', location.pathname + location.search)
     }
     /** What the address asks for: a replay, or today's box. */
     const open = () => { const code = /^#r=(.*)$/.exec(location.hash)?.[1]; if (!code) return start({ day: dayOf(new Date()) }); try { start({ tape: decode(code) }) } catch (e) { start({ day: dayOf(new Date()) }); say(`The replay cannot be shown: ${e.message}. Here is today's box.`) } }

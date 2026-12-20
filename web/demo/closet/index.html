@@ -1,6 +1,6 @@
 <!DOCTYPE html>
-<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Tucked in or not? The order you dress in decides | woora</title>
-<meta name="description" content="A tiny dressing game: put the trousers on last and they take the shirt in, put the shirt on last and it hangs over them. Live 2D cloth from one text file, with woora.">
+<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Tucked in or not? It depends on what goes on last | woora</title>
+<meta name="description" content="A tiny dressing game: put the trousers on last and the shirt is tucked in, or put the shirt on last and it hangs over them. Live 2D cloth from one text file, with woora.">
 <link rel="canonical" href="https://zaffre001.github.io/woora/demo/closet/">
 <style>
   :root { color-scheme: dark; --bg: #16161a; --head: #fffffe; --fg: #94a1b2; --line: #72757e; --on: #7f5af0 } * { box-sizing: border-box }
@@ -10,15 +10,15 @@
   @media (max-width: 700px) { body { grid-template: 55dvh 1fr / 1fr } }
 </style>
 <canvas aria-label="the figure"></canvas>
-<aside><h1>Tucked in or not?</h1><p id="note" role="status">Loading…</p><h2>Top</h2><div class="row" id="top"></div><h2>Bottom</h2><div class="row" id="bottom"></div><h2>Or just pull it</h2><button id="pull" disabled>Tuck in</button>
-<p style="margin-top:24px"><a href="../">More of woora</a></p></aside>
+<aside><h1>Tucked in or not?</h1><p id="note" role="status">Loading…</p><h2>Top</h2><div class="row" id="top"></div><h2>Bottom</h2><div class="row" id="bottom"></div><h2>Or just change it</h2><button id="pull" disabled>Tuck in</button>
+<p style="margin-top:24px"><a href="../">More woora demos</a></p></aside>
 <script type="module">
   import { load } from '../../woora.js'
   const $ = q => document.querySelector(q), on = { top: null, bottom: null }
   try {
     const f = window.figure = await load($('canvas'), { rig: 'rig.json', atlas: 'atlas.json' }); f.play('sway', { fade: 0 })
     const tell = () => {
-      const both = on.top && on.bottom, into = both && f.tucked('top'); $('#pull').disabled = !both; $('#pull').textContent = into ? 'Pull it out' : 'Tuck in'
+      const both = on.top && on.bottom, into = both && f.tucked('top'); $('#pull').disabled = !both; $('#pull').textContent = into ? 'Untuck' : 'Tuck in'
       $('#note').textContent = !both ? 'Put on a top and a bottom. The order matters.' : `The ${on.top} is ${into ? 'inside' : 'over'} the ${on.bottom}.`
       for (const b of document.querySelectorAll('[data-of]')) b.setAttribute('aria-pressed', on[b.dataset.of] === b.textContent)
     }

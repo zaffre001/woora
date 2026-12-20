@@ -12,13 +12,13 @@
   @media (max-width: 700px) { body { grid-template: 60dvh 1fr / 1fr } aside { border: 0; border-top: 1px solid var(--line) } }
 </style>
 <canvas aria-label="the figure"></canvas>
-<aside><h1>woora</h1><p id="note">Loading…</p><h2>Clips</h2><div class="row" id="clips"></div><h2>Outfits</h2><div class="row" id="outfits"></div><h2>Controls</h2><div id="controls"></div><h2>Cost</h2><p id="stats"></p><p><a href="jelly/">Play Christmas jelly</a></p><p><a href="alive/">Touch her, she answers</a></p><p><a href="bend/">Pull her hair</a></p><p><a href="cut/">Cut her hair</a></p><p><a href="closet/">Tucked in or not?</a></p><p><a href="https://github.com/zaffre001/woora">woora on GitHub</a></p></aside>
+<aside><h1>woora</h1><p id="note">Loading…</p><h2>Clips</h2><div class="row" id="clips"></div><h2>Outfits</h2><div class="row" id="outfits"></div><h2>Controls</h2><div id="controls"></div><h2>Cost</h2><p id="stats"></p><p><a href="jelly/">Play Christmas jelly</a></p><p><a href="alive/">Pat her head and she reacts</a></p><p><a href="bend/">Pull her hair</a></p><p><a href="cut/">Cut her hair</a></p><p><a href="closet/">Dress her: tucked in or not?</a></p><p><a href="https://github.com/zaffre001/woora">woora on GitHub</a></p></aside>
 <script type="module">
   import { load } from '../woora.js'
   const $ = q => document.querySelector(q), t0 = performance.now()
   try {
     const f = window.figure = await load($('canvas'), { rig: 'claude/rig.json', atlas: 'claude/atlas.json' }), ready = performance.now() - t0
-    $('#note').innerHTML = 'Drag on the picture to make her look around<span data-vtuber>, or let her <a href="face.html">follow your face</a></span>.'
+    $('#note').innerHTML = 'Drag across the picture to make her look around<span data-vtuber>, or let her <a href="face.html">follow your face</a></span>.'
     const pick = (box, names, on, act) => { for (const n of names) { const b = document.createElement('button'); b.textContent = n.replace('=', ': '); b.setAttribute('aria-pressed', n === on); b.onclick = () => { act(n); const g = n.split('=')[0]; for (const o of box.children) if (!n.includes('=') || o.dataset.n.startsWith(g + '=')) o.setAttribute('aria-pressed', o === b) }; b.dataset.n = n; box.append(b) } }
     const first = f.clips.includes('idle') ? 'idle' : f.clips[0]; f.play(first, { fade: 0 }); pick($('#clips'), f.clips, first, n => f.play(n))
     pick($('#outfits'), f.outfits, null, n => f.wear(...n.split('=')))
@@ -26,6 +26,6 @@
     const look = (n, v) => { const i = document.querySelector(`input[data-n=${n}]`); if (i) { i.value = v; i.oninput() } }, range = n => f.controls.find(c => c.name === n)?.max ?? 0
     const drag = e => { if (!e.buttons) return; const r = e.target.getBoundingClientRect(); look('turn', range('turn') * (2 * (e.clientX - r.left) / r.width - 1)); look('nod', range('nod') * (2 * (e.clientY - r.top) / r.height - 0.6)) }
     $('canvas').onpointerdown = drag; $('canvas').onpointermove = drag; let n = 0, ms = 0, since = performance.now()
-    const count = () => { n++; ms += f.ms; const now = performance.now(); if (now - since > 1000) { $('#stats').textContent = `${(1000 * n / (now - since)).toFixed(0)} frames a second\n${(ms / n).toFixed(2)} ms for motion and mesh\n${f.draws} draw calls\nready after ${(ready / 1000).toFixed(2)} s`; n = ms = 0; since = now } requestAnimationFrame(count) }; count()
+    const count = () => { n++; ms += f.ms; const now = performance.now(); if (now - since > 1000) { $('#stats').textContent = `${(1000 * n / (now - since)).toFixed(0)} frames per second\n${(ms / n).toFixed(2)} ms for motion and mesh\n${f.draws} draw calls\nready after ${(ready / 1000).toFixed(2)} s`; n = ms = 0; since = now } requestAnimationFrame(count) }; count()
   } catch (e) { $('#note').textContent = 'Could not start: ' + e.message; console.error(e) }
 </script></html>
