@@ -28,6 +28,14 @@ The full format is in `SPEC.md` at the root of the repository. Read section 2 be
 
 Results are JSON on stdout, and the exit code is not 0 on failure.
 
+## Notes from the person
+
+The person directs and you edit. When they want to point at something, or a wish is hard to place from words alone, start `woora ask hero/rig.json` in the background: it opens a page where they play the figure, mark a place and write what should change. It never edits the rig. Tell them to say so here when they have left their notes; nothing tells you by itself.
+
+1. `woora notes hero/rig.json` lists the open notes. Look at each `image`, and run its `see` to get the same pose without the marks. `layers` and `bones` say what lies under the mark; the text decides which of them is meant.
+2. Copy the rig, change what the note asks for and no more, then `review` and `diff` as above. The page shows the saved rig at once.
+3. `woora notes hero/rig.json --done 2 --say "the side locks swing slower and further"`, in the language of the note. Do this only when it is really done. If a note is unclear or cannot be done in the rig, leave it open and ask.
+
 ## Fresh eyes
 
 Whoever built a figure sees what they meant to build. So if you can start an agent of your own, start one that knows nothing of this conversation, once, when you think the rig is done. Where you cannot, or the person does not want more agents, look yourself in the same way and say that nobody else did.

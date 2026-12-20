@@ -108,6 +108,7 @@ git clone https://github.com/zaffre001/woora && cd woora
 ./woora review examples/bear/rig.json -o review.png    # every control, clip and shake in one report and one picture
 ./woora diff before.json after.json -o diff.png        # what an edit changed, and what it left alone
 ./woora match hero/rig.json hero.png -o match.png      # where the figure is not like the picture it was made from
+./woora ask hero/rig.json                              # mark places on the figure and say what should change; an agent reads that with woora notes
 ./woora view danmu/rig.json --set head.turn=12 --show bones -o view.png
 ```
 

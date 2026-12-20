@@ -38,6 +38,9 @@ namespace Woora.Cli
   follow <rig>  --take t.json [--map follow.json]  a face (take) on the figure: a contact sheet, or a video of the
                 [--frames 12] [--fps 30] [-o f.png]  take's length (.mp4, .gif, .webm or folder/), and what each control did -> follow.png
   looks  <rig>                                     every outfit and every face side by side -> looks.png
+  ask    <rig>  [--port 8765] [--open 0]           a page on this computer where a person plays the figure, marks a place and
+                                                   says what should change -> notes/ beside the rig
+  notes  <rig>  [--done 2 --say ""what changed""]    the notes still open, with the layers and bones under each mark; or answer one
   atlas  <rig>  [-o folder] [--max 4096] [--pad 4] all layers on as few pages as possible; --pot 0 packs tighter,
                                                    but Unity then leaves the page uncompressed.
                                                    An outfit file in place of the rig is packed by itself
@@ -62,7 +65,7 @@ Shared options
   --hit x,y            name the area at this place of the canvas (view)";
 
         static Dictionary<string, string> opt = new Dictionary<string, string>();
-        static readonly string[] Known = { "o", "set", "clip", "t", "only", "frames", "points", "gain", "fps", "loops", "crop", "size", "bg", "layers", "hide", "show", "wear", "tuck", "cut", "weld", "grab", "drop", "after", "face", "max", "pad", "pot", "over", "hit", "with", "replace", "take", "map" };
+        static readonly string[] Known = { "o", "set", "clip", "t", "only", "frames", "points", "gain", "fps", "loops", "crop", "size", "bg", "layers", "hide", "show", "wear", "tuck", "cut", "weld", "grab", "drop", "after", "face", "max", "pad", "pot", "over", "hit", "with", "replace", "take", "map", "port", "open", "done", "say" };
 
         internal static int Main(string[] argv)
         {
@@ -97,12 +100,14 @@ Shared options
                     case "video": return Video(pos[1]);
                     case "follow": return Follow(pos[1]);
                     case "looks": return Looks(pos[1]);
+                    case "ask": return Ask(pos[1]);
+                    case "notes": return NotesCmd(pos[1]);
                     case "atlas": return AtlasCmd(pos[1]);
                     case "pack": return PackCmd(pos[1]);
                     case "review": return Review(pos[1]);
                     case "diff": if (pos.Count < 3) throw new Fail("diff needs two rigs: the one before and the one after"); return Diff(pos[1], pos[2]);
                     case "match": if (pos.Count < 3) throw new Fail("match needs a rig and the picture it was made from"); return MatchCmd(pos[1], pos[2]);
-                    default: throw new Fail($"unknown command \"{pos[0]}\". {Names.Hint(pos[0], new[] { "import", "convert", "check", "info", "view", "range", "forms", "sheet", "trace", "shake", "video", "looks", "atlas", "pack", "review", "follow", "diff", "match" })}");
+                    default: throw new Fail($"unknown command \"{pos[0]}\". {Names.Hint(pos[0], new[] { "import", "convert", "check", "info", "view", "range", "forms", "sheet", "trace", "shake", "video", "looks", "ask", "notes", "atlas", "pack", "review", "follow", "diff", "match" })}");
                 }
             }
             catch (Exception e) when (e is Fail || e is ArgumentException || e is IOException || e is InvalidDataException || e is UnauthorizedAccessException) { Out(new { error = e.Message }); return 1; }
