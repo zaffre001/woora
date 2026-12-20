@@ -41,7 +41,7 @@
     <form id="obsForm" style="display:flex;flex-direction:column;gap:8px"><label><span data-t="password"></span><input type="password" id="password" autocomplete="off"></label><label><span data-t="port"></span><input type="number" id="port" min="1" max="65535" value="4455"></label>
       <label><input type="checkbox" id="keep"><span data-t="keep"></span></label><div class="row"><button id="join" data-t="join"></button></div></form>
     <div class="row" id="obsLive" hidden><button id="place" class="main" data-t="place"></button><button id="part" data-t="part"></button></div></section>
-  <p class="soft" data-t="privacy"></p><p class="soft" id="stats"></p><p class="soft"><a href="./" data-t="back"></a></p>
+  <p class="soft" data-t="privacy"></p><p class="soft" id="stats"></p><p class="soft"><a href="./" data-t="back"></a> · <a id="lang"></a></p>
 </aside>
 <script type="module">
   import { read, Follower, Recorder } from '../vtuber.js'
@@ -76,10 +76,13 @@
       joining: '연결하고 있어요. 이 컴퓨터에 접근해도 되는지 브라우저가 물으면 허용해 주세요.', joined: '연결됐어요. 방송하는 동안 이 페이지를 닫지 마세요. 다른 창에 가려져도 괜찮아요.', placed: '장면에 캐릭터를 넣었어요. 위치와 크기는 OBS에서 바꾸면 돼요.', there: '이 장면에 이미 캐릭터가 있어요.', again: 'OBS와 연결이 끊겼어요. 다시 연결하고 있어요…',
       obsWhy: { password: 'OBS가 비밀번호를 받지 않았어요. 연결 정보 보기에서 다시 복사해 주세요.', blocked: '브라우저가 OBS 연결을 막고 있어요. 브라우저 설정에서 이 페이지가 이 컴퓨터에 접근하도록 허용한 뒤 다시 연결해 주세요.', absent: 'OBS가 응답하지 않아요. OBS가 켜져 있는지, WebSocket 서버를 켰는지, 포트가 같은지 확인해 주세요.' },
       hello: '고개를 돌리고, 눈을 깜빡이고, 웃고, 말해 보세요. 캐릭터가 따라 해요.', tracker: '얼굴 인식 도구를 받고 있어요…', ask: '브라우저가 띄운 창에서 카메라를 허용해 주세요.', look: '잠깐 정면을 봐 주세요.', on: '따라 하고 있어요.', lost: '얼굴이 보이지 않아요. 가까이 오거나 불을 켜 보세요.', denied: '카메라가 막혀 있어요. 브라우저 설정에서 이 페이지에 카메라를 허용한 뒤 다시 눌러 주세요.', none: '카메라를 찾지 못했어요. 연결한 뒤 다시 눌러 주세요.', insecure: '브라우저는 https 페이지에만 카메라를 허용해요. web/serve.py로 열거나, 서버가 있는 컴퓨터에서 localhost로 열어 주세요.', busy: '카메라를 열 수 없어요. 다른 프로그램이 쓰고 있을 수 있어요.', fail: '시작하지 못했어요: ', stats: (f, t) => `초당 ${f}프레임, 얼굴 찾기 ${t}ms` }
-  }, lang = navigator.language.startsWith('ko') ? 'ko' : 'en', t = T[lang], $ = q => document.querySelector(q), video = $('video'), say = s => { if ($('#say').textContent !== s) $('#say').textContent = s }
+  }, asked = new URLSearchParams(location.search).get('lang'), lang = Object.hasOwn(T, asked ?? '') ? asked : (navigator.languages?.[0] || navigator.language).startsWith('ko') ? 'ko' : 'en', t = T[lang], // English, Korean for a browser that puts Korean first, ?lang=en or ?lang=ko to choose
+    $ = q => document.querySelector(q), video = $('video'), say = s => { if ($('#say').textContent !== s) $('#say').textContent = s }
   const gap = v => v > 0 && v < 1 ? v : 1 / 30 // seconds between two pictures of the camera, or a guess after a pause
   const picture = () => video.getVideoPlaybackQuality?.().totalVideoFrames || video.currentTime // changes with each picture of the camera. The time alone runs on between two pictures in Chrome
   document.documentElement.lang = lang; document.title = t.title + ' · woora'; for (const e of document.querySelectorAll('[data-t]')) e.textContent = t[e.dataset.t]; if (lang === 'ko') $('#how').href = $('#how').href.replace('.md', '.ko.md'); say(t.hello)
+  { const other = lang === 'ko' ? 'en' : 'ko', url = new URL(location.href); url.searchParams.set('lang', other) // the page in the other language, keeping ?stream
+    Object.assign($('#lang'), { href: url.search, hreflang: other, lang: other, textContent: other === 'ko' ? '한국어' : 'English' }) }
 
   let stage = document.documentElement.classList.contains('stream') // ?stream: only the figure, and the camera starts by itself
   let figure, follow, tracker, stream = null, audio = null, rec = null, voice = [-1, 0], seen = -1, taken = 0, last = 0, lost = 0, n = 0, spent = 0, finds = 0, since = performance.now()
