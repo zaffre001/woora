@@ -1088,6 +1088,8 @@ const link = receive({ follower, onstate, onmodel })               // the page i
 | `woora match rig.json original.png` | shows where the figure at rest differs from the picture it was made from (below) |
 | `woora check rig.json` | reports format errors and rigging problems as JSON |
 | `woora info rig.json` | summarises names, channels and ranges |
+| `woora get rig.json blink "hair front"` | shows parts of the rig as they are written, what they use and what uses them. Without a name, the names of everything (below) |
+| `woora set rig.json clips.idle.length 8` | changes, adds, takes out or moves parts, and writes the file only if that makes no new errors (below) |
 | `woora view rig.json --set head.turn=12 --show bones,grid` | draws one pose |
 | `woora range rig.json` | draws each control, and each shape that no control moves, at minimum, middle and maximum in one picture |
 | `woora forms rig.json` | draws every look of each form, opening and lattice on its grid, and tells which ones are written, mirrored or a sum, and how far the chains swing that a form reads |
@@ -1101,6 +1103,37 @@ const link = receive({ follower, onstate, onmodel })               // the page i
 | `woora notes rig.json` | lists the notes still open; `--done 2 --say "what changed"` answers one (below) |
 | `woora atlas rig.json` | packs the layers into an atlas. `woora atlas outfit.json` does so for an outfit file (2.19) |
 | `woora pack rig.json -o hero.woora` | the whole figure in one file: rig, atlas, pages and the `follow.json` beside it (or `--map`). `--crop` is the part a page shows at first. For the streaming page in section 4 |
+
+`get` and `set` read and change one part at a time, so that nobody has to read or rewrite the whole file. `get` prints text, not JSON, since quotes inside JSON would make it longer.
+
+```
+$ woora get danmu/rig.json blink
+controls.blink  (line 153)
+"blink":  { "range": [0, 1], "drive": { "lidR": 1, "lidL": 1, "browR.y": 4, "browL.y": 4 } }
+uses: warps lidR, lidL; helpers browR, browL
+used by: forms cheeks; clips idle, shrug, gaze, sway
+```
+
+- **Paths** are those of error messages: `bones.head.at`, `clips.idle.tracks.head.rot`, `layers[3].bind`. A layer also goes by its name, `layers.hair front.bind`, which stays right when the order changes. A name alone is enough: `get` shows everything that has it, such as a chain and a layer, and `set` asks which one is meant. A link such as `lockR_2` stands for its chain.
+- `get` shows a part with the comment lines right above it and the comment behind it. `uses` and `used by` go one step and give names only; a path inside a part, such as `clips.idle.tracks`, is shown without them.
+- `set` takes pairs of a path and a value in JSON, or the word `remove`. Only that text changes: comments, spaces and the rest of the file stay. `[n]` one past the end adds to a list, and a section that is missing is made.
+- **The changed rig is read before it is written.** If it has an error that was not there before, the file stays as it is, the exit code is 1, and `issues` and `stillUsed` tell why. So put changes that need each other, such as a new bone and the layer bound to it, into one call. Errors that were there before do not stop a change; `errorsBefore` counts them. `set` finds errors of the format only: look at the result with `review`.
+- A new layer goes in front of all others, and gets its name from the path. `--front face` or `--behind face` puts the layers of the call right in front of or behind that one, in the order written. To move a layer, give it without a value: `woora set rig.json nose --front "hair front"`.
+- `commentsGone` lists comments that went with what was replaced or taken out. If one was meant for more than that part, put it back.
+- Longer changes come from a file, `--edits changes.json`, or the standard input, `--edits -`, which also keeps quotes safe from the shell. Comment lines above a path go above its part, in place of those that are there:
+
+```
+woora set hero/rig.json --edits - --front "hair front" <<'END'
+{
+  // turns by itself, see the clip twinkle
+  "bones.pin": { "parent": "head", "at": [510, 210] },
+  "layers.star": { "at": [480, 180], "bind": "pin" },
+  "remove": ["clips.old"]
+}
+END
+```
+
+`get` also reads an outfit file (2.19), and then names only what is in that file. `set` does not change one, since only its rig can tell whether it is right.
 
 `ask` and `notes` let a person direct and somebody else, usually an AI agent, edit. **The page never changes the rig.** It plays clips, changes clothes and faces and tries controls, all only to look at. Drag the mouse to draw on the picture, describe the change, and the note is kept in `notes/` beside the rig: a line in `notes.jsonl` and a picture with the marks.
 
@@ -1182,7 +1215,7 @@ Rigging problems that `check` finds: loops that do not close, layers that fold o
 
 The examples are `examples/claude` (one clip for each big feature, on one picture), `danmu` (physics, outfits, and helpers for brows, shoulders, collar and sleeves), `examples/walker` (walking with IK), `examples/bear` (helpers), `examples/snake` (bones on a path) and `examples/robot` (lanes, events, drawing order, areas and points, outfits with bones, arms that lengthen, and shapes).
 
-All results are JSON. On failure the exit code is not 0. `woora test` verifies the core with small rigs whose answers are known. Building needs the .NET SDK, 8 or newer, on Linux, macOS or Windows (`woora.cmd` in cmd and PowerShell). On a Mac without the SDK, the compiler that comes with Unity is used; setting `WOORA_UNITY` picks it even when there is an SDK. With neither, `woora` and `woora.cmd` run `.build/bin/woora` (`woora.exe`) if it is there: the prebuilt binary for your system from a release, which needs nothing else.
+All results are JSON, except those of `get`. On failure the exit code is not 0. `woora test` verifies the core with small rigs whose answers are known. Building needs the .NET SDK, 8 or newer, on Linux, macOS or Windows (`woora.cmd` in cmd and PowerShell). On a Mac without the SDK, the compiler that comes with Unity is used; setting `WOORA_UNITY` picks it even when there is an SDK. With neither, `woora` and `woora.cmd` run `.build/bin/woora` (`woora.exe`) if it is there: the prebuilt binary for your system from a release, which needs nothing else.
 
 ## 6. Not in v1
 
