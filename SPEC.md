@@ -1097,8 +1097,17 @@ const link = receive({ follower, onstate, onmodel })               // the page i
 | `woora video rig.json --clip idle -o idle.mp4` | makes a video (`.mp4`, `.webm` with transparency, `.gif`) or, for `-o folder/`, a set of transparent PNGs. `--show` draws the same overlays as in `view` |
 | `woora looks rig.json` | draws every outfit and every expression of each group in one picture |
 | `woora follow rig.json --take t.json` | plays what a face tracker saw on the figure, as a picture or a video (see The VTuber module). `--map` names the follow file, else `follow.json` beside the rig; `--clip` plays a clip with it. `woora check rig.json --map follow.json` checks the file against the rig |
+| `woora ask rig.json` | opens a page on this computer where a person plays the figure, marks a place and writes what should change (below) |
+| `woora notes rig.json` | lists the notes still open; `--done 2 --say "what changed"` answers one (below) |
 | `woora atlas rig.json` | packs the layers into an atlas. `woora atlas outfit.json` does so for an outfit file (2.19) |
 | `woora pack rig.json -o hero.woora` | the whole figure in one file: rig, atlas, pages and the `follow.json` beside it (or `--map`). `--crop` is the part a page shows at first. For the streaming page in section 4 |
+
+`ask` and `notes` let a person direct and somebody else, usually an AI agent, edit. **The page never changes the rig.** It plays clips, changes clothes and faces and tries controls, all only to look at. Drag the mouse to draw on the picture, describe the change, and the note is kept in `notes/` beside the rig: a line in `notes.jsonl` and a picture with the marks.
+
+- `notes` gives for each open note its `text`, the marked `image`, the pose (`clip`, `t`, `wear`, `face`, `set`), and `see`, the command that draws this pose again. Each of its `marks` has a `box` in canvas pixels, the `layers` seen there, those that fill most of it first, and the `bones` and chains that move that place. A line that comes back to its start means what it goes round, any other what it crosses.
+- The page reads the rig again as soon as it, one of its pictures or an outfit file of `--with` is saved. While the rig has errors it says so and keeps showing the last good one. An answer from `--done` appears under its note.
+- The page is in Korean where the browser is, and in English everywhere else. `?lang=en` or `?lang=ko` after its address chooses one.
+- Only this computer can open the page. `--port` (8765) is for a second figure at the same time, `--open 0` opens no browser, and Ctrl-C stops it. Clips play at 15 pictures a second, the first 60 seconds of them.
 
 What `import` does with a PSD (8-bit RGB):
 

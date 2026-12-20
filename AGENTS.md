@@ -4,6 +4,7 @@ woora rigs and animates layered 2D characters from a text file and plays them in
 
 - **To rig a character with woora**, follow [skills/woora/SKILL.md](skills/woora/SKILL.md). The format is in [SPEC.md](SPEC.md).
 - **To make a VTuber model** that follows a face on a stream, follow [skills/woora/vtuber.md](skills/woora/vtuber.md).
+- **To work through the notes** that a person left on a figure with `woora ask`, follow "Notes from the person" in [SKILL.md](skills/woora/SKILL.md).
 - **To change woora itself**, read on.
 
 ## Layout
@@ -14,7 +15,7 @@ woora rigs and animates layered 2D characters from a text file and plays them in
 | `unity/Runtime/`, `unity/Editor/` | the Unity player and the prefab maker |
 | `unity-vtuber/` | the VTuber module, a Unity package of its own: follows a face and a voice. `Runtime/Core/` must not use `UnityEngine`, and nothing in `unity/` or in a default build of `godot/` and `web/` may contain it |
 | `godot/` | the Godot extension (`src/`, built with `build.sh` by NativeAOT), the addon and its test project |
-| `cli/` | the commands and the headless renderer |
+| `cli/` | the commands and the headless renderer. `Notes.cs` is `ask` and `notes`, `NotesPage.cs` the page of `ask`: one C# string, so no double quotes in it |
 | `tests/` | small rigs whose answers are known |
 | `comfyui/` | ComfyUI nodes: See-through's parts to a layered PSD (`parts.py`, `layers.py`, `psd.py`), a PSD to a rig by its layer names (`rigger.py`), and a video. Python; they run the `woora` of this clone, or fetch the release's build of it when nothing can build it |
 | `__init__.py`, `pyproject.toml`, `requirements.txt`, `.comfyignore` | the nodes as ComfyUI-Manager and the Comfy Registry install them: the whole repository in `custom_nodes`, less what `.comfyignore` leaves out |
@@ -30,5 +31,6 @@ woora rigs and animates layered 2D characters from a text file and plays them in
 3. If drawing or motion could have changed, compare the output of `view`, `sheet` and `shake` from the old and the new build. (`woora diff` compares two rigs, not two builds, and `woora match` a rig with its original picture.)
 4. If the core's API or anything in `godot/` changed, run `godot/build.sh` and `godot/test.sh`, also with `build.sh --vtuber` if the module changed. GitHub Actions does so on Linux, Windows and Intel Macs, but compares the pictures only on Linux.
 5. If the format, a command or the API changed, update both `SPEC.md` and `SPEC.ko.md`, and `skills/woora/SKILL.md` if it mentions it. For anything a VTuber model uses, also `skills/woora/vtuber.md` and both `docs/vtuber-model.md` and `docs/vtuber-model.ko.md`.
+6. If the page of `woora ask` changed, use it in a browser, with `?lang=en` and with `?lang=ko`: draw, save a note, change the rig, answer the note. No test opens it. Every text on it stands there in both languages, and it must never write to the rig.
 
 GitHub Actions runs 1 and 2 on Linux and Windows. The code is C# 9 with no packages, except Burst in the Unity player, and must also build with the .NET 6 inside Unity. Keep every `.meta` file next to its asset.

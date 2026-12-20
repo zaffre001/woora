@@ -101,6 +101,8 @@ With any other agent, clone this repository and point the agent at [AGENTS.md](A
 
 > Rig `hero.psd` with woora. Give it an idle clip with breathing, blinking and swaying hair, and show me a video.
 
+To show the agent what should change, say "open woora ask". On the page that opens, pause the figure, draw on it and describe the change. Then tell the agent that you have saved your notes. It edits the rig, and the page updates by itself.
+
 ## Try it
 
 ```bash
@@ -108,6 +110,7 @@ git clone https://github.com/zaffre001/woora && cd woora
 ./woora review examples/bear/rig.json -o review.png    # every control, clip and shake in one report and one picture
 ./woora diff before.json after.json -o diff.png        # what an edit changed, and what it left alone
 ./woora match hero/rig.json hero.png -o match.png      # where the figure is not like the picture it was made from
+./woora ask hero/rig.json                              # mark places on the figure and say what should change; an agent reads that with woora notes
 ./woora view danmu/rig.json --set head.turn=12 --show bones -o view.png
 ```
 
