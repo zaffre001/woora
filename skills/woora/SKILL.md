@@ -6,7 +6,7 @@ license: MIT
 
 # Rigging with woora
 
-`woora` is the script at the root of the woora repository. In a Claude Code plugin it is `${CLAUDE_PLUGIN_ROOT}/woora`. If it is not on this machine, ask the user before cloning https://github.com/zaffre001/woora. It needs the .NET SDK, 8 or newer (on a Mac, Unity will do instead, and anywhere the `woora` of a release put in `.build/bin`), and `ffmpeg` for videos. Ask before installing either. In cmd and PowerShell use `woora.cmd`, and quote values that contain commas.
+`woora` is the script at the root of the woora repository or plugin, two folders above this file: `../../woora`. Run it by its full path. Paths such as `SPEC.md` and `examples/` below start at that root too. If it is not there, ask the user before cloning https://github.com/zaffre001/woora. It needs the .NET SDK, 8 or newer (on a Mac, Unity works instead; on any system, so does the prebuilt `woora` from a release, placed in `.build/bin`), and `ffmpeg` for videos. Ask before installing either. In cmd and PowerShell use `woora.cmd`, and quote values that contain commas.
 
 The full format is in `SPEC.md` at the root of the repository. Read section 2 before writing a rig.
 
@@ -48,10 +48,10 @@ The person directs and you edit. On the page of `woora ask` they play the figure
 
 ## Fresh eyes
 
-Whoever built a figure sees what they meant to build. So if you can start an agent of your own, start one that knows nothing of this conversation, once, when you think the rig is done. Where you cannot, or the person does not want more agents, look yourself in the same way and say that nobody else did.
+Whoever built a figure sees what they meant to build. So if you can start an agent of your own, start one that knows nothing about this conversation, once, when you think the rig is done. Where you cannot, or the person does not want more agents, look yourself in the same way and say that nobody else has checked it.
 
 - **Give it pictures only**: the original beside `woora view hero/rig.json -o rest.png`, close-ups of the eyes and the mouth made with `--crop`, and a few poses with `--set` or a `sheet` of the idle clip. No history, no numbers, no list of changes, and no hint of what might be wrong.
-- **Ask for this and no more**: its impression in one line, then 0 to 3 faults that anyone would notice at once, each with its place, or `none`, then `SHIP`, `MINOR` or `REJECT`. Tell it not to search for trifles: if the figure looks right, the answer is `none` and `SHIP`.
+- **Ask for this and no more**: its impression in one line, then 0 to 3 faults that anyone would notice at once, each with its place, or `none`, then `SHIP`, `MINOR` or `REJECT`. Tell it not to nitpick: if the figure looks right, the answer is `none` and `SHIP`.
 - **Check a fault yourself before you fix it.** The judge can be wrong, and does not know what the person asked for.
 - **Fix and ask again at most twice**, each time with a new agent. After that tell the person what is left, and let them decide. Chasing pixels makes rigs worse.
 
@@ -73,7 +73,7 @@ Whoever built a figure sees what they meant to build. So if you can start an age
 - Expressions go under `faces` (SPEC 2.14): the drawings straight from a facial sheet with `grid` and `cell`, the rest with `set`. `woora looks` shows them all, `--face smile` picks one.
 - A snake, a tentacle, a tank track or a thing on a rail goes under `paths` (SPEC 2.18): its bones follow a curve, `name.slide` moves them along it, and moving the bones in `bind` bends it. A tail that only trails behind stays a chain. Look at `view --show paths`.
 - A cape or an antenna that belongs to clothes goes under `with` in its option, so it moves only while worn.
-- A shirt that can go into trousers (SPEC 2.8.1): give the trousers `"waist": [[x, y], ...]`, the upper edge of the waistband from left to right, and the shirt `"tuck": ["shirt", "print"]`. What is put on later goes over. Sleeves must be layers of their own and stay out of `tuck`. Look at both with `woora view hero/rig.json --tuck top=in` and `--tuck top=over`.
+- A shirt that can go into trousers (SPEC 2.8.1): give the trousers `"waist": [[x, y], ...]`, the upper edge of the waistband from left to right, and the shirt `"tuck": ["shirt", "print"]`. Whatever is put on later goes on top. Sleeves must be layers of their own and stay out of `tuck`. Look at both with `woora view hero/rig.json --tuck top=in` and `--tuck top=over`.
 - A layer that the game cuts, such as hair under scissors (SPEC 2.20), can be cut as it is. If the art has outlines, add `"cut": { "ink": [x, y], "width": 4 }`, a place in the middle of the layer's outline, so that the cut gets one too. Without chains add `"root": [x, y]`, a place in the part that stays. Look at it with `woora view hero/rig.json --cut "hair:100,300,250,310" --after 0.3`.
 - Hair that a player pulls or styles (SPEC 2.21) needs nothing in the rig but chains with enough links, 5 or more for a long lock. Look at it with `woora view hero/rig.json --grab "hair:300,500,200,420"`.
 - Two layers that should stay together in play, such as a hairpin on hair or a sticker on a sleeve, can be welded by the game (SPEC 2.22). If they always belong together, bind them to the same bones instead. Look at it with `woora view hero/rig.json --weld "pin:hair" --grab "hair:300,500,200,420"`.
@@ -87,7 +87,7 @@ Whoever built a figure sees what they meant to build. So if you can start an age
 
 - `examples/bear/rig.json`: elbows, muscles and a soft belly with helper joints
 - `examples/bear/party/outfit.json`: an outfit file for that bear, with a cape on chains
-- `examples/closet/rig.json`: tops and bottoms that know the order they were put on in
+- `examples/closet/rig.json`: tops that tuck into bottoms, or hang over them, depending on what was put on last
 - `examples/walker/rig.json`: walking with IK
 - `examples/snake/rig.json`: bones on a closed curve that winds, going round in a loop
 - `examples/claude/rig.json`: one picture with a clip for each big feature, and a face with `forms`; start here for a full human figure

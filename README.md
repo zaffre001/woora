@@ -1,124 +1,64 @@
-# woora: 2D skeletal animation for AI agents and Unity
+# woora: 2D skeletal animation for AI agents, Unity and Godot
 
-Rig and animate a layered 2D character (PSD or PNG) with Claude Code, Codex or any agent that has a shell. Open source, MIT.
+**woora is an open-source (MIT) tool that lets an AI agent rig and animate a layered 2D character.** Give a PSD or a folder of PNGs to Claude Code, Codex or any agent that has a shell. The agent writes one text file, runs commands and checks the result in images and numbers. The character then plays in Unity, Godot or the browser, or follows your face on a stream as a VTuber model.
 
-<img src="docs/danmu.gif" width="300" alt="danmu breathing, looking around and blinking while the hair sways"> <img src="docs/danmu-bones.png" width="400" alt="The same figure with its bones and hair chains drawn on top">
+There is no visual editor. The same C# core draws on the command line and plays in the game.
 
-The agent writes one text file, runs commands and checks the result in images and numbers.
-There is no editor for people. The same C# core draws on the command line and plays in Unity and Godot.
+| The character | Its bones and hair chains |
+|---|---|
+| ![danmu breathing, looking around and blinking while the hair sways](docs/danmu.gif) | ![The same character with its bones and hair chains drawn on top](docs/danmu-bones.png) |
 
-**[Try it in the browser](https://zaffre001.github.io/woora/demo/)**, or let the figure [follow your face](https://zaffre001.github.io/woora/demo/face.html) with the webcam. The video stays in the page.
+**[Try it in the browser](https://zaffre001.github.io/woora/demo/)**, let the character [follow your face](https://zaffre001.github.io/woora/demo/face.html) with the webcam, or play [Christmas jelly](https://zaffre001.github.io/woora/demo/jelly/), a small game whose emoji are rigged automatically in the page.
 
-**[Play Christmas jelly](https://zaffre001.github.io/woora/demo/jelly/)**: drop emoji and join two alike, up to the tree. The page rigs all ten by itself, and a whole game fits in a link.
+## Where to start
 
-*Woora is from 裏 (ura), the lining hidden inside a garment that gives it its shape.*
+| You want to | Go to |
+|---|---|
+| rig a character with an agent | [Quick start](#quick-start) |
+| see what it can do | [Features](#features) |
+| play a rig in a game or a web page | [Unity](#unity), [Godot](#godot), [Browser](#browser) |
+| make a VTuber model from a PSD, for OBS | [VTuber models](#vtuber-models) |
+| rig one finished illustration without an agent | [ComfyUI](#comfyui) |
+| check whether another tool fits you better | [Compared with other tools](#compared-with-other-tools) |
+| look up the format, the commands or the API | [SPEC.md](SPEC.md) ([한국어](SPEC.ko.md)) |
 
-## What it does
+## Quick start
 
-- **One text file.** Bones, physics, outfits and clips live in `rig.json`, in pixels of the original picture. No vertices or weights to write: they come from the picture's alpha and the bones.
-- **Hair and cloth.** Draw a line from root to tip and it becomes a spring chain that lags, stretches and feels wind and gravity. Put several together and they move as one mass, described in words: `"long heavy silky"`.
-- **Head turns from one picture.** A head is treated as a rounded volume, so it turns without drawings for each angle. For a face up close, key forms as in Live2D set the outline and the features for each angle.
-- **Joints that fix themselves.** Helper joints keep elbows from thinning, swell muscles and let soft parts wobble.
-- **IK, eyelid warps, shapes, outfits and texture atlases.** Limbs can lengthen to reach, and outfits can bring their own bones and cloth.
-- **Clothes that know the order they are put on in.** Trousers put on after a shirt take it in, and a shirt put on after them hangs over. Nothing to draw for the pairs. [Try it](https://zaffre001.github.io/woora/demo/closet/).
-- **Layers that can be cut while they move.** A stroke cuts the mesh, the edge gets its outline, the lock falls down, and the rest swings on. Cuts can be undone. [Try it](https://zaffre001.github.io/woora/demo/cut/).
-- **Layers that can be taken by the hand.** A lock of hair bends under a finger, swings back when it is let go, or stays as it was left. [Try it](https://zaffre001.github.io/woora/demo/bend/).
-- **Layers that can be welded.** A ribbon stays on the hair it was put on, however it swings, and a lock that was cut off can be picked up and put on again. [Try it](https://zaffre001.github.io/woora/demo/cut/).
-- **Figures that feel alive.** A small script sets the controls: she looks about, breathes, blinks and smiles without a loop, and answers when her head is stroked, her cheek poked or her hair pulled. Hair and clothes follow by themselves. [Try it](https://zaffre001.github.io/woora/demo/alive/).
-- **Mouths that open and shut as drawn.** The lips bend between two lines and keep their thickness, and the tongue is uncovered, not squashed.
-- **Grids in grids, and keys for colours.** Lattices bend an area and can sit in one another. Keys move, turn, scale, slant and tint any layer, with the easings of tween libraries.
-- **Paths, holes and clothes from another file.** Bones follow a curve, a layer can be cut away where another one is, and a game can load a new outfit from a file of its own while the figure plays.
-- **Plays in the browser.** The same core as WebAssembly, about 1 MB to download, drawn with WebGL 2. The demo follows your face with the webcam.
-- **Ready for a game.** Play clips on top of each other, hear events, change the drawing order, ask what was hit and attach things to a hand.
-- **Deterministic.** Physics runs at a fixed 120 Hz; the same input gives the same output.
-- **Made for an agent's loop.** `review` checks, draws and measures a whole rig in one call, in about half a second for the figure above on an 18-core Mac. `diff` tells exactly what an edit changed, and `match` where the figure is not like the picture it was made from.
-- **Errors meant to be acted on.** Each names its place in the file, the reason and similar names.
+You need layered art, with each moving part on its own layer, and the [.NET SDK](https://dotnet.microsoft.com/download), 8 or newer. [Requirements](#requirements) lists ways to run woora without it.
 
-<img src="docs/bear.gif" width="280" alt="A bear folding its arms; the elbows stay thick"> <img src="docs/walker.gif" width="200" alt="A figure walking on the spot, its legs driven by IK">
-
-## In a game
-
-<img src="docs/machina.gif" alt="Five cards from Machina breathing, blinking and swaying their hair">
-
-Machina, a card game made in Unity, moves all forty of its character cards with woora. Each card is a finished illustration: [See-through](https://github.com/jtydhr88/ComfyUI-See-through) split it into parts in ComfyUI, the [nodes in `comfyui/`](comfyui/README.md) wrote its rig and idle loop, and the game plays it with the Unity package.
-
-<img src="docs/machina-bones.gif" width="486" alt="The first card, and the same card with its bones and hair chains drawn on top">
-
-## One clip for each feature
-
-All but one of these come from one generated figure and one file, [examples/claude/rig.json](examples/claude/rig.json). Only the lengthening arm is the robot's. The last line of each cell is the clip to look up there.
-
-<table>
-<tr>
-<td align="center" valign="top" width="33%"><img src="docs/features/physics.gif" width="240" alt="Hair and cloth"><br><b>Hair and cloth</b><br><code>chains</code>: a line from root to tip<br><code>hop</code></td>
-<td align="center" valign="top" width="33%"><img src="docs/features/wind.gif" width="240" alt="Wind"><br><b>Wind</b><br>the <code>wind</code> track<br><code>breeze</code></td>
-<td align="center" valign="top" width="33%"><img src="docs/features/gravity.gif" width="240" alt="Gravity"><br><b>Gravity</b><br>the <code>gravity</code> track, 0 to -1<br><code>float</code></td>
-</tr>
-<tr>
-<td align="center" valign="top" width="33%"><img src="docs/features/turn.gif" width="240" alt="Head turn with key forms"><br><b>Head turn from one picture</b><br><code>forms</code>: a look for each angle<br><code>look</code></td>
-<td align="center" valign="top" width="33%"><img src="docs/features/face.gif" width="240" alt="Blinking and smiling"><br><b>Blinking and smiling</b><br><code>warps</code> for the lids, another drawing of the mouth swapped in while the eyes are shut<br><code>smile</code></td>
-<td align="center" valign="top" width="33%"><img src="docs/features/arm.gif" width="240" alt="Raised arm"><br><b>Raised arm</b><br>another drawing of the arm, a <code>hidden</code> layer that takes over<br><code>wave</code></td>
-</tr>
-<tr>
-<td align="center" valign="top" width="33%"><img src="docs/features/feet.gif" width="240" alt="Feet that stay put"><br><b>Feet that stay put</b><br>an <code>aim</code> helper with <code>stretch</code>, from hip to ankle<br><code>sway</code></td>
-<td align="center" valign="top" width="33%"><img src="docs/features/stretch.gif" width="240" alt="Arm that lengthens"><br><b>Arm that lengthens</b><br><code>stretch</code> on the <code>ik</code><br><code>pick</code> in <a href="examples/robot/rig.json">examples/robot</a></td>
-<td align="center" valign="top" width="33%"><img src="docs/features/order.gif" width="240" alt="Hand behind the hair, then in front"><br><b>Hand behind the hair, then in front</b><br><code>order</code> in the clip<br><code>shy</code></td>
-</tr>
-<tr>
-<td align="center" valign="top" width="33%"><img src="docs/features/lanes.gif" width="240" alt="Waving while walking"><br><b>Waving while walking</b><br>nothing: <code>--over wave</code>, or <code>Play("wave", lane: 1)</code><br><code>walk</code> + <code>wave</code></td>
-<td align="center" valign="top" width="33%"><img src="docs/features/outfits.gif" width="240" alt="Outfits"><br><b>Outfits</b><br><code>skins</code>; <code>with</code> switches off the scarf's physics too<br><code>hop</code></td>
-<td align="center" valign="top" width="33%"><img src="docs/features/areas.gif" width="240" alt="Hit areas and attachment points"><br><b>Hit areas and attachment points</b><br><code>areas</code>, <code>points</code>; seen with <code>--show areas</code><br><code>sway</code></td>
-</tr>
-<tr>
-<td align="center" valign="top" width="33%"><img src="docs/features/mouth.gif" width="240" alt="Speaking"><br><b>A mouth that opens</b><br><code>openings</code>: two lines, what is between them and the tongue inside<br><code>speak</code></td>
-<td align="center" valign="top" width="33%"><img src="docs/features/color.gif" width="240" alt="The star turns and lights up"><br><b>Keys for turn, size and colour</b><br><code>star.spin</code>, <code>star.scaleX</code>, <code>star.glow</code><br><code>twinkle</code></td>
-<td align="center" valign="top" width="33%"><img src="docs/features/hair.gif" width="240" alt="Hair and skirt move as masses"><br><b>Hair as one mass</b><br><code>hair</code>: chains, <code>"long light silky"</code>, and the face to keep off<br><code>swish</code></td>
-</tr>
-</table>
-
-```bash
-./woora video examples/claude/rig.json --clip walk --loops 3 --over wave -o walk.gif
-```
-
-[docs/features/make.sh](docs/features/make.sh) makes all fifteen. The figure is a fan's personification of Claude, not made or endorsed by Anthropic.
-
-## Requirements
-
-- Linux, macOS or Windows with the [.NET SDK](https://dotnet.microsoft.com/download), 8 or newer. `woora` builds itself the first time and downloads nothing. On a Mac without the SDK it uses the compiler inside Unity instead.
-- Or, without either, the `woora` built for your system that comes with each [release](https://github.com/zaffre001/woora/releases) (Linux x64, Windows x64, macOS on Apple silicon or Intel). Run it as it is, or put it in `.build/bin` of the clone for `./woora` to use.
-- `ffmpeg`, only for writing videos.
-- Unity, only to play rigs in a game. Tested with Unity 6000.2; the package asks for 2021.3 or newer, but older versions have not been tested.
-
-## Use it with an agent
-
-In Claude Code, install the plugin. It brings the tool and a skill that teaches the agent to rig:
+**In Claude Code**, install the plugin. It includes the tool and a skill that teaches the agent how to rig:
 
 ```
 /plugin install woora --marketplace zaffre001/woora
 ```
 
-With any other agent, clone this repository and point the agent at [AGENTS.md](AGENTS.md). Then ask for what you want:
+**With Codex or any other agent**, clone this repository and point the agent at [AGENTS.md](AGENTS.md).
+
+Then ask for what you want:
 
 > Rig `hero.psd` with woora. Give it an idle clip with breathing, blinking and swaying hair, and show me a video.
 
 To show the agent what should change, say "open woora ask". On the page that opens, pause the figure, draw on it and describe the change. Then tell the agent that you have saved your notes. It edits the rig, and the page updates by itself.
 
-## Try it
+**To try the commands yourself:**
 
 ```bash
 git clone https://github.com/zaffre001/woora && cd woora
-./woora review examples/bear/rig.json -o review.png    # every control, clip and shake in one report and one picture
-./woora diff before.json after.json -o diff.png        # what an edit changed, and what it left alone
-./woora match hero/rig.json hero.png -o match.png      # where the figure is not like the picture it was made from
-./woora ask hero/rig.json                              # mark places on the figure and say what should change; an agent reads that with woora notes
+./woora review examples/bear/rig.json -o review.png
 ./woora view danmu/rig.json --set head.turn=12 --show bones -o view.png
 ```
 
 In cmd and PowerShell, write `.\woora.cmd` instead of `./woora`. PowerShell splits values at commas, so quote them: `--show "bones,grid"`.
 
-Start from your own art with `./woora import picture.psd -o folder`, or turn Spine exports into rigs with `./woora convert hero.json -o folder`. Run `./woora --help` for every command, and `./woora test` for the tests.
+## How it works
 
-A rig looks like this:
+1. `woora import hero.psd -o hero` writes the layers and a starter `rig.json`. `woora convert` turns Spine exports into rigs instead.
+2. The agent edits `rig.json`: bones, then hair, eyes, mouth and clips. Coordinates are pixels in the original picture. You never write vertices or weights; woora works them out from the picture's alpha and the bones.
+3. `woora review` checks, draws and measures the whole rig in one call, in about half a second for the character above on an 18-core Mac. Errors give the location in the file, the reason and similar names.
+4. `woora diff` shows exactly what an edit changed, and `woora match` shows where the character differs from its original picture.
+5. `woora video` writes an mp4, a GIF or a transparent WebM, and `woora atlas` packs the layers for a game.
+
+A complete small rig:
 
 ```jsonc
 {
@@ -139,9 +79,59 @@ A rig looks like this:
 }
 ```
 
-[SPEC.md](SPEC.md) describes the whole format, the commands and the C# API ([한국어](SPEC.ko.md)).
+Physics runs at a fixed 120 Hz, and the same input gives the same output. Run `./woora --help` for every command.
 
-## Unity
+## Features
+
+**Hair and cloth**
+
+- A line from root to tip becomes a spring chain that lags, stretches and feels wind and gravity. Several chains can move together as one mass, described in words: `"long heavy silky"`.
+- You can bend a lock with a finger, and it swings back or keeps the new shape ([try it](https://zaffre001.github.io/woora/demo/bend/)). You can cut moving hair or cloth with a stroke and weld the pieces back on ([try it](https://zaffre001.github.io/woora/demo/cut/)).
+
+**Faces**
+
+- A head turns from one picture, because it is treated as a rounded volume. For a face up close, key forms as in Live2D set the outline and the features for each angle.
+- Warps close the eyelids. Lips bend without getting thinner, and opening the mouth reveals the tongue instead of stretching it.
+- A small script makes a character look around, breathe, blink and react when you stroke its head or poke its cheek ([try it](https://zaffre001.github.io/woora/demo/alive/)).
+
+**Bodies**
+
+- Helper joints keep elbows from thinning, swell muscles and let soft parts wobble.
+- IK limbs reach for a target and can stretch. Bones can follow a curve, as in a snake or a tank track.
+- Lattices bend an area and can be nested. Keys can move, rotate, scale, skew and tint any layer, with the easings you know from tween libraries.
+
+**Clothes**
+
+- Outfits can bring their own bones and cloth, and a game can load new ones from separate files at runtime.
+- The order you dress in matters: put trousers on over a shirt and the shirt is tucked in, or put the shirt on last and it hangs over them ([try it](https://zaffre001.github.io/woora/demo/closet/)).
+
+**In a game**
+
+- Clips play on top of each other. A game can listen for events, change the drawing order, test for hits and attach items to a hand.
+
+### One clip for each feature
+
+| | | |
+|---|---|---|
+| ![Hair and cloth](docs/features/physics.gif)<br>**Hair and cloth**<br>`chains`: a line from root to tip<br>`hop` | ![Wind](docs/features/wind.gif)<br>**Wind**<br>the `wind` track<br>`breeze` | ![Gravity](docs/features/gravity.gif)<br>**Gravity**<br>the `gravity` track, 0 to -1<br>`float` |
+| ![Head turn with key forms](docs/features/turn.gif)<br>**Head turn from one picture**<br>`forms`: a look for each angle<br>`look` | ![Blinking and smiling](docs/features/face.gif)<br>**Blinking and smiling**<br>`warps` for the lids, another drawing of the mouth swapped in while the eyes are shut<br>`smile` | ![Raised arm](docs/features/arm.gif)<br>**Raised arm**<br>another drawing of the arm, a `hidden` layer that takes over<br>`wave` |
+| ![Feet that stay put](docs/features/feet.gif)<br>**Feet that stay put**<br>an `aim` helper with `stretch`, from hip to ankle<br>`sway` | ![Stretching arm](docs/features/stretch.gif)<br>**Stretching arm**<br>`stretch` on the `ik`<br>`pick` in [examples/robot](examples/robot/rig.json) | ![Hand behind the hair, then in front](docs/features/order.gif)<br>**Hand behind the hair, then in front**<br>`order` in the clip<br>`shy` |
+| ![Waving while walking](docs/features/lanes.gif)<br>**Waving while walking**<br>nothing to set up: `--over wave`, or `Play("wave", lane: 1)`<br>`walk` + `wave` | ![Outfits](docs/features/outfits.gif)<br>**Outfits**<br>`skins`; `with` switches off the scarf's physics too<br>`hop` | ![Hit areas and attachment points](docs/features/areas.gif)<br>**Hit areas and attachment points**<br>`areas`, `points`; seen with `--show areas`<br>`sway` |
+| ![Speaking](docs/features/mouth.gif)<br>**A mouth that opens**<br>`openings`: the two lips, the inside of the mouth and the tongue<br>`speak` | ![The star turns and lights up](docs/features/color.gif)<br>**Keys for rotation, size and colour**<br>`star.spin`, `star.scaleX`, `star.glow`<br>`twinkle` | ![Hair and skirt move as masses](docs/features/hair.gif)<br>**Hair that moves as one mass**<br>`hair`: chains, `"long light silky"`, and the face area to avoid<br>`swish` |
+
+The last line of each cell is the clip. All but one use the same generated character and the same file, [examples/claude/rig.json](examples/claude/rig.json), a fan's personification of Claude that is not made or endorsed by Anthropic. [docs/features/make.sh](docs/features/make.sh) makes all fifteen.
+
+## Used in a game
+
+Machina, a card game made in Unity, animates all forty of its character cards with woora. Each card is a finished illustration: [See-through](https://github.com/jtydhr88/ComfyUI-See-through) split it into parts in ComfyUI, the [nodes in `comfyui/`](comfyui/README.md) wrote its rig and idle loop, and the game plays it with the Unity package.
+
+![Five cards from Machina breathing and blinking with swaying hair](docs/machina.gif)
+
+![The first card, and the same card with its bones and hair chains drawn on top](docs/machina-bones.gif)
+
+## Play a rig
+
+### Unity
 
 1. Add this line to the `dependencies` in `Packages/manifest.json`. Unity needs [git](https://git-scm.com) on the computer to fetch it.
 
@@ -159,7 +149,7 @@ player.Set("blink", 1);
 player.Wear("outfit", "navy");
 ```
 
-## Godot
+### Godot
 
 A GDExtension for the standard edition of Godot, without .NET. It is new, has to be built, and has been tested with Godot 4.7.2 on an Apple Silicon Mac and on Linux (x64). It does not export to the web.
 
@@ -173,12 +163,14 @@ $Hero.set_control("blink", 1)
 $Hero.wear("outfit", "navy")
 ```
 
-## In the browser
+### Browser
+
+The same core as WebAssembly, about 1 MB to download, drawn with WebGL 2. It is new, so expect the API to change.
 
 ```bash
-web/build.sh --vtuber    # with the demo that follows a face. Needs the .NET 10 SDK and `dotnet workload install wasm-tools`
-python3 web/serve.py     # shows the demo to this computer and, over https, to phones in the same network. With --only-here: http://localhost:8080, which OBS takes too
-web/publish.sh           # puts the demo on the GitHub Pages of your own copy
+web/build.sh --vtuber    # includes the face-tracking demo. Needs the .NET 10 SDK and `dotnet workload install wasm-tools`
+python3 web/serve.py     # serves the demo to this computer and, over https, to phones on the same network. With --only-here: http://localhost:8080, which also works in OBS
+web/publish.sh           # publishes the demo to GitHub Pages on your own fork
 ```
 
 ```js
@@ -187,32 +179,80 @@ const figure = await load(canvas, { rig: 'hero/rig.json', atlas: 'hero/atlas.jso
 figure.play('idle'); figure.set('blink', 1); figure.wear('outfit', 'navy')
 ```
 
-In the demo that follows your face, the video stays in the page. The face tracker (MediaPipe) is downloaded when you start it. The browser player is new, so expect its functions to change.
+## VTuber models
 
-## In ComfyUI
+woora makes a streaming model from a layered PSD without Live2D. It follows your face and voice while its clips, hair and cloth keep moving, and it shows in OBS with a transparent background. No plugin or server is needed.
 
-Nodes that rig a finished illustration without an agent. [See-through](https://github.com/jtydhr88/ComfyUI-See-through) splits the picture into parts, and the nodes save them as a layered PSD, write a starting rig with hair physics, blinking, gaze, head turns and an idle loop, check it and draw a video of it. A PSD you already have can go straight to the rig. Install it from ComfyUI-Manager with the Git URL of this repository; no .NET SDK is needed. See [comfyui/README.md](comfyui/README.md).
-
-## For VTubers
-
-An optional module makes a figure follow a face and a voice, in Unity, Godot and the browser, while its clips, hair and cloth play on. Games that only play rigs do not contain it: in Unity it is a second package, and elsewhere a `--vtuber` flag of the build. The lip sync can be fitted to one voice by saying five vowels. A small file beside the rig says which control follows what, and `woora follow` shows the result without a camera. See [The VTuber module](SPEC.md#the-vtuber-module).
-
-To stream with your own character:
-
-1. Give your layered PSD to an agent. [Make a streaming model from your art](docs/vtuber-model.md) ([한국어](docs/vtuber-model.ko.md)) says how to prepare the picture, what to ask for and what to check; the agent follows [its own guide](skills/woora/vtuber.md). Live2D files cannot be opened.
+1. Give your PSD to an agent. [Make a streaming model from your art](docs/vtuber-model.md) ([한국어](docs/vtuber-model.ko.md)) explains how to prepare the picture, what to ask for and what to check. The agent follows [its own guide](skills/woora/vtuber.md).
 2. You get one file, `hero.woora`, made with `./woora pack hero/rig.json -o hero.woora`.
-3. Open that file in the [face page](https://zaffre001.github.io/woora/demo/face.html), connect it to OBS, and put the figure into your scene. The background is transparent, and it needs no plugin and no server. Your model stays on your computer.
+3. Open that file in the [face page](https://zaffre001.github.io/woora/demo/face.html), connect it to OBS, and add the character to your scene.
 
-## Is it for you?
+You can calibrate the lip sync to your voice by saying five vowels. A small file next to the rig maps your face to the rig's controls, and `woora follow` shows the result without a camera.
 
-It fits if an agent does your rigging, you want rigs you can read and diff, and you ship to Unity, Godot or the web.
+The same module works in Unity and Godot. Games that only play rigs do not include it: in Unity it is a separate package, and elsewhere it is the `--vtuber` build flag. See [The VTuber module](SPEC.md#the-vtuber-module).
 
-Look elsewhere if you want to animate by hand in an editor, need to export Spine files or open Live2D ones (woora only reads Spine exports, once, to turn them into rigs), or play animations in another engine. [Rigby2D](https://github.com/jaisurya-dev-art/rigby2d), [Rev2D](https://github.com/RevStudio/Rev2D), [Iki](https://github.com/zeikar/iki) and [Inochi2D](https://github.com/Inochi2D/inochi2d) are open-source projects that cover those cases.
+## ComfyUI
+
+Nodes that rig a finished illustration without an agent. [See-through](https://github.com/jtydhr88/ComfyUI-See-through) splits the picture into parts. The nodes save them as a layered PSD, write a starter rig with hair physics, blinking, gaze, head turns and an idle loop, check it and render a video. If you already have a PSD, you can go straight to rigging.
+
+Install it from ComfyUI-Manager with the Git URL of this repository; no .NET SDK is needed. See [comfyui/README.md](comfyui/README.md).
+
+## Compared with other tools
+
+woora fits if an agent does your rigging, you want rigs you can read and diff, and you ship to Unity, Godot or the web. Look elsewhere if you want to animate by hand, need to export Spine files or open Live2D files, or use another engine.
+
+| Tool | Choose it over woora if |
+|---|---|
+| [Rev2D](https://github.com/RevStudio/Rev2D) (MIT) | you want an agent with an MCP server and a live editor alongside it, or need to export to Spine |
+| [Rigby2D](https://github.com/jaisurya-dev-art/rigby2d) (Apache-2.0) | you want to animate by hand in a full editor, or need Phaser, Defold or Cocos Creator |
+| [OpenBone](https://github.com/UXCentury/open-bone) (MIT) | you want an editor with state machines, or need Flutter, Swift or libGDX |
+| [Iki](https://github.com/zeikar/iki) (MIT) | you want a talking avatar in a web page, drawn from a sentence or cut from one picture |
+| [Inochi2D](https://github.com/Inochi2D/inochi2d) (BSD-2-Clause) | you rig VTuber models by hand and want an open format for them |
+| Spine, Live2D Cubism | your team already works in them, or a customer asks for their files |
+
+Based on each project's own pages in December 2026.
+
+## Questions
+
+**Can woora open Live2D or Spine files?** It cannot open Live2D files, but it can use the PSD a model was made from. `woora convert` turns Spine exports (`.json`, `.skel`) into woora rigs, a one-time conversion. woora does not export to either format.
+
+**Can it use a flat image?** Not directly. Split it into layers first, by hand or with See-through in [ComfyUI](#comfyui).
+
+**Is it free for commercial games?** Yes. The code is under the MIT license. The agent you use may cost money.
+
+**Does my art leave my computer?** woora itself sends nothing. An AI agent does send your pictures to the company that runs it, so check that your agreement with the artist allows that.
+
+**Which agents work with it?** Any agent that can run commands and look at images. There is a plugin for Claude Code; others follow [AGENTS.md](AGENTS.md).
+
+## Requirements
+
+- Linux, macOS or Windows with the [.NET SDK](https://dotnet.microsoft.com/download), 8 or newer. On a Mac without the SDK, `woora` uses the compiler inside Unity instead.
+- Without either, use the prebuilt `woora` for your system from a [release](https://github.com/zaffre001/woora/releases) (Linux x64, Windows x64, macOS on Apple silicon or Intel). Run it as it is, or put it in `.build/bin` in your clone, where `./woora` will find it.
+- `ffmpeg`, only for writing videos.
+- Unity, only to play rigs in a game. Tested with Unity 6000.2; the package asks for 2021.3 or newer, but older versions have not been tested.
+
+### What it runs and downloads
+
+- `./woora` builds itself from the C# in this repository the first time and after a change, into `.build`. It downloads nothing and works only with files on your computer.
+- The plugin for Claude Code contains one skill, with no hooks and no MCP server. The skill tells the agent to ask you before it installs anything.
+- The ComfyUI nodes download a prebuilt `woora` from a release if your computer cannot build it.
+- The page that follows your face downloads a face tracker (MediaPipe) when you start it. The video never leaves the page.
+- `godot/build.sh` downloads Microsoft's ahead-of-time compiler from NuGet the first time.
+
+## Documentation
+
+- [SPEC.md](SPEC.md) ([한국어](SPEC.ko.md)): the format, the commands and the API for C#, Godot and the browser
+- [skills/woora/SKILL.md](skills/woora/SKILL.md): how an agent rigs a character, step by step
+- [docs/vtuber-model.md](docs/vtuber-model.md) ([한국어](docs/vtuber-model.ko.md)): a streaming model from your art
+- [comfyui/README.md](comfyui/README.md): the ComfyUI nodes
+- [AGENTS.md](AGENTS.md): how to change woora itself
 
 ## Status
 
-A personal project, shared as it is. The format may change, and issues may go unanswered.
+This is a personal project, shared as is. The format may change, and issues may go unanswered.
+
+*Woora is from 裏 (ura), the lining hidden inside a garment that gives it its shape.*
 
 ## License
 
-Code: [MIT](LICENSE). Example art: AI-generated, [CC0](LICENSE-ART.md).
+Code: [MIT](LICENSE). Example art: AI-generated, [CC0](LICENSE-ART.md), except the cards from Machina and the emoji of Christmas jelly.

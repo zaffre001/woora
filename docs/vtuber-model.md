@@ -17,22 +17,22 @@ The agent has a guide of its own: [skills/woora/vtuber.md](../skills/woora/vtube
 
 ## 1. Prepare the picture
 
-Everything that moves must be on a layer of its own, and **the parts behind it must be painted too**, because they show when the head turns.
+Everything that moves must be on its own layer, and **the parts behind it must be painted too**, because they show when the head turns.
 
 | Part | Layers | Without them |
 |---|---|---|
-| eyes, left and right apart | white, iris, upper lashes, lower lashes | no blinking, no looking around |
+| eyes, left and right separately | white, iris, upper lashes, lower lashes | no blinking, no looking around |
 | mouth | the line of the shut mouth, the inside, the tongue (teeth are optional) | the mouth does not open when you speak |
 | brows | left, right | the brows stay still |
 | face | skin without eyes, mouth and hair, with the forehead under the bangs | gaps when the head turns |
-| hair | front, sides, back | it moves as one lump |
-| neck and body | the neck up under the chin, the body under the hair | the neck comes apart when the head nods |
+| hair | front, sides, back | it all moves as one piece |
+| neck and body | the neck up under the chin, the body under the hair | a gap shows at the neck when the head nods |
 | things that swing | ribbons, earrings, a tail, animal ears | they do not swing |
 | clothes to change | one layer for each; they may be hidden | no button for them |
 
 - You need no drawings of an open mouth or shut eyes for each expression. With the layers above, the lines themselves are moved. A gesture that changes the shape of an arm a lot, such as waving, needs a second drawing of the arm.
 - Save in **8-bit RGB**. Turn layer effects such as shadows and outlines into pixels (rasterize). Of the blend modes, only normal, multiply, add and screen are kept.
-- Layer names may be in any language, and a mess is fine: the agent looks at the pictures. Names such as `bangs` or `left iris` save it time.
+- Layer names may be in any language, and they can be messy: the agent looks at the pictures. Names such as `bangs` or `left iris` save it time.
 - A picture merged into one layer cannot be used. Ask the artist to split it.
 
 What to send to the artist:
@@ -58,50 +58,50 @@ When you are done, give me the .woora file and the pictures to check, and tell m
 
 In Claude Code you can install the plugin instead of downloading: `/plugin install woora --marketplace zaffre001/woora`. Then begin with "Make a streaming model with woora".
 
-**Time and cost.** In two trials with a PSD of 1280×1280 and 25 layers, Claude Sonnet 5.5 took about 4 and 6 minutes for a first model. At the API prices of November 2026 that is around one dollar each time. Changes come on top. With a subscription it counts against your limits instead. Think of the first result as something to improve, not as the finished model.
+**Time and cost.** In two trials with a PSD of 1280×1280 and 25 layers, Claude Sonnet 5.5 took about 4 and 6 minutes for a first model. At the API prices of November 2026 that is around one dollar each time. Changes cost extra. With a subscription, it counts against your usage limits instead. Think of the first result as something to improve, not as the finished model.
 
 ## 3. Look at the result
 
-`poses.png` from the agent shows your character looking ahead, to the sides, up and down, blinking, smiling and saying *ah*, *oo* and *ee*. Zoom in and look for the points below. **Look yourself, even if the agent says that all is done.** In our trials it sometimes called the work done with small faults still in it.
+`poses.png` from the agent shows your character looking ahead, to the sides, up and down, blinking, smiling and saying *ah*, *oo* and *ee*. Zoom in and look for the points below. **Check it yourself, even if the agent says everything is done.** In our trials it sometimes called the work done while small flaws remained.
 
 - [ ] When the head turns, both eyes stay inside the face and the face keeps its shape
 - [ ] No gaps at the neck, under the bangs or behind the head
 - [ ] The ear does not slide onto the cheek, and no lock of hair breaks in the middle
-- [ ] Shut eyes are a clean line with no white left, and one eye can shut alone
+- [ ] Closed eyes are a clean line with no white showing, and each eye can close on its own
 - [ ] The mouth opens at *ah*, is round at *oo* and wide at *ee*
 - [ ] It still looks like your character
 
-Then open the [face page](https://zaffre001.github.io/woora/demo/face.html) in Chrome, choose **Open a model file**, take the `.woora` file and start the camera. The video and the model stay on your computer. Do try it: your own face is the one thing the agent cannot test.
+Then open the [face page](https://zaffre001.github.io/woora/demo/face.html) in Chrome, choose **Open a model file**, select the `.woora` file and start the camera. The video and the model stay on your computer. Be sure to try it: your own face is the one thing the agent cannot test.
 
 ## 4. Ask for changes
 
 Say **when, where and how** it looks wrong. You need no numbers and no technical words. A screenshot helps. Or say "open woora ask": on the page that opens you pause the character, draw on the place and describe the change. Tell the agent when you have saved your notes.
 
-| Vague | Can be fixed at once |
+| Too vague | Easy to act on |
 |---|---|
 | The face is weird | When I look left, the far eye leaves the face. Keep it inside |
-| I don't like the hair | The side hair swings for too long. Make it heavier, so that it stops sooner |
+| I don't like the hair | The side hair swings for too long. Make it heavier, so it settles sooner |
 | The eyes aren't pretty | When the eyes are shut, I see a white line under the lashes |
 | The mouth is off | At "oo" the mouth is not round enough. Make it narrower |
 | Make it cuter | Tilt the head a little further, and let the ribbon follow later |
 
-- Ask for two or three things at a time, so that you can tell what got better.
+- Ask for two or three things at a time, so you can tell what changed.
 - Add "check with `woora diff` that nothing else changed" to see whether the fix touched other parts.
-- When you like it, copy the whole folder. The model is the `.woora` file, but changing it takes `rig.json`, `follow.json` and the `layers` folder.
+- When you like it, copy the whole folder. The model is the `.woora` file, but to change it you need `rig.json`, `follow.json` and the `layers` folder.
 
-**What needs no change to the model:** if all movement is too large or too small, use **Strength** on the page; if left and right are swapped, **Like a mirror**; if the vowels are off, **Fit to my voice**. If the eyes look half shut all the time, put a light in front of your face.
+**What needs no change to the model:** if all movement is too large or too small, use **Movement strength** on the page; if left and right are swapped, **Mirror**; if the vowels are off, **Calibrate to my voice**. If the eyes look half shut all the time, put a light in front of your face.
 
 ## 5. Stream
 
 1. In OBS, open **Tools > WebSocket Server Settings**, switch the server on and copy the password.
-2. On the face page, paste it under **Into OBS** and connect. If Chrome asks whether the page may reach this computer, allow it.
-3. Press **Put the figure into this scene**. The background is transparent.
-4. Leave the page open while you stream. Other windows may cover it.
+2. On the face page, paste it under **Show in OBS** and connect. If Chrome asks whether the page may reach this computer, allow it.
+3. Press **Add to the current scene**. The background is transparent.
+4. Leave the page open while you stream. It is fine if other windows cover it.
 
 You need no server of your own and no OBS plugin.
 
 ## Good to know
 
 - The result depends a lot on how well the picture is split. It is not as fine as a Live2D model made by hand by a professional.
-- It looks natural for small turns away from the front. One drawing cannot make a side view.
+- Small turns away from the front look natural, but one drawing cannot give you a side view.
 - Hands and body do not follow the camera. Gestures such as waving are buttons.

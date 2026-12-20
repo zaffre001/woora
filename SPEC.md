@@ -2,7 +2,7 @@
 
 English | [한국어](SPEC.ko.md)
 
-A runtime that moves a layered 2D picture with bones. Its purpose is to let **an agent rig with nothing but a text file and commands, and check the result in images and numbers**. There is no editor for people.
+A runtime that moves a layered 2D picture with bones. Its purpose is to let **an agent rig with nothing but a text file and commands, and check the result in images and numbers**. There is no visual editor.
 
 ## 1. Principles
 
@@ -211,11 +211,11 @@ Game code and clips only need to know this name. The value is limited to `range`
 - `smooth` (default, runs through the keys without a stop or overshoot), `linear`, `step` (holds the value until the next key), or `in`, `out`, `inOut` followed by `Sine`, `Quad`, `Cubic`, `Quart`, `Quint`, `Expo`, `Circ`, `Back`, `Elastic`, `Bounce`. These are the curves known from tween libraries.
 - With parameters, write `{ name: parameters }`. `Back` takes `overshoot` (1.70158, which goes 10% past). `Elastic` takes `amplitude` (1, at least 1) and `period` (0.3, the share of the way that one swing takes; `inOut` has 0.45 of each half). `bezier` takes `[x1, y1, x2, y2]` as in CSS. All of them start and end exactly on the keys.
 - `ease` of a track is for the keys that name none.
-- `repeat` is how many times the keys are played, 1 to 1000. A play goes from the first key to the last. All plays must fit into `length`. With `yoyo` every second play runs backwards, easings too, only `step` still holds the value it has come to. The way back counts as a play; `yoyo` alone means 2. `pause` is the time (s) between two plays, in which the value holds.
+- `repeat` is how many times the keys are played, 1 to 1000. A play goes from the first key to the last. All plays must fit into `length`. With `yoyo` every second play runs backwards, easings too, except that `step` still holds the value it has reached. The return counts as a play; `yoyo` alone means 2. `pause` is the time (s) between two plays, in which the value holds.
 - Without `yoyo` the last key must have the value of the first, or the value would jump. To jump on purpose, end with a `step` key and then the first value. A loop goes from the end of the last play to the first key by itself, as with single keys.
 - A track may name **several targets**, separated by commas. They all get the same motion. With `stagger` (seconds) each starts that much after the one before; a negative one starts with the last target. It adds to `delay`. In a loop the late ones wrap around; in a clip that does not loop they finish after its end, so leave time. A target can have only one track in a clip.
 
-#### 2.6.1 events: moments the game hears about
+#### 2.6.1 events: moments the game is told about
 
 ```jsonc
 "walk": {
@@ -367,7 +367,7 @@ Moves layers in front of or behind others during a clip, as when an arm goes beh
 }
 ```
 
-What is put on later goes over what was there. Put on the jeans and then the shirt, and the shirt hangs over them. Put on the shirt and then the jeans, and they take it in. Nothing has to be drawn or written for the pairs: every `tuck` fits every `waist` of another group.
+Whatever is put on later goes on top. Put on the jeans and then the shirt, and the shirt hangs over them. Put on the shirt and then the jeans, and the shirt is tucked in. Nothing has to be drawn or written for each pair: every `tuck` fits every `waist` of another group.
 
 - **waist** is a line of two or more places from the left end of the waistband to the right end, or `{ "line": [...], "layers": ["jeans"] }`. `layers` are those that cover what goes in; left out, all that the option shows. Name them if the option also shows something behind the body.
 - **tuck** is a list of layers that the option shows, or `{ "layers": [...], "puff": 6, "rise": 70 }`. List everything that is on the cloth, such as a print. Leave out sleeves, which must be layers of their own.
@@ -378,7 +378,7 @@ What is put on later goes over what was there. Put on the jeans and then the shi
 - Layers in `tuck` get a mesh of at most 8 px, unless `mesh` says otherwise.
 - With several waists at once the top goes behind all that were put on after it, and the last of them shapes it.
 - At the start nothing has been put on later, so it is as the layers lie: behind the waist is in. Wearing what is worn already changes nothing; take it off first.
-- `Tuck("top", true)` puts the top in, and `false` takes it out, whatever was put on first. This holds also for other clothes of that group until `Tuck("top", null)`. `Tucked("top")` tells how it is. Both show at once, like `Wear`.
+- `Tuck("top", true)` puts the top in, and `false` takes it out, whatever was put on first. This holds also for other clothes of that group until `Tuck("top", null)`. `Tucked("top")` says whether it is in. Both show at once, like `Wear`.
 - `check` warns about a top that still shows below the line, about layers that lie between the two in the drawing order, and about a `tuck` or a `waist` that has no counterpart.
 
 [examples/closet](examples/closet/rig.json) has two tops and two bottoms: `woora looks examples/closet/rig.json`.
@@ -586,7 +586,7 @@ A mouth squashed shut as one picture gets thin lines and a flat tongue. An openi
 
 ### 2.14 faces: expressions by name
 
-Expressions are chosen by name, as outfits are. The drawings can come from a facial sheet, one picture with a grid of faces, eyes or mouths, without cutting it up.
+Expressions are chosen by name, like outfits. The drawings can come from a facial sheet, one picture with a grid of faces, eyes or mouths, without cutting it up.
 
 ```jsonc
 "layers": [
@@ -632,9 +632,9 @@ Expressions are chosen by name, as outfits are. The drawings can come from a fac
 - The picture at a time is the same whether it was played up to or jumped to, and loops close.
 - The game's `Face` covers the clips. Among clips, values are shared out like those of tracks, and for drawings the highest lane with a say decides, as with `order` (2.6.3). An expression takes the place of the one below also in a lane played with `add`. When one clip replaces another, the drawings change half way without a blink.
 
-### 2.15 lattices: grids put into each other
+### 2.15 lattices: nested grids
 
-A lattice lays a grid of handles over the picture. Moving handles bends everything inside, smoothly. Lattices go into each other, as warp deformers do in Live2D: a small one for the mouth rides on a large one for the head.
+A lattice lays a grid of handles over the picture. Moving handles bends everything inside, smoothly. Lattices can be nested, like warp deformers in Live2D: a small one for the mouth rides on a large one for the head.
 
 ```jsonc
 "lattices": {
@@ -658,12 +658,12 @@ A lattice lays a grid of handles over the picture. Moving handles bends everythi
 - A handle is `"column,row"`, counted from 0 at the top left. `*` is for all of them: `"0,*"` is the left edge, `"*,*"` the whole lattice. Moves that meet in one handle add up.
 - A layer is in one lattice, and through `in` in all those around it. The innermost bends first, and the next one takes each place from where it is by then. So the inner keys are written for the picture as drawn, whatever the outer one does.
 - Each handle goes exactly where it is told, and a smooth curve runs between them, without creases. What is even stays even: a stretch or a slant stays straight. Beyond the box everything moves as much as the nearest edge, so let the box hold its layers.
-- `by`, `spring`, missing combinations of controls, and `{ "swing": chain }` work as in forms (2.12). Several looks on the same place: give each control a lattice of its own with the same `box` and put them into each other.
+- `by`, `spring`, missing combinations of controls, and `{ "swing": chain }` work as in forms (2.12). Several looks on the same place: give each control its own lattice with the same `box` and nest them.
 - A layer that hangs from a listed bone must not be listed too, also not in an inner lattice: it would move twice. A lattice that reads a swing cannot move bones.
 - Use forms to say where named places such as the chin go, and lattices to bend an area as a whole or in steps from large to small. Both may act on one layer: forms, shapes and warps first, then lattices.
 - `--show forms` draws the bent grid with the names of its handles, and `woora forms` every look. `check` warns when the mesh of a layer is too coarse for the cells.
 
-### 2.16 What a key can change in a layer by itself
+### 2.16 Channels of a single layer
 
 Besides `.alpha` every layer has the channels below. They need no bone, and keys, controls, `Set` and faces can use them like any channel. 0 is the picture as drawn.
 
@@ -671,7 +671,7 @@ Besides `.alpha` every layer has the channels below. They need no bone, and keys
 |---|---|
 | `moveX`, `moveY` | place, in px |
 | `spin` | turn, in degrees clockwise |
-| `scaleX`, `scaleY` | size: 0.5 is half as large again, -1 nothing, -2 mirrored |
+| `scaleX`, `scaleY` | size: 0.5 is 50% larger, -1 nothing, -2 mirrored |
 | `skew` | slant, in degrees to the right at the top |
 | `color` | multiplies the colours. `"#ffffff"` is as drawn, `"#000000"` black |
 | `glow` | is added to the colours. `"#000000"` is as drawn, `"#ffffff"` all white |
@@ -826,26 +826,26 @@ A game can cut any layer while it plays, such as hair under scissors: `Cut("hair
 
 Try it: `woora view danmu/rig.json --cut "hair front,hair side R,hair side L:280,650,540,670" --after 0.3`
 
-### 2.21 Taking hold of a layer
+### 2.21 Grabbing a layer
 
-A player can take hold of any layer and bend it while it plays: `Grab`, `Drag` and `Drop` in section 4. Nothing is written for this in the rig.
+A player can grab any layer and bend it at runtime: `Grab`, `Drag` and `Drop` in section 4. Nothing is written for this in the rig.
 
 - **What a chain carries bends**: the links from the root to the hand turn as little as they must to keep the place under the hand, and the lock keeps its length, but for 12% when the hand is out of reach. What hangs below the hand goes on swinging. Other chains of the layer within the radius come along a little.
 - **Everything else gives way like rubber** within `radius` canvas pixels (an eighth of the canvas when left out), most under the hand, and at most 0.45 times the radius, so that nothing folds. A layer on one bone does not turn its bone: for an arm that follows a finger use `MoveTo` (2.7).
-- `Grab` takes the layer at a place of the canvas, or within 1.5% of the canvas from it, since a finger is wider than a lock of hair. It gives a number for the hand, or 0 when nothing is there. `null` takes what is in front. Give several names for things that belong together, such as a cheek and the blush on it. Layers clipped into them come along. Several hands can hold at once.
+- `Grab` takes the layer at a place of the canvas, or within 1.5% of the canvas from it, since a finger is wider than a lock of hair. It returns a number that identifies the hand, or 0 when nothing is there. `null` takes what is in front. Give several names for things that belong together, such as a cheek and the blush on it. Layers clipped into them come along. Several hands can hold at once.
 - `Drop(hand)` lets it swing back. `Drop(hand, true)` keeps the bend: the chain has its place of rest there now, swings around it and moves with the figure. Curling, parting and pinning hair are made of this. `Unbend()` takes back the last kept bend, and `Unbend(true)` all. 64 are kept at most, after which the oldest goes back.
-- Bends belong to the one figure and are not saved. They stay when it is cut and when an outfit comes or goes. A hand whose layer goes, or is cut off under it, holds nothing any more, and `Drag` gives false. Pieces that have come off are picked up with `Pick` (2.22).
+- Bends belong to the one figure and are not saved. They stay when it is cut and when an outfit comes or goes. A hand whose layer goes, or is cut off under it, no longer holds anything, and `Drag` returns false. Pieces that have come off are picked up with `Pick` (2.22).
 
 Try it: `woora view danmu/rig.json --grab "hair side R,hair front:450,790,230,700"`
 
 ### 2.22 Welding layers together
 
-`Weld` (section 4) joins two meshes while the figure plays: any layer onto any other, at the places where the two lie on one another at that moment. Nothing is written for this in the rig.
+`Weld` (section 4) joins two meshes while the figure plays: any layer onto any other, wherever the two overlap at that moment. Nothing is written for this in the rig.
 
 - `Weld("ribbon", "hair back")`: from then on the first layer goes where the second one goes, with everything that is clipped into it. It moves and turns as one, and near the weld it bends with what is under it. Its own bones, physics, warps and forms go on as well. Welding moves nothing at first, whatever the pose.
 - `Weld("cuff", "hand", 40)`: with a **fade** only what lies up to 40 canvas pixels from the weld follows, and the rest stays with its own bones. This closes the seam between two parts that move by themselves.
-- A fourth argument, x, y pairs in canvas pixels, is a **seam**: only there the two are joined, at the nearest places within 5% of the canvas. Use it when they lie on one another over a wide area, such as hair on a face.
-- Layers that only nearly touch, up to 1.5% of the canvas, keep the gap they have. If they are further apart nothing is welded, and the answer is false.
+- A fourth argument, x, y pairs in canvas pixels, is a **seam**: only there the two are joined, at the nearest places within 5% of the canvas. Use it when they overlap over a wide area, such as hair on a face.
+- Layers that only nearly touch, up to 1.5% of the canvas, keep the gap they have. If they are further apart nothing is welded, and it returns false.
 - A layer can be welded onto several, and another layer onto it, but never onto something that follows it.
 - **Pieces that were cut off** (2.20) are welded by hand: `Pick(x, y)` takes one up, `Drag` and `Turn` hold it, `Weld(hand, "hair front", "hair back")` fixes it to whichever of these it covers most of, or without names to the layer it was cut from. False when it lies on none, and the hand still holds it. `Drop(hand)` lets it fall. A welded piece is not swept and cannot be picked up; it is drawn at the place of the layer that it was cut from.
 - `Unweld()` undoes the last weld, `Unweld(true)` all, and `Unweld("ribbon")` those of one layer. A layer goes back to its place in 0.3 s, and a piece falls. `Uncut()` takes back a cut together with the welds of its pieces.
@@ -924,7 +924,7 @@ The `unity/` folder is the package as it is. The core source is inside it, and t
 
 1. Put `"com.woora.runtime": "https://github.com/zaffre001/woora.git?path=/unity#v0.5.1"` in the project's `Packages/manifest.json`. The part after `#` is the release. To use a copy on the disk, write `"file:<path to the unity folder>"` instead. Unity adds its Burst package by itself.
 2. Copy `rig.json` and the layer folder under `Assets`. The files made by `woora atlas` can go in instead of the layers.
-3. Select `rig.json` and choose **Assets > Woora > Make Prefab**. If the layers are there, the atlas is packed anew. Running it again keeps the values set on the prefab. Without a window, use `-executeMethod Woora.EditorTools.SkelImport.FromCommandLine -wooraRig Assets/Name/rig.json`.
+3. Select `rig.json` and choose **Assets > Woora > Make Prefab**. If the layers are there, the atlas is packed anew. Running it again keeps the values set on the prefab. In batch mode, use `-executeMethod Woora.EditorTools.SkelImport.FromCommandLine -wooraRig Assets/Name/rig.json`.
 
 On the prefab's `SkelPlayer`, call `Play("idle")`, `Set("blink", 1)`, `Wear("outfit", "navy")` and `MoveTo("footR", world position)`. If you change `rig` while playing, call `Build()`. The origin is the bottom centre of the canvas. Set what is worn at first in `outfits` in the inspector, and the first expression in `faces`, which covers those of the clips; `Face("smile")` changes it. In Unity, `SkelPlayer.Cut("hair front", from, to)` takes places in the world. `Grab`, `Drag` and `Drop` of `SkelPlayer` do too. `Weld` and `Pick` are there as well.
 
@@ -934,7 +934,7 @@ On the prefab's `SkelPlayer`, call `Play("idle")`, `Set("blink", 1)`, `Wear("out
 - **Hit areas**: `SkelArea` puts the outline of an area in a `PolygonCollider2D`. If you only need to know what was touched, call `player.Hit(world position)` without a collider.
 - **Figures in a 3D scene**: put `SkelSort` on the camera, and figures cover one another by where their feet are on the ground. By itself Unity goes by the distance to the camera and the middle of the mesh, so a raised arm or a place at the side of the picture can change who is in front. It follows the camera as it turns. `up` is the direction away from the ground: `0, 1, 0`, or `0, 0, -1` for a 2D game seen from above, whose ground is the XY plane. The feet are the origin of the object, so leave it on the ground in a jump if the jump goes along the ground on screen. It sorts everything see-through that this camera draws, such as sprites and particles, too. `sortingOrder` still comes first. Tested with the built-in pipeline and the Universal Renderer of URP, not with URP's 2D Renderer.
 - **Time**: bones and springs are worked out in `LateUpdate`, on the main thread. The vertices go to a job for each figure, compiled by Burst, and the mesh is filled just before the frame is drawn. To read the mesh earlier in the frame, call `Draw()`; `Advance(seconds)` fills it at once too.
-- **Loading without a stall**: `Build()` reads the rig and settles the springs on the main thread. To do that elsewhere, call `SkelPlayer.Prepare(rig, atlas, clip, at, warm)` on any thread (`Task.Run`), with the texts of the two files. It plays the clip from `at` seconds and lets the springs settle for `warm` seconds, or as long as the clip needs. Then add a `SkelPlayer` while its `rig` is empty, fill `rig`, `atlas`, `pages` and `shader`, and call `Show(prepared)` on the main thread. Each prepared figure is shown once. `outfits` and `faces` are not applied: give them to `Skel` afterwards.
+- **Loading without a hitch**: `Build()` reads the rig and settles the springs on the main thread. To do that elsewhere, call `SkelPlayer.Prepare(rig, atlas, clip, at, warm)` on any thread (`Task.Run`), with the texts of the two files. It plays the clip from `at` seconds and lets the springs settle for `warm` seconds, or as long as the clip needs. Then add a `SkelPlayer` while its `rig` is empty, fill `rig`, `atlas`, `pages` and `shader`, and call `Show(prepared)` on the main thread. Each prepared figure is shown once. `outfits` and `faces` are not applied: give them to `Skel` afterwards.
 - When the **drawing order** changes, the triangles of the mesh are rearranged. If layers cut with a stencil are separated by it, there are more draw calls.
 
 - **Outfit files** (2.19): choose the file in the project and **Assets > Woora > Pack Outfit**, or run `woora atlas outfit.json`. In the game, `string name = player.AddOutfit(outfit, atlas, pages)` takes the two files as `TextAsset` or as text, and the pages as `Texture2D`; then `Wear` its options. `RemoveOutfit(name)` takes it away, and `AddedOutfits` lists what is loaded. A file that does not fit throws an `ArgumentException` with every problem, and the figure stays as it is. Added outfits stay when the rig is built again, but are not saved with the scene. The textures are yours: free them after `RemoveOutfit`. Each outfit has pages of its own, so it adds draw calls, and a layer cut by a layer of the rig is cut with a stencil (see Atlas).
@@ -1008,12 +1008,12 @@ $Hero.add_outfit("user://party/outfit.json")        # an outfit file (2.19). Giv
 | Godot | `godot/build.sh` | `godot/build.sh --vtuber` |
 | Browser | `web/build.sh` | `web/build.sh --vtuber` |
 
-What follows what stands in a file of its own, `follow.json` beside `rig.json`. The rig does not mention it, so leave it out of a game.
+Which control follows what is written in a separate file, `follow.json` beside `rig.json`. The rig does not mention it, so leave it out of a game.
 
 ```jsonc
 {
   "wooraFollow": 1,
-  "mirror": true,                  // optional, the default: like a mirror
+  "mirror": true,                  // optional, the default: moves like a mirror image
   "strength": 1,                   // optional, 0.1 to 5: for every link with full and most
   "mouth": "both",                 // optional: face, voice, or both: the voice while somebody speaks, else the face
   "controls": {                    // controls or channels of the rig
@@ -1037,18 +1037,18 @@ What follows what stands in a file of its own, `follow.json` beside `rig.json`. 
 | `mouthForm` | -1 round as in "oo" to 1 wide as in "ee" |
 
 - Left and right are the figure's own, and the mirror is in the signals already.
-- How the person sits in the first half second counts as looking straight ahead. `Recenter` takes it anew.
+- How the person sits in the first half second counts as looking straight ahead. `Recenter` sets it again.
 - **Clips play on.** A followed control takes the place of what the clips do with it, with the channels it drives and with other controls that drive these, such as the `blink` of an idle clip. Hair, breath and arms go on. Without a face for 0.6 s everything goes back to the clips. In the core this is `skel.Cover(name, share)`.
 - A voice alone moves `talk` and `mouthForm`.
-- **Fitted to one voice**, the lip sync tells the vowels *ah, ee, oo, eh* and *oh* apart (`a i u e o`). Let the person hold each of them for about a second: `Learn` before each, `Learned` says when it is enough, `Finish` gives a `Voice`. Its text is a small file (`"wooraVoice": 1`) of numbers about the vowels, with no sound in it; keep it and give it back as `LipSync.Voice`. It holds for that person and microphone. `Voice.Told` says which vowels sounded alike. Not fitted, the lip sync only guesses round from wide.
+- **Calibrated to one voice**, the lip sync tells the vowels *ah, ee, oo, eh* and *oh* apart (`a i u e o`). Let the person hold each of them for about a second: `Learn` before each, `Learned` says when it is enough, `Finish` gives a `Voice`. Its text is a small file (`"wooraVoice": 1`) of numbers about the vowels, with no sound in it; keep it and give it back as `LipSync.Voice`. It holds for that person and microphone. `Voice.Told` says which vowels sounded alike. Without calibration, the lip sync only tells round from wide, as a guess.
 - A **take** is what a tracker saw, as numbers: `{ "wooraTake": 1, "names": ["yaw", "jawOpen", …], "frames": [[0, 1.5, 0.2], [0.033], …] }`. A frame begins with its time; one with nothing else has no face. Names are `yaw pitch roll x y`, the 52 shapes of ARKit, `voice` and `voiceForm`. `woora follow rig.json --take t.json` plays it on the figure, so it can be checked without a camera.
 
-**Unity**: add `SkelFollower` to the prefab and give it `follow.json`. With the source `Vmc` it hears a tracking app that sends the VMC protocol to port 39539 of this computer. For another tracker, fill a `Face` and call `See(face, seconds)`. `otherWay` and `strength` are on top of what the file says. `SkelVoice` beside it moves the mouth with the microphone; give it other sound with `Hear`. To fit it, call `Learn(0)` to `Learn(4)`, then `FinishLearning`; a kept voice goes into its field `voice` or to `UseVoice(text)`.
+**Unity**: add `SkelFollower` to the prefab and give it `follow.json`. With the source `Vmc` it receives data from a tracking app that sends the VMC protocol to port 39539 of this computer. For another tracker, fill a `Face` and call `See(face, seconds)`. `otherWay` and `strength` are on top of what the file says. `SkelVoice` beside it moves the mouth with the microphone; give it other sound with `Hear`. To calibrate it, call `Learn(0)` to `Learn(4)`, then `FinishLearning`; a kept voice goes into its field `voice` or to `UseVoice(text)`.
 
 **Godot**:
 
 ```gdscript
-$Hero.follow("res://hero/follow.json")              # hears VMC on port 39539; a second argument names another, 0 none. false if it did not work
+$Hero.follow("res://hero/follow.json")              # receives VMC on port 39539; a second argument sets another port, 0 none. Returns false on failure
 $Hero.see({ "yaw": 12.0, "jawOpen": 0.4 }, delta)   # a tracker of your own; {} when nobody is there
 $Hero.hear(capture.get_buffer(n), AudioServer.get_mix_rate())   # lip sync, from an AudioEffectCapture
 $Hero.learn_vowel("a")                               # then i, u, e, o, each until learned() is 1, while hear gets the sound
@@ -1061,21 +1061,21 @@ $Hero.recenter(); $Hero.unfollow()                  # also following(), follow_m
 **Streaming with OBS** (28 or newer) needs no server and no plugin. The page with the camera stays in a normal browser, and OBS shows `web/demo/obs.html`, the figure alone on a transparent page. Between the two, `obs.js` uses the WebSocket server inside OBS on the same computer:
 
 1. In OBS, *Tools > WebSocket Server Settings*: switch the server on and copy the password.
-2. In `face.html`, open your own model: a file from `woora pack hero/rig.json -o hero.woora`. [Make a streaming model from your art](docs/vtuber-model.md) says how to come by one. Without it the figure of the demo is shown. Its clips, faces and outfits become buttons, and the part that is seen can be moved and zoomed.
-3. Under *Into OBS*: connect with that password, then *Put the figure into this scene*. Chrome asks once whether the page may reach this computer.
+2. In `face.html`, open your own model: a file from `woora pack hero/rig.json -o hero.woora`. [Make a streaming model from your art](docs/vtuber-model.md) explains how to make one. Without it, the demo character is shown. Its clips, faces and outfits become buttons, and the part that is seen can be moved and zoomed.
+3. Under *Show in OBS*: connect with that password, then press *Add to the current scene*. Chrome asks once whether the page may reach this computer.
 4. Leave the page open while you stream. It goes on when other windows cover it, and connects again by itself when OBS was closed.
 
 ```js
 import { Obs, Sender, receive } from './obs.js'
 const obs = await Obs.connect({ password, port: 4455, onclose })   // throws an Error with `why`: 'password', 'blocked' or 'absent'
-const source = await obs.place({ name: 'hero', url, shape: 1.3 })  // a browser source in the scene on the air
+const source = await obs.place({ name: 'hero', url, shape: 1.3 })  // a browser source in the scene that is live
 const sender = new Sender({ gesture: '' }); sender.obs = obs       // the page with the camera
 await sender.give(source, await readModel(text))                   // a .woora file, with readModel from './model.js'. True once it is drawn in OBS
 sender.send(values, dt, voice); sender.set({ gesture: 'wave' }); sender.recenter()   // recenter together with the follower
 const link = receive({ follower, onstate, onmodel })               // the page in OBS: web/demo/obs.html is the example. link.shows(id) says which model is drawn
 ```
 
-`load(canvas, { model })` in `woora.js` draws such a file too. Of the person only numbers are sent, never a picture or a sound, but every browser source of that OBS gets them. A model is sent encrypted, with a key in the address of its own source, so that other sources cannot read it; who can open OBS on that computer can. It stays on the computer: in the browser and in OBS. While a model is brought, for about a second, small dots in the upper left corner of the source tell which one is drawn. The password opens all of OBS: `face.html` keeps it in the browser only if asked to. OBS loads no page whose certificate nobody has signed, so to try your own build on one computer use `python3 web/serve.py --only-here`, which serves `http://localhost:8080`.
+`load(canvas, { model })` in `woora.js` draws such a file too. Of the person only numbers are sent, never a picture or a sound, but every browser source of that OBS gets them. A model is sent encrypted, with a key in the address of its own source, so that other sources cannot read it; who can open OBS on that computer can. It stays on the computer: in the browser and in OBS. While a model is being sent, for about a second, small dots in the upper left corner of the source tell which one is drawn. The password gives full control of OBS: `face.html` keeps it in the browser only if asked to. OBS loads no page whose certificate nobody has signed, so to try your own build on one computer, use `python3 web/serve.py --only-here`, which serves `http://localhost:8080`.
 
 ## 5. Commands
 
@@ -1084,8 +1084,8 @@ const link = receive({ follower, onstate, onmodel })               // the page i
 | `woora import picture.psd -o folder` | writes the layers as PNG and a starter rig, and names what it could not take over (below) |
 | `woora convert hero.json -o folder` | turns Spine exports into rigs, a file or everything in a folder at once. Each figure gets a folder of its own (below) |
 | `woora review rig.json` | `check`, `range`, `sheet`, `trace` and `shake` in one go: one report and one picture |
-| `woora diff before.json after.json` | tells what looks or moves differently after an edit, and what does not |
-| `woora match rig.json original.png` | tells where the figure at rest is not like the picture it was made from (below) |
+| `woora diff before.json after.json` | shows what looks or moves differently after an edit, and what does not |
+| `woora match rig.json original.png` | shows where the figure at rest differs from the picture it was made from (below) |
 | `woora check rig.json` | reports format errors and rigging problems as JSON |
 | `woora info rig.json` | summarises names, channels and ranges |
 | `woora view rig.json --set head.turn=12 --show bones,grid` | draws one pose |
@@ -1151,7 +1151,7 @@ Commands that use a clip accept `--over wave,nod:add` for clips on lanes 1, 2 an
 
 Pictures missing next to one rig are taken from the other, so the version before an edit can be a lone file: `git show HEAD:hero/rig.json > before.json`, then `woora diff before.json hero/rig.json`.
 
-`match` draws the figure at rest, or with `--set` and `--wear`, at the size of the canvas and compares it with the picture it was made from, an 8-bit PNG. Use it after layers were cut out of an illustration by a person or a model. A picture of another size is scaled (`fitted`), but it must show the same part as the canvas. The report gives `like`, the percent of the figure's pixels within 12 steps of 255 of the original, and the `places` that differ, largest first, each with its box, its share of the picture and the layers in front there:
+`match` draws the figure at rest, or with `--set` and `--wear`, at the size of the canvas and compares it with the picture it was made from, an 8-bit PNG. Use it after a person or a model has split an illustration into layers. A picture of another size is scaled (`fitted`), but it must show the same part as the canvas. The report gives `like`, the percent of the figure's pixels within 12 steps of 255 of the original, and the `places` that differ, largest first, each with its box, its share of the picture and the layers in front there:
 
 - `blurred`: less than 0.6 times the detail of the original. `busy`: more than 1.7 times, such as lines that are not in the original
 - `darker`, `lighter`, `other colour`: more than 10 steps off on average
@@ -1182,8 +1182,8 @@ Rigging problems that `check` finds: loops that do not close, layers that fold o
 
 The examples are `examples/claude` (one clip for each big feature, on one picture), `danmu` (physics, outfits, and helpers for brows, shoulders, collar and sleeves), `examples/walker` (walking with IK), `examples/bear` (helpers), `examples/snake` (bones on a path) and `examples/robot` (lanes, events, drawing order, areas and points, outfits with bones, arms that lengthen, and shapes).
 
-All results are JSON. On failure the exit code is not 0. `woora test` verifies the core with small rigs whose answers are known. Building needs the .NET SDK, 8 or newer, on Linux, macOS or Windows (`woora.cmd` in cmd and PowerShell). On a Mac without the SDK, the compiler that comes with Unity is used; setting `WOORA_UNITY` picks it even when there is an SDK. With neither, `woora` and `woora.cmd` run `.build/bin/woora` (`woora.exe`) if it is there: the build for one system that each release carries, which needs nothing else.
+All results are JSON. On failure the exit code is not 0. `woora test` verifies the core with small rigs whose answers are known. Building needs the .NET SDK, 8 or newer, on Linux, macOS or Windows (`woora.cmd` in cmd and PowerShell). On a Mac without the SDK, the compiler that comes with Unity is used; setting `WOORA_UNITY` picks it even when there is an SDK. With neither, `woora` and `woora.cmd` run `.build/bin/woora` (`woora.exe`) if it is there: the prebuilt binary for your system from a release, which needs nothing else.
 
 ## 6. Not in v1
 
-An editor for people, playing or writing files of Spine and Live2D (`convert` only reads Spine once), IK with three or more bones, and hair collision. When they are needed, the format version goes up.
+A visual editor, playing or writing files of Spine and Live2D (`convert` only reads Spine once), IK with three or more bones, and hair collision. When they are needed, the format version goes up.

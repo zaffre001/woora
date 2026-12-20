@@ -1,6 +1,6 @@
 <!DOCTYPE html>
 <html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>woora: 2D skeletal animation for AI agents, Unity and Godot</title>
-<meta name="description" content="Open-source (MIT) 2D skeletal animation. An AI agent rigs a layered PSD or PNG character from one text file: hair physics, head turns, IK and outfits. Plays in Unity, Godot and the browser.">
+<meta name="description" content="Open-source (MIT) 2D skeletal animation. An AI agent rigs a layered PSD or PNG character from one text file: hair physics, head turns, IK and outfits. Plays in Unity, Godot and the browser, or follows your face in OBS as a VTuber model.">
 <link rel="canonical" href="https://zaffre001.github.io/woora/">
 <link rel="alternate" type="text/markdown" href="llms.txt" title="woora for language models">
 <meta property="og:type" content="website"><meta property="og:site_name" content="woora"><meta property="og:url" content="https://zaffre001.github.io/woora/">
@@ -13,14 +13,14 @@
   "@context": "https://schema.org",
   "@type": "SoftwareSourceCode",
   "name": "woora",
-  "description": "2D skeletal animation for AI agents. Rig and animate a layered PSD or PNG character from one text file, and play it in Unity, Godot and the browser.",
+  "description": "2D skeletal animation for AI agents. Rig and animate a layered PSD or PNG character from one text file, and play it in Unity, Godot and the browser, or stream it in OBS as a VTuber model that follows a face.",
   "url": "https://zaffre001.github.io/woora/",
   "codeRepository": "https://github.com/zaffre001/woora",
   "image": "https://zaffre001.github.io/woora/img/danmu-bones.png",
   "programmingLanguage": "C#",
   "license": "https://opensource.org/licenses/MIT",
   "author": { "@type": "Person", "name": "Heejeong Park", "url": "https://github.com/zaffre001" },
-  "keywords": "2D skeletal animation, character rigging, AI agents, Claude Code, Unity, Godot, WebAssembly, PSD, hair physics, inverse kinematics"
+  "keywords": "2D skeletal animation, character rigging, AI agents, Claude Code, Unity, Godot, WebAssembly, PSD, hair physics, inverse kinematics, VTuber model, OBS"
 }
 </script>
 <style>
@@ -31,23 +31,26 @@
 </style>
 <main>
 <h1>woora: 2D skeletal animation for AI agents, Unity and Godot</h1>
-<p>Rig and animate a layered 2D character (PSD or PNG) with Claude Code, Codex or any agent that has a shell. The agent writes one text file, runs commands and checks the result in images and numbers. Open source, MIT.</p>
-<p><a href="demo/">Try it in the browser</a>, let the figure <a href="demo/face.html">follow your face</a> with the webcam, play <a href="demo/jelly/">Christmas jelly</a>, a small game whose emoji are rigged by the page itself, or see <a href="https://github.com/zaffre001/woora">woora on GitHub</a>.</p>
+<p>Rig and animate a layered 2D character (PSD or PNG) with Claude Code, Codex or any agent that has a shell. The agent writes one text file, runs commands and checks the result in images and numbers. The character plays in Unity, Godot or the browser, or follows your face on a stream as a VTuber model. Open source, MIT.</p>
+<p><a href="demo/">Try it in the browser</a>, let the character <a href="demo/face.html">follow your face</a> with the webcam, play <a href="demo/jelly/">Christmas jelly</a>, a small game whose emoji are rigged automatically in the page, or see <a href="https://github.com/zaffre001/woora">woora on GitHub</a>.</p>
 <div class="row"><img src="img/danmu-bones.png" width="300" height="300" alt="A character with its bones and hair chains drawn on top"><img src="img/walker.gif" width="200" height="260" alt="A figure walking on the spot, its legs driven by IK"></div>
 <h2>What it does</h2>
 <ul>
-  <li><b>One text file.</b> Bones, physics, outfits and clips live in <code>rig.json</code>. There are no vertices or weights to write.</li>
+  <li><b>One text file.</b> Bones, physics, outfits and clips live in <code>rig.json</code>. You never write vertices or weights.</li>
   <li><b>Hair and cloth physics.</b> A line from root to tip becomes a spring chain that feels wind and gravity.</li>
   <li><b>Head turns from one picture</b>, with key forms for faces seen up close.</li>
-  <li><b>IK, blinking, mouths, outfits</b>, clips on top of each other, events, hit areas and attachment points.</li>
+  <li><b>IK, blinking, mouths, outfits</b>, layered clips, events, hit areas and attachment points.</li>
   <li><b>The same core everywhere.</b> One C# core draws on the command line and plays in Unity, in Godot and, as WebAssembly, in the browser.</li>
 </ul>
 <h2>Use it with an agent</h2>
 <p>In Claude Code, install the plugin:</p>
 <pre><code>/plugin install woora --marketplace zaffre001/woora</code></pre>
 <p>With any other agent, clone the repository and point the agent at <code>AGENTS.md</code>. woora needs the .NET SDK, 8 or newer, on Linux, macOS or Windows.</p>
+<h2>Make a VTuber model from a PSD</h2>
+<p>woora makes a streaming model from a layered PSD without Live2D. It follows your face and voice through a webcam and a microphone, while its hair and clothes keep swinging. It shows in OBS with a transparent background. No plugin or server is needed, and the video never leaves the page.</p>
+<p>Give your PSD to an agent, get one <code>.woora</code> file back, and open it in the <a href="demo/face.html">face page</a>. <a href="https://github.com/zaffre001/woora/blob/main/docs/vtuber-model.md">Make a streaming model from your art</a> (<a href="https://github.com/zaffre001/woora/blob/main/docs/vtuber-model.ko.md" hreflang="ko" lang="ko">한국어</a>) explains how to prepare the picture, what to ask for and what to check.</p>
 <h2>Is it for you?</h2>
-<p>It fits if an agent does your rigging and you want rigs you can read and diff. There is no editor for animating by hand, and woora does not open or export Spine or Live2D files.</p>
+<p>It fits if an agent does your rigging and you want rigs you can read and diff. There is no editor for animating by hand, and woora cannot open Live2D files. It can convert Spine exports into its own rigs, but it does not export to either format.</p>
 <h2>Documentation</h2>
 <ul>
   <li><a href="https://github.com/zaffre001/woora#readme">README</a>: overview, requirements and setup for Unity, Godot and the web</li>
