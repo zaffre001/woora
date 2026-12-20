@@ -17,7 +17,7 @@ woora rigs and animates layered 2D characters from a text file and plays them in
 | `godot/` | the Godot extension (`src/`, built with `build.sh` by NativeAOT), the addon and its test project |
 | `cli/` | the commands and the headless renderer. `Notes.cs` is `ask` and `notes`, `NotesPage.cs` the page of `ask`: one C# string, so no double quotes in it. `Source.cs` is a rig as text with the place of each value and who names whom, `Edit.cs` is `get` and `set` on top of it: a new key of the format that names a bone or a layer goes into the tables in `Source.cs` |
 | `tests/` | small rigs whose answers are known |
-| `comfyui/` | ComfyUI nodes: See-through's parts to a layered PSD (`parts.py`, `layers.py`, `psd.py`), a PSD to a rig by its layer names (`rigger.py`), and a video. Python; they run the `woora` of this clone, or fetch the release's build of it when nothing can build it |
+| `comfyui/` | ComfyUI nodes: See-through's parts to a layered PSD (`parts.py`, `layers.py`, `psd.py`), with less memory on a Mac (`lowmem.py`), a PSD to a rig by its layer names (`rigger.py`), and a video. Python; they run the `woora` of this clone, or fetch the release's build of it when nothing can build it |
 | `__init__.py`, `pyproject.toml`, `requirements.txt`, `.comfyignore` | the nodes as ComfyUI-Manager and the Comfy Registry install them: the whole repository in `custom_nodes`, less what `.comfyignore` leaves out |
 | `.github/workflows/release.yml` | on each release: builds `woora` for each system ahead of time (NativeAOT) and attaches it, then publishes the nodes to the Comfy Registry |
 | `danmu/`, `examples/` | example rigs |

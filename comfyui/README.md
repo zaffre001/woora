@@ -2,6 +2,7 @@
 
 Nodes that turn a finished illustration into a woora rig, without an agent:
 
+- **Woora Low Memory (Mac)** goes between See-through's two model loaders and the nodes that use them. On a Mac it computes See-through's attention a few frames at a time, so that it does not run out of memory and swap. The result is the same. On other GPUs it only shows the steps as progress and lets Cancel work between them.
 - **Woora Save PSD** takes the parts that [See-through](https://github.com/jtydhr88/ComfyUI-See-through) splits a picture into and saves them as a PSD of named layers, back to front. It puts the lashes, iris and white of each eye in order and splits the lashes into the upper lid and the lower lashes. Where the picture draws lashes or glasses over the fringe, a copy of them goes in front of the hair, so they close with the lid. It cleans up what See-through often gets wrong, such as long hair made up behind the body, a second eye in a profile and gaps along hems. Where a part can be seen, its colour comes from the picture, even through the soft edges of what lies in front of it; lashes and brows keep See-through's own, cleaner colours. The last layer is the picture without the figure, filled in.
 - **Woora Auto Rig** measures the layers and writes `rig.json`: bones, hair chains, blink, gaze, head turns, breathing and an 8-second idle loop. Then `woora review` checks it and draws every control and clip into one picture. It stops if the check finds an error.
 - **Woora Video** draws a clip of the rig to an mp4 beside it, as it looks in Unity.
