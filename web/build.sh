@@ -14,7 +14,7 @@ if [ $vt = true ]; then
 else
   sed 's|<span data-vtuber>.*</span>||' web/demo/index.html > "$out/demo/index.html"   # no face demo, so no link to it
 fi
-cp -R web/demo/jelly "$out/demo"
+cp -R web/demo/jelly web/demo/closet web/demo/cut web/demo/bend web/demo/salon "$out/demo"; ./woora atlas danmu/rig.json -o "$out/demo/cut" >/dev/null; cp danmu/rig.json "$out/demo/cut"; cp "$out"/demo/cut/*.json "$out"/demo/cut/*.png "$out/demo/bend"; ./woora atlas examples/closet/rig.json -o "$out/demo/closet" >/dev/null; cp examples/closet/rig.json "$out/demo/closet"
 ./woora atlas examples/claude/rig.json -o "$out/demo/claude" >/dev/null; cp examples/claude/rig.json "$out/demo/claude"
 find "$out/_framework" -name '*.br' -exec cat {} + | wc -c | awk '{ printf "runtime: %.2f MB with brotli\n", $1 / 1e6 }'
 echo "$out"

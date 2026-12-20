@@ -1,0 +1,141 @@
+<!DOCTYPE html>
+<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Hair salon: a small game with real scissors, made with woora</title>
+<meta name="description" content="Five guests, one pair of scissors. Cut where you like, dye, curl, and put a lock back on if it got too short. A browser game with woora, open-source 2D skeletal animation.">
+<link rel="canonical" href="https://zaffre001.github.io/woora/demo/salon/">
+<meta property="og:type" content="website"><meta property="og:site_name" content="woora"><meta property="og:url" content="https://zaffre001.github.io/woora/demo/salon/"><meta property="og:title" content="Hair salon"><meta property="og:description" content="Five guests, one pair of scissors. Cut where you like, dye, curl. Everyone gets the same guests today."><meta property="og:image" content="https://zaffre001.github.io/woora/img/woora.png"><meta name="twitter:card" content="summary_large_image">
+<style>
+  :root { --wall: #f3d9d3; --low: #e4bdb6; --paper: #fffaf5; --ink: #3d2530; --soft: #7b5c67; --on: #b3274f; --line: #d9b9b4 } * { box-sizing: border-box } [hidden] { display: none !important }
+  body { margin: 0; height: 100dvh; display: grid; grid-template-columns: minmax(0, 1fr) 320px; background: var(--paper); color: var(--ink); font: 16px/1.45 system-ui, sans-serif; overflow: hidden; user-select: none; -webkit-user-select: none }
+  main { position: relative; min-height: 0; overflow: hidden; background: linear-gradient(var(--wall) 0 78%, var(--low) 78%) } main::before { content: ''; position: absolute; left: 50%; top: 4%; width: min(86%, 82dvh); height: 90%; transform: translateX(-50%); background: #fbeeea; border: 10px solid #fff; border-radius: 999px 999px 24px 24px }
+  canvas, svg { position: absolute; inset: 0; width: 100%; height: 100% } canvas { touch-action: none } svg { pointer-events: none } polyline { fill: none; stroke: var(--on); stroke-width: 2; stroke-dasharray: 6 5 } svg text { font: 600 13px system-ui, sans-serif; fill: var(--ink); paint-order: stroke; stroke: #fffaf5; stroke-width: 4px } svg .tick { stroke: var(--ink); stroke-width: 2 } svg .ask .tick { stroke: var(--on); stroke-width: 4 } svg .ask text { fill: var(--on) }
+  aside { display: flex; flex-direction: column; gap: 16px; padding: 20px; overflow: auto } h1 { font-size: 22px; line-height: 1.2; margin: 0 } h2 { font-size: 14px; margin: 0 0 8px; color: var(--soft) } p { margin: 0 } #who { font-size: 14px; color: var(--soft); font-variant-numeric: tabular-nums } #order { font-size: 19px; line-height: 1.4; font-weight: 600 } #note { font-size: 15px; color: var(--soft); min-height: 2.9em }
+  .row { display: flex; flex-wrap: wrap; gap: 8px } button, a.b { font: inherit; color: inherit; background: none; border: 1.5px solid var(--line); border-radius: 10px; padding: 8px 14px; min-height: 44px; cursor: pointer; text-decoration: none } button:disabled { opacity: .45; cursor: default } button[aria-pressed=true] { border-color: var(--on); color: var(--on); font-weight: 600 } button.main { background: var(--on); border-color: var(--on); color: #fff; font-weight: 600 } :focus-visible { outline: 3px solid var(--ink); outline-offset: 2px }
+  #dyes button { width: 44px; padding: 0; border-radius: 50%; background: var(--c) } #dyes button[aria-pressed=true] { border-color: var(--paper); box-shadow: 0 0 0 3px var(--on) } #done { margin-top: auto } small, small a { color: var(--soft); font-size: 13px }
+  #card { position: absolute; inset: 0; display: grid; place-items: center; padding: 16px; background: #3d253066; overflow: auto } #card > div { background: var(--paper); border-radius: 18px; padding: 24px; width: min(100%, 460px); display: grid; gap: 14px } #photo { width: 100%; border-radius: 10px; display: block } #stars { font-size: 34px; line-height: 1; letter-spacing: 4px; color: var(--on) } ul { margin: 0; padding: 0; list-style: none } li { display: flex; justify-content: space-between; gap: 12px; padding: 4px 0; border-bottom: 1px solid var(--line) }
+  @media (max-width: 760px) { body { grid-template: minmax(0, 1fr) auto / 1fr } aside { gap: 8px; padding: 10px 14px 14px; max-height: 46dvh } aside h1, aside h2, aside small { display: none } #order { font-size: 16px } #note { min-height: 0; font-size: 14px } button { padding: 6px 12px } #done { margin: 0 } #card { position: fixed; z-index: 1 } }
+</style>
+<main><canvas id="danmu" hidden></canvas><canvas id="claude" hidden></canvas><svg aria-hidden="true"><g id="ruler"></g><polyline/></svg>
+  <div id="card"><div><h1 id="title"></h1><p id="text" role="status"></p><div id="stars" hidden></div><ul id="parts" hidden></ul><img id="photo" hidden alt=""><div class="row"><button class="main" id="go" disabled></button><button id="free" hidden></button><button id="save" hidden></button></div></div></div></main>
+<aside><h1 data-t="name"></h1><p id="who"></p><p id="order"></p>
+  <div><h2 data-t="tools"></h2><div class="row" id="tools"></div></div><div id="dyeBox" hidden><h2 data-t="dyes"></h2><div class="row" id="dyes"></div></div>
+  <p id="note" role="status"></p><div class="row"><button id="undo" data-t="undo"></button><button id="sweep" data-t="sweep"></button></div><button class="main" id="done" data-t="done"></button>
+  <small><a href="../" data-t="more"></a> · <a href="https://github.com/zaffre001/woora">GitHub</a></small></aside>
+<script type="module">
+  import { load } from '../../woora.js'
+  import { DYES, GUESTS, day, wanted, columns, judge } from './salon.js'
+  const $ = q => document.querySelector(q), ko = (navigator.language || '').startsWith('ko')
+  const T = ko ? {
+    name: '미용실', tools: '도구', dyes: '염색약', undo: '되돌리기', sweep: '바닥 쓸기', done: '다 됐어요', more: 'woora 더 보기', cut: '가위', hand: '손', dye: '염색',
+    intro: '오늘 손님은 다섯 명입니다. 모두가 같은 손님을 만납니다. 원하는 대로 자르고, 물들이고, 말아 주세요.', open: '문 열기', free: '마음대로 하기', again: '새 손님 받기', next: '다음 손님', last: '마감하기', save: '사진 저장', wait: '머리를 감기는 중…', back: '처음으로',
+    guest: (i, t) => `손님 ${i} / 5 · 팁 ${t}`, freely: '마음대로 해 주세요. 믿을게요.', levels: { chin: '턱', shoulder: '어깨', chest: '가슴' }, colors: { rose: '장미색', sky: '하늘색', mint: '민트색', violet: '보라색', cherry: '체리색', ink: '먹색' },
+    straight: l => `${l} 길이로 일자로 잘라 주세요.`, slant: (a, b) => `비스듬하게요. 왼쪽은 ${a}, 오른쪽은 ${b}까지요.`, keep: '길이는 절대 자르지 마세요.', one: c => `겉머리는 ${c}으로요.`, two: (a, b) => `겉은 ${a}, 안쪽은 ${b}으로요.`, curl: '컬도 하나 넣어 주세요.',
+    tips: { cut: '머리카락을 가로질러 그으면 잘립니다. 양옆 눈금이 높이입니다.', hand: '머리를 당겨서 놓으면 그대로 휩니다. 떨어진 머리카락은 주워서 다시 붙일 수 있습니다.', dye: '색을 고르고 머리를 누르세요. 앞머리와 뒷머리를 따로 물들입니다.' },
+    off: n => `싹둑. ${n}가닥이 떨어졌습니다.`, none: '머리카락을 끝까지 가로질러야 잘립니다.', on: '감쪽같이 붙었습니다.', fell: '머리카락 위에 놓아야 붙습니다.', bent: '모양이 잡혔습니다.', miss: '거기에는 머리카락이 없습니다.', dyed: c => `${c}으로 물들였습니다.`, undone: '아무도 못 봤습니다.', swept: '바닥이 깨끗합니다.',
+    parts: { cut: '길이', keep: '길이 그대로', outer: '겉머리 색', inner: '안쪽 색', curl: '컬' }, says: ['', '…모자를 사야겠어요.', '음. 머리는 또 자라니까요.', '나쁘지 않네요.', '마음에 들어요!', '완벽해요!'], end: '오늘 영업 끝', sum: (t, b) => `팁 ${t}개를 받았습니다. 최고 기록은 ${b}개입니다.`, before: '전', after: '후', fail: '시작하지 못했습니다: ', freeEnd: '새 머리 완성'
+  } : {
+    name: 'Hair salon', tools: 'Tools', dyes: 'Dyes', undo: 'Undo', sweep: 'Sweep up', done: 'All done', more: 'More of woora', cut: 'Scissors', hand: 'Hand', dye: 'Dye',
+    intro: 'Five guests today, the same five for everyone. Cut where you like, dye and curl.', open: 'Open up', free: 'Just play', again: 'New guests', next: 'Next guest', last: 'Close up', save: 'Save the picture', wait: 'Washing hair…', back: 'Back to start',
+    guest: (i, t) => `Guest ${i} of 5 · ${t} tips`, freely: 'Do what you like. I trust you.', levels: { chin: 'chin', shoulder: 'shoulder', chest: 'chest' }, colors: { rose: 'rose', sky: 'sky blue', mint: 'mint', violet: 'violet', cherry: 'cherry', ink: 'black' },
+    straight: l => `Straight across at the ${l}, please.`, slant: (a, b) => `At a slant: ${a} on the left, ${b} on the right.`, keep: 'Don’t you dare cut it.', one: c => `And ${c} on top.`, two: (a, b) => `Outside ${a}, inside ${b}.`, curl: 'And one curl that stays.',
+    tips: { cut: 'Draw a line across the hair to cut it. The marks at both sides show the height.', hand: 'Pull the hair and let go: it stays bent. Pick up a lock from the floor to put it back on.', dye: 'Choose a colour and press on the hair. The front and the back are dyed apart.' },
+    off: n => `Snip. ${n === 1 ? 'One lock' : n + ' locks'} came off.`, none: 'Cut all the way across a lock, and it comes off.', on: 'As if it had always been there.', fell: 'It needs hair to hold on to.', bent: 'That will stay.', miss: 'There is no hair there.', dyed: c => `Now ${c}.`, undone: 'Nobody saw that.', swept: 'All clean.',
+    parts: { cut: 'Length', keep: 'Nothing cut', outer: 'Colour outside', inner: 'Colour inside', curl: 'Curl' }, says: ['', '…I will need a hat.', 'Well. It grows back.', 'Not bad.', 'I like it!', 'It’s perfect!'], end: 'Closed for today', sum: (t, b) => `You got ${t} tips. Your best day: ${b}.`, before: 'Before', after: 'After', fail: 'Could not start: ', freeEnd: 'A new look'
+  }
+  document.documentElement.lang = ko ? 'ko' : 'en'; document.title = ko ? '미용실 | woora' : document.title; for (const e of document.querySelectorAll('[data-t]')) e.textContent = T[e.dataset.t]
+
+  // ---- the guests. Hair that is dyed gets a grey picture first, so that it can take any colour ----
+  async function guest(name) {
+    const g = GUESTS[name], canvas = document.getElementById(name), [f, a] = await Promise.all([load(canvas, { rig: g.folder + 'rig.json', atlas: g.folder + 'atlas.json', crop: g.crop, auto: false }), fetch(g.folder + 'atlas.json').then(r => r.json())]), sheets = [], hair = {}
+    for (const p of a.pages) { const image = new Image(); image.src = g.folder + p.image; await image.decode(); const c = document.createElement('canvas'); [c.width, c.height] = p.size; const x = c.getContext('2d', { willReadFrequently: true }); x.drawImage(image, 0, 0); sheets.push(x) }
+    for (const layer of [...g.outer, ...g.inner]) {
+      const e = a.images[layer.replaceAll(' ', '_') + '.png'], x = sheets[e.page], own = x.getImageData(...e.at, ...e.size), grey = x.getImageData(...e.at, ...e.size), p = grey.data, light = i => 0.3 * p[i] + 0.59 * p[i + 1] + 0.11 * p[i + 2], seen = []
+      for (let i = 0; i < p.length; i += 4 * 7) if (p[i + 3] > 250) seen.push([light(i), i]); seen.sort((a, b) => a[0] - b[0]); const [top, i] = seen[Math.floor(seen.length * 0.8)], tone = [p[i], p[i + 1], p[i + 2]]
+      for (let i = 0; i < p.length; i += 4) p[i] = p[i + 1] = p[i + 2] = Math.min(255, 245 * light(i) / top); hair[layer] = { e, own, grey, tone, is: own }
+    }
+    canvas.setAttribute('aria-label', T.name); return Object.assign(g, { name, canvas, f, sheets, pics: hair, hair: [...g.outer, ...g.inner], shown: {}, aim: {} })
+  }
+  /** Gives hair its own picture, or the grey one. */
+  function coat(g, layers, grey) {
+    const pages = new Set(); for (const l of layers) { const h = g.pics[l], want = grey ? h.grey : h.own; if (h.is === want) continue; h.is = want; g.sheets[h.e.page].putImageData(want, ...h.e.at); pages.add(h.e.page); g.shown[l] = grey ? [...h.tone] : [255, 255, 255] }
+    const gl = g.f.gl; for (const p of pages) { gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, g.f.pages[p]); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, gl.RGBA, gl.UNSIGNED_BYTE, g.sheets[p].canvas); gl.generateMipmap(gl.TEXTURE_2D) }
+  }
+  const loading = {}, ready = name => loading[name] ??= guest(name)
+
+  // ---- the chair ----
+  const rgb = hex => [1, 3, 5].map(i => parseInt(hex.slice(i, i + 2), 16)), hex = c => '#' + c.map(v => Math.round(v).toString(16).padStart(2, '0')).join('')
+  let g = null, orders = [], turn = 0, tips = 0, order = null, tool = 'cut', dye = 'rose', dyed = {}, past = [], stroke = null, hand = 0, from = null, piece = false, busy = true, spots = [], before = null, picture = null, longest = 0, deep = 0, last = 0, clock = 0
+  const colour = now => { for (const l of g.hair) { const a = g.shown[l], b = g.aim[l]; for (let k = 0; k < 3; k++) a[k] = Math.abs(b[k] - a[k]) < 0.5 ? b[k] : a[k] + (b[k] - a[k]) * Math.min(1, now * 6); g.f.set(l + '.color', hex(a)) } }
+  const step = s => { clock += s; if (!g.work && !g.posing) { g.f.set('breath', 0.5 - 0.5 * Math.cos(clock * 1.6)); const b = clock % 4.3; g.f.set('blink', b < 0.2 ? Math.sin(b / 0.2 * Math.PI) : 0) } colour(s); g.f.frame(s) }
+  const tick = now => { if (g) step(Math.min(0.05, (now - last) / 1000)); last = now; requestAnimationFrame(tick) }
+  // a stage that is taller than the picture shows more of the body, not a gap over the head
+  const fit = () => { if (!g) return; const [x, y, w, h] = g.crop, m = $('main'); g.f.crop = [x, y, w, Math.max(h, w * m.clientHeight / Math.max(1, m.clientWidth))]; g.f.resize() }
+  const shoot = () => { g.f.frame(0); const [x, y, w, h] = g.crop, c = document.createElement('canvas'), k = g.f.scale; c.width = 540; c.height = 609; c.getContext('2d').drawImage(g.canvas, (x - g.f.left) * k, (y - g.f.top) * k, w * k, h * k, 0, 0, 540, 609); return c }
+  const page = (x, y) => { const d = devicePixelRatio || 1; return [(x - g.f.left) * g.f.scale / d, (y - g.f.top) * g.f.scale / d] }
+  function ruler() {
+    const box = $('#ruler'); box.replaceChildren(); if (!g || busy) return; const [x, , w] = g.crop, make = (n, a, p) => { const e = document.createElementNS('http://www.w3.org/2000/svg', n); for (const k in a) e.setAttribute(k, a[k]); p.append(e); return e }
+    for (const [l, y] of Object.entries(g.levels)) for (const side of [0, 1]) { const [px, py] = page(x + side * w, y), at = side ? Math.min(px, $('main').clientWidth) - 10 : Math.max(0, px) + 10, p = make('g', order?.cut?.[side] === l ? { class: 'ask' } : {}, box); make('line', { class: 'tick', x1: at, x2: at + (side ? -22 : 22), y1: py, y2: py }, p); make('text', { x: at, y: py - 7, 'text-anchor': side ? 'end' : 'start' }, p).textContent = T.levels[l] }
+  }
+  new ResizeObserver(() => { if (g) { fit(); ruler() } }).observe($('main'))
+  const tell = text => { $('#note').textContent = text; $('#undo').disabled = busy || !past.length; $('#sweep').disabled = busy || !g?.f.pieces; $('#done').disabled = busy }
+  function use(t) { tool = t; for (const b of $('#tools').children) b.setAttribute('aria-pressed', b.dataset.n === t); $('#dyeBox').hidden = t !== 'dye'; if (g) g.canvas.style.cursor = t === 'cut' ? 'crosshair' : t === 'hand' ? 'grab' : 'cell'; tell(T.tips[t]) }
+  for (const t of ['cut', 'hand', 'dye']) { const b = document.createElement('button'); b.dataset.n = t; b.textContent = T[t]; b.onclick = () => use(t); $('#tools').append(b) }
+  for (const [n, c] of Object.entries(DYES)) { const b = document.createElement('button'); b.style.setProperty('--c', c); b.title = T.colors[n]; b.setAttribute('aria-label', T.colors[n]); b.setAttribute('aria-pressed', n === dye); b.onclick = () => { dye = n; for (const o of $('#dyes').children) o.setAttribute('aria-pressed', o === b) }; $('#dyes').append(b) }
+  let sound; const snip = () => { try { sound ??= new AudioContext(); for (const at of [0, 0.07]) { const n = sound.createBufferSource(), b = sound.createBuffer(1, 1600, sound.sampleRate), d = b.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = (Math.random() * 2 - 1) * (1 - i / d.length) ** 3; const high = sound.createBiquadFilter(), v = sound.createGain(); high.type = 'highpass'; high.frequency.value = 3000; v.gain.value = 0.15; n.buffer = b; n.connect(high).connect(v).connect(sound.destination); n.start(sound.currentTime + at) } } catch { /* no sound, then */ } }
+
+  // ---- tools ----
+  const draw = () => $('polyline').setAttribute('points', (stroke ?? []).map(([x, y]) => { const r = g.canvas.getBoundingClientRect(); return `${x - r.left},${y - r.top}` }).join(' '))
+  const part = (x, y) => { const at = g.f.place(x, y), on = list => list.some(l => g.f.covers(l, ...at)); return on(g.outer) ? 'outer' : !on(g.over) && on(g.inner) ? 'inner' : null }
+  const paint = (p, name) => { dyed[p] = name; coat(g, g[p], !!name); for (const l of g[p]) g.aim[l] = name ? rgb(DYES[name]) : [255, 255, 255] }
+  function down(e) {
+    if (busy || stroke || hand) return; const x = e.clientX, y = e.clientY; g.canvas.setPointerCapture(e.pointerId)
+    if (tool === 'cut') stroke = [[x, y]]
+    else if (tool === 'hand') { hand = g.f.pick(x, y); piece = !!hand; if (!hand) { const p = part(x, y); if (p) hand = g.f.grab(g[p].filter(l => g.f.covers(l, ...g.f.place(x, y)))[0], x, y) } from = [x, y]; if (!hand) tell(T.miss); else g.canvas.style.cursor = 'grabbing' }
+    else { const p = part(x, y); if (!p) return tell(T.miss); const was = dyed[p]; if (was !== dye) past.push(() => paint(p, was)); paint(p, dye); tell(T.dyed(T.colors[dye])) }
+  }
+  const move = e => { if (stroke) { stroke.push([e.clientX, e.clientY]); draw() } if (hand) g.f.drag(hand, e.clientX, e.clientY) }
+  // what is long sinks further, so that the cut can be seen over it
+  const floor = top => { const [, y, , h] = g.f.crop; deep = Math.max(deep, longest - top - 0.42 * h); g.f.floor(y + h + deep) }
+  function up(e) {
+    if (hand) {
+      const h = hand; hand = 0; g.canvas.style.cursor = 'grab'
+      if (e.type === 'pointercancel') return void g.f.drop(h)
+      if (piece) { const on = g.f.weldPiece(h, g.hair); if (on) past.push(() => g.f.unweld()); else g.f.drop(h); return tell(on ? T.on : T.fell) }
+      const n = g.f.bends, keep = Math.hypot(e.clientX - from[0], e.clientY - from[1]) > 12; g.f.drop(h, { keep }); if (g.f.bends > n) { past.push(() => g.f.unbend()); tell(T.bent) } return
+    }
+    const s = stroke; if (!s) return; stroke = null; draw(); if (e.type === 'pointercancel' || s.length < 2) return; floor(Math.min(...s.map(p => g.f.place(...p)[1]))); const c = g.f.cuts, n = g.f.cut(g.hair, s); if (g.f.cuts > c) past.push(() => g.f.uncut()); if (n) snip(); tell(n ? T.off(n) : T.none)
+  }
+  for (const c of document.querySelectorAll('canvas')) { c.onpointerdown = down; c.onpointermove = move; c.onpointerup = c.onpointercancel = up }
+  $('#undo').onclick = () => { past.pop()?.(); tell(T.undone) }; $('#sweep').onclick = () => { g.f.sweep(); tell(T.swept) }
+
+  // ---- the day ----
+  const ask = o => !o ? T.freely : [o.cut ? (o.cut[0] === o.cut[1] ? T.straight(T.levels[o.cut[0]]) : T.slant(...o.cut.map(l => T.levels[l]))) : T.keep, o.inner ? T.two(T.colors[o.outer], T.colors[o.inner]) : o.outer ? T.one(T.colors[o.outer]) : '', o.curl ? T.curl : ''].filter(Boolean).join(' ')
+  const card = ({ title, text, go, act, stars = 0, parts = null, photo = null, free = null }) => {
+    $('#card').hidden = false; $('#title').textContent = title; $('#text').textContent = text; $('#go').textContent = go; $('#go').disabled = !act; $('#go').onclick = act; $('#stars').hidden = !stars; $('#stars').textContent = '★'.repeat(stars) + '☆'.repeat(5 - stars); $('#stars').setAttribute('aria-label', `${stars} / 5`)
+    $('#parts').hidden = !parts; $('#parts').replaceChildren(...Object.entries(parts ?? {}).map(([k, v]) => { const li = document.createElement('li'), b = document.createElement('b'); li.append(T.parts[k], b); b.textContent = `${Math.round(100 * v)}%`; return li })); $('#photo').hidden = $('#save').hidden = !photo; if (photo) { $('#photo').src = photo.toDataURL('image/png'); $('#photo').alt = `${T.before}, ${T.after}`; $('#save').textContent = T.save } $('#free').hidden = !free; if (free) { $('#free').textContent = T.free; $('#free').onclick = free }
+    if (act) $('#go').focus({ preventScroll: true })
+  }
+  const XS = c => Array.from({ length: 60 }, (_, i) => c[0] + c[2] * (i + 0.5) / 60)
+  async function sit(who, o) {
+    busy = true; card({ title: T.name, text: T.wait, go: '…' }); const n = await ready(who); g = null; for (const c of document.querySelectorAll('canvas')) c.hidden = c !== n.canvas
+    const f = n.f; f.unweld(null, { all: true }); f.unbend({ all: true }); f.mend(); f.sweep(); f.stop(0, 0); coat(n, n.hair, false); for (const l of n.hair) { n.aim[l] = [255, 255, 255]; n.shown[l] = [255, 255, 255] } if (n.work) f.play(n.work, { fade: 0 }); f.settle(); n.posing = false; g = n; order = o; past = []; dyed = {}; fit()
+    step(0.02); const xs = XS(g.crop), low = g.f.reach(g.hair, xs); spots = o?.cut ? columns(g, o.cut, xs.map((x, i) => [x, low[i]]), (x, y) => g.hair.some(l => g.f.covers(l, x, y))) : []; before = shoot(); longest = Math.max(...low.filter(y => !Number.isNaN(y))); deep = 0; floor(1e9)
+    busy = false; $('#card').hidden = true; $('#who').textContent = o ? T.guest(turn + 1, tips) : T.free; $('#order').textContent = ask(o); use('cut'); ruler()
+  }
+  function photo() {
+    const c = document.createElement('canvas'), x = c.getContext('2d'); c.width = 1200; c.height = 760; x.fillStyle = '#f3d9d3'; x.fillRect(0, 0, 1200, 760); x.font = '600 26px system-ui, sans-serif'; x.textBaseline = 'middle'
+    for (const [i, p] of [before, shoot()].entries()) { const at = 40 + i * 580; x.fillStyle = '#fffaf5'; x.fillRect(at, 40, 540, 609); x.drawImage(p, at, 40); x.fillStyle = '#3d2530'; x.fillText(i ? T.after : T.before, at, 680) } x.textAlign = 'right'; x.font = '20px system-ui, sans-serif'; x.fillText('zaffre001.github.io/woora/demo/salon', 1160, 720); return c
+  }
+  $('#done').onclick = () => {
+    if (busy) return; if (hand) { g.f.drop(hand); hand = 0 } stroke = null; draw(); busy = true; tell(''); ruler(); g.f.sweep(); for (const l of g.hair) g.shown[l] = [...g.aim[l]]; step(0)
+    const low = spots.length ? g.f.reach(g.hair, spots) : [], r = order && judge(g, order, { reach: spots.map((x, i) => [x, low[i]]), ...dyed, curls: g.f.bends, cuts: g.f.cuts }); picture = photo(); g.posing = true; if (!g.work) { g.f.set('breath', 0); g.f.set('blink', 0) } g.f.play(!r || r.stars >= 3 ? g.glad : g.sad)
+    if (r) { tips += r.stars; $('#who').textContent = T.guest(turn + 1, tips) }
+    setTimeout(() => card(r ? { title: T.says[r.stars], text: ask(order), stars: r.stars, parts: r.parts, photo: picture, go: turn < 4 ? T.next : T.last, act: () => turn < 4 ? sit(orders[++turn].who, orders[turn]) : close() } : { title: T.freeEnd, text: '', photo: picture, go: T.back, act: start }), 1600)
+  }
+  $('#save').onclick = () => picture.toBlob(async b => { const file = new File([b], 'salon.png', { type: 'image/png' }); if (matchMedia('(pointer: coarse)').matches && navigator.canShare?.({ files: [file] })) { try { await navigator.share({ files: [file] }) } catch { /* changed their mind */ } return } const a = document.createElement('a'); a.href = URL.createObjectURL(b); a.download = 'salon.png'; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 1000) })
+  const begin = seed => { orders = day(seed); turn = tips = 0; sit(orders[0].who, orders[0]).catch(fail) }
+  function close() { let best = tips; try { best = Math.max(tips, +localStorage.getItem('woora-salon') || 0); localStorage.setItem('woora-salon', best) } catch { /* private window */ } card({ title: T.end, text: T.sum(tips, best), photo: picture, go: T.again, act: () => begin(Math.random() * 2 ** 32), free }) }
+  const free = () => { const who = Math.random() < 0.5 ? 'danmu' : 'claude'; sit(who, null).catch(fail) }, now = new Date(), today = now.getFullYear() * 10000 + now.getMonth() * 100 + 100 + now.getDate()
+  const start = () => card({ title: T.name, text: T.intro, go: T.open, act: () => begin(today), free }), fail = e => { card({ title: T.name, text: T.fail + e.message, go: '…' }); console.error(e) }
+  start(); tell(''); $('#undo').disabled = $('#sweep').disabled = $('#done').disabled = true; requestAnimationFrame(tick); const who = day(today)[0].who; ready(who).then(() => ready(who === 'danmu' ? 'claude' : 'danmu')).catch(fail)
+  window.salon = { get g() { return g }, get order() { return order }, get spots() { return spots }, wanted, page }
+</script></html>

@@ -89,7 +89,7 @@
   },
   "layers": [
     { "name": "ahoge", "image": "ahoge.png", "at": [798, 299], "bind": { "base": "head", "chains": ["ahoge"], "fade": 30 }, "mesh": 12 },
-    { "name": "hair back", "image": "hair_back.png", "at": [558, 338], "bind": { "base": "head", "chains": ["backR", "backC", "backL"], "fade": 150 }, "mesh": 24 },
+    { "name": "hair back", "cut": { "ink": [659, 889], "width": 2 }, "image": "hair_back.png", "at": [558, 338], "bind": { "base": "head", "chains": ["backR", "backC", "backL"], "fade": 150 }, "mesh": 24 },
     { "name": "leg R", "image": "leg_R.png", "at": [697, 1061], "bind": "legR" },
     { "name": "leg L", "image": "leg_L.png", "at": [848, 1056], "bind": "legL" },
     { "name": "boot R", "image": "boot_R.png", "at": [713, 1821], "bind": "footR" },
@@ -144,7 +144,7 @@
     { "name": "iris L", "image": "iris_L.png", "at": [860, 500], "bind": "irisL", "mesh": 5, "clip": "eyewhite L" },
     { "name": "lash lower L", "image": "lash_lower_L.png", "at": [862, 512], "bind": "head", "mesh": 5 },
     { "name": "lash upper L", "image": "lash_upper_L.png", "at": [857, 491], "bind": "head", "mesh": 4 },
-    { "name": "hair front", "image": "hair_front.png", "at": [723, 358], "bind": { "base": "head", "chains": ["bangs", "lockR", "lockL"], "fade": 60 }, "mesh": 14 },
+    { "name": "hair front", "cut": { "ink": [908, 498], "width": 2 }, "image": "hair_front.png", "at": [723, 358], "bind": { "base": "head", "chains": ["bangs", "lockR", "lockL"], "fade": 60 }, "mesh": 14 },
     { "name": "star", "image": "star.png", "at": [683, 335], "bind": "head", "pivot": [729, 405] },
     { "name": "brow R", "image": "brow_R.png", "at": [769, 469], "bind": "browR", "mesh": 6 },
     { "name": "brow L", "image": "brow_L.png", "at": [860, 469], "bind": "browL", "mesh": 6 }
