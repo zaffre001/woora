@@ -17,4 +17,6 @@ The figure in `examples/claude/` is a fan's personification of Claude. It is not
 
 The `rig.json` files, `danmu/recolor.py` and `docs/features/make.sh` are code, under the [MIT license](LICENSE).
 
+`docs/machina*.gif` are an exception to all of the above. The card pictures in them are from the game Machina and are covered by neither CC0 nor the MIT license.
+
 The emoji in `web/demo/jelly/emoji/` are none of these. They are from [Fluent Emoji](https://github.com/microsoft/fluentui-emoji), copyright Microsoft Corporation, under the MIT license next to them.

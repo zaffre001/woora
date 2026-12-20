@@ -31,6 +31,14 @@ There is no editor for people. The same C# core draws on the command line and pl
 
 <img src="docs/bear.gif" width="280" alt="A bear folding its arms; the elbows stay thick"> <img src="docs/walker.gif" width="200" alt="A figure walking on the spot, its legs driven by IK">
 
+## In a game
+
+<img src="docs/machina.gif" alt="Five cards from Machina breathing, blinking and swaying their hair">
+
+Machina, a card game made in Unity, moves all forty of its character cards with woora. Each card is a finished illustration: [See-through](https://github.com/jtydhr88/ComfyUI-See-through) split it into parts in ComfyUI, the [nodes in `comfyui/`](comfyui/README.md) wrote its rig and idle loop, and the game plays it with the Unity package.
+
+<img src="docs/machina-bones.gif" width="486" alt="The first card, and the same card with its bones and hair chains drawn on top">
+
 ## One clip for each feature
 
 All but one of these come from one generated figure and one file, [examples/claude/rig.json](examples/claude/rig.json). Only the lengthening arm is the robot's. The last line of each cell is the clip to look up there.
