@@ -38,7 +38,8 @@ namespace Woora
                 for (int i = 0; i < l.Count; i++) { holdAt[at + i] = all.Count; for (int k = 4 * i; k < 4 * i + 4 && l.Weight[k] != 0; k++) all.Add(new Hold { Bone = l.BoneIx[k], Weight = l.Weight[k], Z = l.Z[k] }); }
             }
             stretchAt[n] = runs.Count; holdAt[total] = all.Count; stretches = new NativeArray<Stretch>(runs.ToArray(), Allocator.Persistent); holds = new NativeArray<Hold>(all.ToArray(), Allocator.Persistent);
-            int moving = skel != null && skel.Rig == r ? skel.World.Length : r.Bones.Count; bones = Keep<Mat>(moving); balls = Keep<Skel.Ball>(moving); // with the pieces that have come off parts = Keep<Part>(most); places = Keep<Vector3>(vertices); spots = Keep<Spot>(vertices); box = Keep<Vector3>(2);
+            int moving = skel != null && skel.Rig == r ? skel.World.Length : r.Bones.Count; bones = Keep<Mat>(moving); balls = Keep<Skel.Ball>(moving); // with the pieces that have come off
+            parts = Keep<Part>(most); places = Keep<Vector3>(vertices); spots = Keep<Spot>(vertices); box = Keep<Vector3>(2);
         }
         static NativeArray<T> Keep<T>(int n) where T : struct => new NativeArray<T>(n, Allocator.Persistent);
         void Copy(float[] from, int at, int count) { if (count > 0) NativeArray<float>.Copy(from, 0, rest.Reinterpret<float>(8), 2 * at, 2 * count); }
