@@ -1,0 +1,35 @@
+# Builds the browser runtime, draws the examples with it in Chrome and compares them with `woora view`. release.yml calls it for the zip that a release carries.
+name: web
+on:
+  push:
+    branches: [main]
+    paths: [web/**, unity/Runtime/Core/**, unity-vtuber/Runtime/Core/**, cli/**, examples/**, danmu/**, .github/workflows/web.yml]
+  pull_request:
+    paths: [web/**, unity/Runtime/Core/**, unity-vtuber/Runtime/Core/**, cli/**, examples/**, danmu/**, .github/workflows/web.yml]
+  workflow_call:
+    inputs:
+      ref: { description: What to build. The caller's commit if it is empty, type: string, default: '' }
+permissions:
+  contents: read
+jobs:
+  web:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ inputs.ref }}
+      - uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: 10.0.x
+      - run: dotnet workload install wasm-tools
+      - run: web/pack.sh
+      - run: python3 web/test.py
+      - uses: actions/upload-artifact@v7
+        with:
+          name: woora-web
+          path: .build/woora-web.zip
+      - name: The VTuber module is only in the build that asks for it # last, since it takes the place of the build above
+        run: |
+          if [ -e .build/web-site/vtuber.js ] || [ -e .build/web-site/demo/face.html ]; then echo "the usual build contains it"; exit 1; fi
+          web/build.sh --vtuber; test -s .build/web-site/vtuber.js; test -s .build/web-site/demo/claude/claude.woora

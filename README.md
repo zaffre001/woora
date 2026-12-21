@@ -174,10 +174,10 @@ player.Wear("outfit", "navy");
 
 ### Godot
 
-A GDExtension for the standard edition of Godot, without .NET. It is new, has to be built, and has been tested with Godot 4.7.2 on an Apple Silicon Mac and on Linux (x64). It does not export to the web.
+A GDExtension for the standard edition of Godot, without .NET. It is new. Its pictures have been checked with Godot 4.7.2 on an Apple Silicon Mac and on Linux (x64); on Windows and Intel Macs only its calls are tested. It does not export to the web or to phones.
 
-1. Run `godot/build.sh`. It needs the [.NET 10 SDK](https://dotnet.microsoft.com/download) and a C toolchain.
-2. Copy `godot/addons/woora` into your project's `addons`, then `rig.json` and the output of `./woora atlas rig.json` into one folder of the project.
+1. Download `woora-godot.zip` from a [release](https://github.com/zaffre001/woora/releases), 0.7.0 or newer, and unpack it in your project, so that you have `addons/woora`. It holds the libraries for Windows (x64), Linux (x64) and macOS. To build it yourself instead, run `godot/build.sh` in a clone, which needs the [.NET 10 SDK](https://dotnet.microsoft.com/download) and a C toolchain, and copy `godot/addons/woora`.
+2. Copy `rig.json` and the output of `./woora atlas rig.json` into one folder of the project.
 3. Add a `WooraPlayer` node and choose the rig.
 
 ```gdscript
@@ -190,16 +190,22 @@ $Hero.wear("outfit", "navy")
 
 The same core as WebAssembly, about 1 MB to download, drawn with WebGL 2. It is new, so expect the API to change.
 
-```bash
-web/build.sh --vtuber    # includes the face-tracking demo. Needs the .NET 10 SDK and `dotnet workload install wasm-tools`
-python3 web/serve.py     # serves the demo to this computer and, over https, to phones on the same network. With --only-here: http://localhost:8080, which also works in OBS
-web/publish.sh           # publishes the demo to GitHub Pages on your own fork
-```
+1. Download `woora-web.zip` from a [release](https://github.com/zaffre001/woora/releases), 0.7.0 or newer, and put `woora.js` and the folder `_framework` on your web server.
+2. Put `rig.json` and the output of `./woora atlas rig.json` beside them, for example in `hero/`.
+3. Load the figure into a canvas:
 
 ```js
 import { load } from './woora.js'
 const figure = await load(canvas, { rig: 'hero/rig.json', atlas: 'hero/atlas.json' })   // atlas.json comes from `woora atlas`
 figure.play('idle'); figure.set('blink', 1); figure.wear('outfit', 'navy')
+```
+
+The zip does not include the [VTuber module](#vtuber-models). To build the runtime yourself, with the demos:
+
+```bash
+web/build.sh --vtuber    # includes the face-tracking demo. Needs the .NET 10 SDK and `dotnet workload install wasm-tools`
+python3 web/serve.py     # serves the demo to this computer and, over https, to phones on the same network. With --only-here: http://localhost:8080, which also works in OBS
+web/publish.sh           # publishes the demo to GitHub Pages on your own fork
 ```
 
 ## VTuber models

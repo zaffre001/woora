@@ -1,0 +1,29 @@
+<!DOCTYPE html>
+<!-- Opened by web/test.py. Draws each pose with the packed runtime and compares it with the picture of `woora view`. -->
+<meta charset="utf-8"><title>woora test</title><body style="margin:0"><script type="module">
+const say = (line, end = false) => fetch('/say', { method: 'POST', body: JSON.stringify({ line, end }) })
+const pixels = (image, w, h) => { const c = new OffscreenCanvas(w, h).getContext('2d', { willReadFrequently: true }); c.fillStyle = '#fff'; c.fillRect(0, 0, w, h); c.drawImage(image, 0, 0); return c.getImageData(0, 0, w, h).data }
+addEventListener('error', e => say('FAIL  ' + e.message, true)); addEventListener('unhandledrejection', e => say('FAIL  ' + (e.reason?.stack ?? e.reason), true))
+const { load } = await import('/woora.js'); let bad = 0
+for (const p of await (await fetch('/test/poses.json')).json()) {
+  const want = new Image(); want.src = `/test/${p.name}.png`; await want.decode(); const w = want.width, h = want.height
+  const canvas = document.createElement('canvas'); canvas.style.cssText = `display:block;width:${w}px;height:${h}px`; document.body.append(canvas)
+  const f = await load(canvas, { rig: `/test/${p.rig}/rig.json`, atlas: `/test/${p.rig}/atlas.json`, auto: false })
+  if (p.outfit) await f.addOutfit({ outfit: `/test/${p.outfit}/outfit.json`, atlas: `/test/${p.outfit}/atlas.json` })
+  if (p.clip) f.play(p.clip, { fade: 0 })
+  for (const [group, option] of Object.entries(p.wear ?? {})) f.wear(group, option)
+  for (const [name, value] of Object.entries(p.set ?? {})) f.set(name, value)
+  // woora view reads the pages without mipmaps. Where a turn or a bend makes a part a little smaller, a browser would blend in the next smaller one
+  const gl = f.gl; for (const page of f.pages) { gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, page); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR) }
+  f.settle(p.t); f.frame(0)
+  const a = pixels(want, w, h), b = pixels(canvas, w, h); let far = 0, most = 0, drawn = 0
+  for (let i = 0; i < a.length; i += 4) {
+    const d = Math.max(Math.abs(a[i] - b[i]), Math.abs(a[i + 1] - b[i + 1]), Math.abs(a[i + 2] - b[i + 2])); most = Math.max(most, d); if (d > 8) far++
+    if (b[i] + b[i + 1] + b[i + 2] < 720) drawn++
+  }
+  const good = far < w * h * 0.0005 && drawn > w * h / 200; if (!good) bad++
+  await say(`${good ? '  ok  ' : 'FAIL  '}${p.name}: ${(100 * far / (w * h)).toFixed(4)}% of the pixels differ by more than 8 of 255, at most ${most}; ${(100 * drawn / (w * h)).toFixed(1)}% drawn`)
+  f.free(); f.gl.getExtension('WEBGL_lose_context').loseContext(); canvas.remove()
+}
+await say(bad ? `${bad} failed` : 'all good', true)
+</script>

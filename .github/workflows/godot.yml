@@ -1,4 +1,4 @@
-# Builds the Godot extension on every system, tries it there, and puts all of them into one addon.
+# Builds the Godot extension on every system, tries it there, and puts all of them into one addon. release.yml calls it for the addon that a release carries.
 name: godot
 on:
   push:
@@ -6,6 +6,9 @@ on:
     paths: [godot/**, unity/Runtime/Core/**, unity-vtuber/Runtime/Core/**, cli/**, examples/**, danmu/**, .github/workflows/godot.yml]
   pull_request:
     paths: [godot/**, unity/Runtime/Core/**, unity-vtuber/Runtime/Core/**, cli/**, examples/**, danmu/**, .github/workflows/godot.yml]
+  workflow_call:
+    inputs:
+      ref: { description: What to build. The caller's commit if it is empty, type: string, default: '' }
 permissions:
   contents: read
 env:
@@ -28,6 +31,8 @@ jobs:
         shell: bash
     steps:
       - uses: actions/checkout@v7
+        with:
+          ref: ${{ inputs.ref }}
       - uses: actions/setup-dotnet@v6
         with:
           dotnet-version: 10.0.x
@@ -80,6 +85,8 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
+        with:
+          ref: ${{ inputs.ref }}
       - uses: actions/download-artifact@v7
         with:
           pattern: library-*

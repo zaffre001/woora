@@ -951,8 +951,8 @@ skel.Swap(skel.Rig.Without("party"));             // 의상을 다시 뺀다. Ri
 
 `godot/addons/woora`는 GDExtension이다. 같은 코어를 네이티브 라이브러리로 미리 컴파일한 것과 `WooraPlayer` 노드가 들어 있다. .NET이 없는 일반 Godot에서 작동한다. Godot 4.7.2로 Apple Silicon Mac에서는 Forward+, Mobile, Compatibility 렌더러를, Linux(x64)에서는 Compatibility를 시험했다. 4.4 이상을 요구한다. 4.4.1에서는 호출만 시험하고 그림은 비교하지 않았다. 웹과 휴대폰으로는 내보낼 수 없다.
 
-1. `godot/build.sh`를 실행한다. .NET 10 SDK와 C 빌드 도구가 필요하고, 실행한 컴퓨터용으로 빌드한다. 처음에는 Microsoft의 AOT 컴파일러를 NuGet에서 내려받는다. Windows와 인텔 Mac용도 GitHub Actions에서 빌드하지만 그림은 확인하지 않았다.
-2. `godot/addons/woora`를 프로젝트의 `addons` 폴더에 복사한다. `rig.json`을 넣고 그 옆에 `woora atlas rig.json -o <그 폴더>`의 결과를 둔다. 레이어 그림은 필요 없다.
+1. 릴리스(0.7.0 이상)의 `woora-godot.zip`을 프로젝트에 풀어 `addons/woora`가 생기게 한다. Windows(x64), Linux(x64), macOS(Apple Silicon과 인텔)용 라이브러리가 들어 있고 VTuber 모듈은 없다. Windows와 인텔 Mac에서는 GitHub Actions가 호출만 시험하고 그림은 확인하지 않았다. 직접 빌드하려면 `godot/build.sh`를 실행하고 `godot/addons/woora`를 복사한다. .NET 10 SDK와 C 빌드 도구가 필요하고, 실행한 컴퓨터용으로 빌드한다. 처음에는 Microsoft의 AOT 컴파일러를 NuGet에서 내려받는다.
+2. 프로젝트에 `rig.json`을 넣고 그 옆에 `woora atlas rig.json -o <그 폴더>`의 결과를 둔다. 레이어 그림은 필요 없다.
 3. `WooraPlayer` 노드를 추가하고 `rig`에 `rig.json`을 고른다. `atlas`는 `atlas.json`이 다른 곳에 있을 때만 넣는다. 캐릭터를 작게 그린다면 아틀라스 그림의 임포트 설정에서 밉맵을 켜야 깨끗하다.
 
 ```gdscript
@@ -1007,8 +1007,8 @@ $Hero.add_outfit("user://party/outfit.json")        # 의상 파일(2.19). 이�
 | | 평소(없음) | 넣을 때 |
 |---|---|---|
 | Unity | `com.woora.runtime`만 | `Packages/manifest.json`에 `"com.woora.vtuber": "https://github.com/zaffre001/woora.git?path=/unity-vtuber#v0.6.0"`를 더한다 |
-| Godot | `godot/build.sh` | `godot/build.sh --vtuber` |
-| 브라우저 | `web/build.sh` | `web/build.sh --vtuber` |
+| Godot | 릴리스의 `woora-godot.zip` 또는 `godot/build.sh` | `godot/build.sh --vtuber` |
+| 브라우저 | 릴리스의 `woora-web.zip` 또는 `web/build.sh` | `web/build.sh --vtuber` |
 
 무엇이 무엇을 따르는지는 `rig.json` 옆의 `follow.json`에 따로 적는다. 리그는 이 파일을 참조하지 않으므로 게임에는 넣지 않으면 된다. 한 캐릭터가 여럿을 가질 수 있다. `danmu/gesture.json`은 `danmu/follow.json`과 같은 얼굴 추종에 어깨와 손을 더한 것으로, 컨트롤을 움직이는 손동작과 그림을 갈아입히는 손동작을 함께 보여 준다.
 

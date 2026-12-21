@@ -126,4 +126,8 @@ Add `"com.woora.runtime": "https://github.com/zaffre001/woora.git?path=/unity#v0
 
 ## Godot
 
-Build the extension once with `godot/build.sh` in the woora repository (needs the .NET 10 SDK and a C toolchain, and downloads a compiler from NuGet: ask first). Copy `godot/addons/woora` into the project's `addons`, and `rig.json` with the output of `woora atlas` into one folder. Add a `WooraPlayer` node, set its `rig`, and call `play`, `set_control` and `wear`. Web exports do not work. See "Godot" in SPEC.md.
+Unpack `woora-godot.zip` of a woora release (0.7.0 or newer) in the project, which gives it `addons/woora`. It is a download, so ask first. Without it, build the extension with `godot/build.sh` in the woora repository (needs the .NET 10 SDK and a C toolchain, and downloads a compiler from NuGet: ask first) and copy `godot/addons/woora`. Copy `rig.json` with the output of `woora atlas` into one folder. Add a `WooraPlayer` node, set its `rig`, and call `play`, `set_control` and `wear`. Web exports do not work. See "Godot" in SPEC.md.
+
+## Browser
+
+Put `woora.js` and `_framework` from `woora-web.zip` of a woora release (0.7.0 or newer; ask before you download it) on the web server, with `rig.json` and the output of `woora atlas`. Then `import { load } from './woora.js'`, `const figure = await load(canvas, { rig, atlas })` with the addresses of `rig.json` and `atlas.json`, and call `play`, `set` and `wear`. The page must come from a web server, not from a file.

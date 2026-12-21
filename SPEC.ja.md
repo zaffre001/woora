@@ -949,8 +949,8 @@ skel.Swap(skel.Rig.Without("party"));             // 再びその衣装なしに
 
 `godot/addons/woora`はGDExtensionである。同じコアを事前コンパイルしたネイティブライブラリと、`WooraPlayer`というノードからなる。.NETなしの標準版Godotで動く。Apple SiliconのMac上のGodot 4.7.2でForward+、Mobile、Compatibilityの各レンダラーを、Linux(x64)でCompatibilityをテストした。4.4以降を要求する。4.4.1では呼び出しは試したが、絵は確認していない。Webへのエクスポートには対応しておらず、スマートフォンにも対応していない。
 
-1. `godot/build.sh`を実行する。.NET 10 SDKとCツールチェーンが必要で、実行したコンピューター向けにビルドし、初回はMicrosoftの事前コンパイラーをNuGetからダウンロードする。GitHub ActionsはWindowsとIntel Mac向けにもビルドするが、そこでの絵は誰も確認していない。
-2. `godot/addons/woora`をプロジェクトの`addons`フォルダにコピーし、`rig.json`と、その横に`woora atlas rig.json -o <そのフォルダ>`の出力を置く。レイヤーの絵は不要である。
+1. リリース(0.7.0以降)の`woora-godot.zip`をプロジェクトに展開し、`addons/woora`ができるようにする。Windows(x64)、Linux(x64)、macOS(Apple SiliconとIntel)向けのライブラリが入っており、VTuberモジュールは含まない。WindowsとIntel MacではGitHub Actionsが呼び出しを試すだけで、そこでの絵は誰も確認していない。自分でビルドするには、`godot/build.sh`を実行して`godot/addons/woora`をコピーする。.NET 10 SDKとCツールチェーンが必要で、実行したコンピューター向けにビルドし、初回はMicrosoftの事前コンパイラーをNuGetからダウンロードする。
+2. プロジェクトに`rig.json`と、その横に`woora atlas rig.json -o <そのフォルダ>`の出力を置く。レイヤーの絵は不要である。
 3. `WooraPlayer`ノードを追加し、その`rig`に`rig.json`を選ぶ。`atlas`は`atlas.json`が別の場所にあるときだけ必要である。キャラクターを小さく描くときに絵をくっきりさせるには、アトラスページのインポート設定でミップマップをオンにする。
 
 ```gdscript
@@ -1005,8 +1005,8 @@ $Hero.add_outfit("user://party/outfit.json")        # 衣装ファイル(2.19)�
 | | なし(通常どおり) | あり |
 |---|---|---|
 | Unity | `com.woora.runtime`だけ | `Packages/manifest.json`に`"com.woora.vtuber": "https://github.com/zaffre001/woora.git?path=/unity-vtuber#v0.6.0"`を追加する |
-| Godot | `godot/build.sh` | `godot/build.sh --vtuber` |
-| ブラウザー | `web/build.sh` | `web/build.sh --vtuber` |
+| Godot | リリースの`woora-godot.zip`、または`godot/build.sh` | `godot/build.sh --vtuber` |
+| ブラウザー | リリースの`woora-web.zip`、または`web/build.sh` | `web/build.sh --vtuber` |
 
 どのコントロールが何に追従するかは、`rig.json`の横にある別ファイル`follow.json`に書く。リグはこれに触れないので、ゲームには入れないでおく。1体が複数持ってよい。`danmu/gesture.json`は`danmu/follow.json`と同じ顔の追従に肩と手を加えたもので、コントロールを動かす手の仕草と、絵を着替えさせる手の仕草の両方を示す。
 

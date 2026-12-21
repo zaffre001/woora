@@ -15,12 +15,15 @@ woora rigs and animates layered 2D characters from a text file and plays them in
 | `unity/Runtime/`, `unity/Editor/` | the Unity player and the prefab maker |
 | `unity-vtuber/` | the VTuber module, a Unity package of its own: follows a face and a voice. `Runtime/Core/` must not use `UnityEngine`, and nothing in `unity/` or in a default build of `godot/` and `web/` may contain it |
 | `godot/` | the Godot extension (`src/`, built with `build.sh` by NativeAOT), the addon and its test project |
+| `web/` | the browser runtime (`woora.js`, `Bridge.cs`), its demos (`demo/`) and the site (`site/`). `build.sh` builds it with the demos, `pack.sh` makes the zip of a release, `test.py` draws poses with that zip in Chrome, and `publish.sh` puts the pages on GitHub Pages |
 | `cli/` | the commands and the headless renderer. `Notes.cs` is `ask` and `notes`, `NotesPage.cs` the page of `ask`: one C# string, so no double quotes in it. `Source.cs` is a rig as text with the place of each value and who names whom, `Edit.cs` is `get` and `set` on top of it: a new key of the format that names a bone or a layer goes into the tables in `Source.cs` |
 | `tests/` | small rigs whose answers are known |
 | `tests/unity/` | the check of the Unity player: `test.sh` makes a Unity project in `.build/unity-check` with the examples, and runs `Check.cs` in the editor and `Run.cs` in Play Mode and in a built player |
 | `comfyui/` | ComfyUI nodes: See-through's parts to a layered PSD (`parts.py`, `layers.py`, `psd.py`), with less memory on a Mac (`lowmem.py`), a PSD to a rig by its layer names (`rigger.py`), and a video. Python; they run the `woora` of this clone, or fetch the release's build of it when nothing can build it |
 | `__init__.py`, `pyproject.toml`, `requirements.txt`, `.comfyignore` | the nodes as ComfyUI-Manager and the Comfy Registry install them: the whole repository in `custom_nodes`, less what `.comfyignore` leaves out |
-| `.github/workflows/release.yml` | on each release: builds `woora` for each system ahead of time (NativeAOT) and attaches it, then publishes the nodes to the Comfy Registry |
+| `.github/workflows/release.yml` | on each release: builds `woora` for each system ahead of time (NativeAOT) and attaches it with the Godot addon and the browser runtime, then publishes the nodes to the Comfy Registry |
+| `.github/version.sh` | the version of woora, which stands in many files: `version.sh 0.7.0` writes it everywhere, `--check` finds places that do not agree. A new place that names it belongs into `places` and the `sed` there |
+| `.github/sign-mac.sh` | signs and notarizes for macOS what a release carries, with secrets of the repository that its head lists |
 | `danmu/`, `examples/` | example rigs |
 | `woora`, `woora.cmd` | build when a source changed, then run. `woora.cmd` is for cmd and PowerShell |
 | `cli/woora.csproj`, `tests/tests.csproj`, `Directory.Build.props` | the build with the .NET SDK. Without one, `woora` uses the compiler inside Unity |
@@ -34,5 +37,7 @@ woora rigs and animates layered 2D characters from a text file and plays them in
 5. If anything in `unity/` changed, and always before a release, run `tests/unity/test.sh` on a computer with Unity. It makes prefabs of the examples, draws them in the editor, in Play Mode and in a built player that runs in batch mode, and compares each picture with `woora view`. It fails if a figure is not drawn or Unity logs an error or an exception. GitHub's own runners have no Unity licence, so nothing else runs the Unity player: 0.5.0 shipped one that threw as soon as it was built. `.github/workflows/unity.yml` runs this check on a push to main and when a release is published, attaches danmu as the built player drew her to the release and says so at the end of its notes, but only where the maintainer has registered a computer with Unity as a runner and set the variable `UNITY_RUNNER` to `on`: look whether it ran. Say in the release notes where it ran, and with which Unity.
 6. If the format, a command or the API changed, update `SPEC.md`, `SPEC.ko.md` and `SPEC.ja.md`, and `skills/woora/SKILL.md` if it mentions it. For anything a VTuber model uses, also `skills/woora/vtuber.md` and `docs/vtuber-model.md`, `docs/vtuber-model.ko.md` and `docs/vtuber-model.ja.md`.
 7. If the page of `woora ask` changed, use it in a browser, with `?lang=en`, `?lang=ko` and `?lang=ja`: draw, save a note, change the rig, answer the note. No test opens it. Every text on it stands there in all three languages, and it must never write to the rig.
+
+8. If the core's API or anything in `web/` but the pages of `demo/` and `site/` changed, run `web/pack.sh` and `web/test.py`. GitHub Actions does so on Linux.
 
 GitHub Actions runs 1 and 2 on Linux and Windows. The code is C# 9 with no packages, except Burst in the Unity player, and must also build with the .NET 6 inside Unity. Keep every `.meta` file next to its asset.

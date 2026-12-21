@@ -1,6 +1,7 @@
 name: release
 # When a release is published: builds woora for each system ahead of time (NativeAOT), checks it and attaches it to the release,
-# so that it runs without the .NET SDK. The ComfyUI nodes fetch it from there. Then publishes the nodes to the Comfy Registry,
+# so that it runs without the .NET SDK. The ComfyUI nodes fetch it from there. Also attaches the Godot addon (woora-godot.zip) and the browser runtime (woora-web.zip).
+# What runs on a Mac is signed and notarized if the repository has the secrets that .github/sign-mac.sh names. Then publishes the nodes to the Comfy Registry,
 # if the repository has the secret REGISTRY_ACCESS_TOKEN (a key of the publisher in pyproject.toml, from registry.comfy.org).
 on:
   release:
@@ -8,7 +9,7 @@ on:
   workflow_dispatch:
     inputs:
       tag:
-        description: The release to build for, such as v0.6.0
+        description: The release to build for, such as v0.6.0. Only 0.7.0 or newer
         required: true
 permissions:
   contents: write
@@ -33,10 +34,21 @@ jobs:
       - uses: actions/checkout@v7
         with:
           ref: ${{ env.TAG }}
+      - name: The tag is the version in the files
+        run: .github/version.sh --check "${TAG#v}"
       - uses: actions/setup-dotnet@v6
         with:
           dotnet-version: 10.0.x
       - run: dotnet publish cli/woora.csproj -c Release -r ${{ matrix.rid }} -p:PublishAot=true -p:UseAppHost=true -p:StripSymbols=true -o out -nologo
+      - name: Sign it for macOS # before the check, which then runs what people get
+        if: runner.os == 'macOS'
+        env:
+          MACOS_CERTIFICATE: ${{ secrets.MACOS_CERTIFICATE }}
+          MACOS_CERTIFICATE_PASSWORD: ${{ secrets.MACOS_CERTIFICATE_PASSWORD }}
+          NOTARY_KEY: ${{ secrets.NOTARY_KEY }}
+          NOTARY_KEY_ID: ${{ secrets.NOTARY_KEY_ID }}
+          NOTARY_ISSUER: ${{ secrets.NOTARY_ISSUER }}
+        run: .github/sign-mac.sh out/woora
       - name: Check it
         run: |
           exe=out/woora; [ -f out/woora.exe ] && exe=out/woora.exe
@@ -49,6 +61,50 @@ jobs:
           cd out; exe=woora; [ -f woora.exe ] && exe=woora.exe
           if [ $exe = woora.exe ]; then 7z a ../woora-${{ matrix.rid }}.zip $exe; else zip ../woora-${{ matrix.rid }}.zip $exe; fi
           cd ..; gh release upload "$TAG" woora-${{ matrix.rid }}.zip --clobber
+  godot:
+    uses: ./.github/workflows/godot.yml
+    with:
+      ref: ${{ github.event.release.tag_name || inputs.tag }}
+  web:
+    uses: ./.github/workflows/web.yml
+    with:
+      ref: ${{ github.event.release.tag_name || inputs.tag }}
+  attach-godot:
+    name: Attach the Godot addon
+    needs: godot
+    runs-on: macos-latest # to sign the libraries for macOS
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ env.TAG }}
+      - uses: actions/download-artifact@v7
+        with:
+          name: woora-godot
+          path: addon
+      - name: Sign the libraries for macOS
+        env:
+          MACOS_CERTIFICATE: ${{ secrets.MACOS_CERTIFICATE }}
+          MACOS_CERTIFICATE_PASSWORD: ${{ secrets.MACOS_CERTIFICATE_PASSWORD }}
+          NOTARY_KEY: ${{ secrets.NOTARY_KEY }}
+          NOTARY_KEY_ID: ${{ secrets.NOTARY_KEY_ID }}
+          NOTARY_ISSUER: ${{ secrets.NOTARY_ISSUER }}
+        run: .github/sign-mac.sh addon/addons/woora/bin/osx-arm64/woora.dylib addon/addons/woora/bin/osx-x64/woora.dylib
+      - name: Attach it
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: cd addon; test -s addons/woora/woora.gdextension; zip -qr ../woora-godot.zip addons; cd ..; unzip -l woora-godot.zip; gh release upload "$TAG" woora-godot.zip --clobber
+  attach-web:
+    name: Attach the browser runtime
+    needs: web
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v7
+        with:
+          name: woora-web
+      - name: Attach it
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release upload "$TAG" woora-web.zip --clobber --repo "$GITHUB_REPOSITORY"
   registry:
     name: Comfy Registry
     needs: build

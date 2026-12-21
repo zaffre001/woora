@@ -949,8 +949,8 @@ When the object is moved or turned, hair lags, then hangs toward the bottom of t
 
 `godot/addons/woora` is a GDExtension: the same core, compiled ahead of time to a native library, and a node, `WooraPlayer`. It works in the standard edition of Godot, without .NET. Tested with Godot 4.7.2 on an Apple Silicon Mac, with the Forward+, Mobile and Compatibility renderers, and on Linux (x64) with Compatibility. It asks for 4.4 or newer; in 4.4.1 the calls were tried, but not the pictures. Exports to the web are not supported, and neither are phones.
 
-1. Run `godot/build.sh`. It needs the .NET 10 SDK and a C toolchain, builds for the computer it runs on, and the first time downloads Microsoft's ahead-of-time compiler from NuGet. GitHub Actions builds it for Windows and Intel Macs too, but nobody has looked at the pictures there.
-2. Copy `godot/addons/woora` into the `addons` folder of the project, and `rig.json` with the output of `woora atlas rig.json -o <that folder>` beside it. The layer pictures are not needed.
+1. Unpack `woora-godot.zip` of a release (0.7.0 or newer) in the project, so that it has `addons/woora`. It holds the libraries for Windows (x64), Linux (x64) and macOS (Apple silicon and Intel), without the VTuber module. On Windows and Intel Macs GitHub Actions tries the calls, but nobody has looked at the pictures there. Or run `godot/build.sh` and copy `godot/addons/woora`: it needs the .NET 10 SDK and a C toolchain, builds for the computer it runs on, and the first time downloads Microsoft's ahead-of-time compiler from NuGet.
+2. Copy `rig.json` into the project, with the output of `woora atlas rig.json -o <that folder>` beside it. The layer pictures are not needed.
 3. Add a `WooraPlayer` node and choose `rig.json` as its `rig`. `atlas` is needed only when `atlas.json` is somewhere else. For sharp pictures when the figure is drawn small, switch on mipmaps in the import settings of the atlas page.
 
 ```gdscript
@@ -1005,8 +1005,8 @@ $Hero.add_outfit("user://party/outfit.json")        # an outfit file (2.19). Giv
 | | without it, as usual | with it |
 |---|---|---|
 | Unity | `com.woora.runtime` alone | add `"com.woora.vtuber": "https://github.com/zaffre001/woora.git?path=/unity-vtuber#v0.6.0"` to `Packages/manifest.json` |
-| Godot | `godot/build.sh` | `godot/build.sh --vtuber` |
-| Browser | `web/build.sh` | `web/build.sh --vtuber` |
+| Godot | `woora-godot.zip` of a release, or `godot/build.sh` | `godot/build.sh --vtuber` |
+| Browser | `woora-web.zip` of a release, or `web/build.sh` | `web/build.sh --vtuber` |
 
 Which control follows what is written in a separate file, `follow.json` beside `rig.json`. The rig does not mention it, so leave it out of a game. A figure may have more than one: `danmu/gesture.json` is the same face following as `danmu/follow.json` with the shoulders and the hands added, and shows a gesture moving controls and a gesture changing the drawing.
 
