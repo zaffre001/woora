@@ -2,7 +2,7 @@
 # The version is woora's: .github/workflows/release.yml publishes the nodes with each release.
 [project]
 name = "woora"
-version = "0.5.1"
+version = "0.6.0"
 description = "Turn a finished illustration into a rigged 2D character: See-through's parts to a layered PSD, a rig with hair physics, blinking, gaze, head turns and an idle loop, and a video of it. The rig plays in Unity, Godot and the browser."
 license = { file = "LICENSE" }
 dependencies = ["opencv-python"]
