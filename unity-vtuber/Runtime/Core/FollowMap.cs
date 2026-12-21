@@ -38,14 +38,40 @@ namespace Woora.Vtuber
         }
     }
 
-    /// <summary>What a Follower makes of a face and a voice. Left and right are the figure's own, and the mirror is in them already.</summary>
+    /// <summary>What a Follower makes of a face, a voice and a body. Left and right are the figure's own, and the mirror is in them already.</summary>
     public static class Signals
     {
-        public const int Yaw = 0, Pitch = 1, Roll = 2, X = 3, Y = 4, LookX = 5, LookY = 6, Brow = 7, BrowL = 8, BrowR = 9, LidL = 10, LidR = 11, Smile = 12, Talk = 13, MouthForm = 14, Puff = 15, Count = 16;
-        public static readonly string[] Names = { "yaw", "pitch", "roll", "x", "y", "lookX", "lookY", "brow", "browL", "browR", "lidL", "lidR", "smile", "talk", "mouthForm", "puff" };
+        public const int Yaw = 0, Pitch = 1, Roll = 2, X = 3, Y = 4, LookX = 5, LookY = 6, Brow = 7, BrowL = 8, BrowR = 9, LidL = 10, LidR = 11, Smile = 12, Talk = 13, MouthForm = 14, Puff = 15,
+            BodyYaw = 16, BodyRoll = 17, BodyX = 18, BodyY = 19, HandLX = 20, HandLY = 21, HandRX = 22, HandRY = 23, HandLRot = 24, HandRRot = 25, GripL = 26, GripR = 27, Count = 28;
+        public static readonly string[] Names = { "yaw", "pitch", "roll", "x", "y", "lookX", "lookY", "brow", "browL", "browR", "lidL", "lidR", "smile", "talk", "mouthForm", "puff",
+            "bodyYaw", "bodyRoll", "bodyX", "bodyY", "handLX", "handLY", "handRX", "handRY", "handLRot", "handRRot", "gripL", "gripR" };
+
+        /// <summary>Which of the five a signal waits on. An arm whose hand has left the picture is let go of on its own, while the rest goes on following.</summary>
+        public enum From { Face, Voice, Body, HandL, HandR }
+        public static From Source(int signal)
+        {
+            if (signal == Talk || signal == MouthForm) return From.Voice;
+            if (signal == HandLX || signal == HandLY || signal == HandLRot || signal == GripL) return From.HandL;
+            if (signal == HandRX || signal == HandRY || signal == HandRRot || signal == GripR) return From.HandR;
+            return signal >= BodyYaw ? From.Body : From.Face;
+        }
         /// <summary>Those that a voice alone can move.</summary>
-        public static bool OfVoice(int signal) => signal == Talk || signal == MouthForm;
-        internal static (float, float) Reach(int s) => s <= Roll ? (-90, 90) : s <= Y ? (-100, 100) : s <= BrowR || s == MouthForm ? (-1, 1) : (0, 1);
+        public static bool OfVoice(int signal) => Source(signal) == From.Voice;
+        /// <summary>Those that come from a body rather than a face, the hands among them.</summary>
+        public static bool OfBody(int signal) => Source(signal) >= From.Body;
+
+        internal static (float, float) Reach(int s)
+        {
+            switch (s)
+            {
+                case BodyYaw: case BodyRoll: return (-90, 90);
+                case BodyX: case BodyY: return (-100, 100);
+                case HandLX: case HandLY: case HandRX: case HandRY: return (-2, 2);   // arm lengths from the shoulder: a stretched arm is 1
+                case HandLRot: case HandRRot: return (-180, 180);
+                case GripL: case GripR: return (0, 1);
+                default: return s <= Roll ? (-90, 90) : s <= Y ? (-100, 100) : s <= BrowR || s == MouthForm ? (-1, 1) : (0, 1);
+            }
+        }
     }
 
     /// <summary>A follow file. Problems are in Issues, as with a rig.</summary>

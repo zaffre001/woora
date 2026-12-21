@@ -59,6 +59,20 @@ Put `follow.json` beside the rig. This fits a rig with the controls above:
 
 Leave out what the rig does not have. If a smile already pushes the lids, look at a smile with shut eyes too.
 
+Where the tracker sees the body too, the shoulders and the hands have signals of their own. Put the hands on IK targets rather than on arm rotations, so the arm bends as it must:
+
+```jsonc
+"chest.rot": { "from": "bodyRoll", "full": 20, "most": 8 },      // the shoulders tilting
+"lean":      { "from": "bodyX",    "full": 25, "most": 10 },     // and moving in the picture
+"handR.x":   { "from": "handRX",   "range": [-1, 1], "to": [-120, 120] },   // an IK target, in canvas pixels
+"handR.y":   { "from": "handRY",   "range": [-1, 1], "to": [-120, 120] },
+"fistR":     { "from": "gripR",    "above": 0.6, "below": 0.4 }  // a switch to a drawn fist
+```
+
+A hand is measured in arm lengths from its own shoulder, so a stretched arm is 1 whatever the person's reach and however near they sit; `range: [-1, 1]` on both covers the whole sweep of the arm. `bodyYaw` only works on a tracker that gives depth, so leave it out unless you have checked yours gives it — it stays 0 otherwise, which looks like a body that never turns rather than an error.
+
+Each of the five — face, voice, body, left hand, right hand — is let go of on its own. So an arm whose hand leaves the picture goes back to the `idle` clip by itself while the face goes on being followed, and the `idle` clip has to look right with one arm following and one not. Check that before you hand the model over.
+
 Where the figure has more than one view drawn — a three-quarter or a profile of its own — put each view under `skins` (2.8) as an option of one group, and let a link wear it:
 
 ```jsonc

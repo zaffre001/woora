@@ -62,6 +62,9 @@ namespace Woora.Vtuber
         // what is kept of a face, smoothed. The first seven and the brows are measured from how the person sits
         const int Yaw = 0, Pitch = 1, Roll = 2, X = 3, Y = 4, LookX = 5, LookY = 6, Brow = 7, BrowL = 8, BrowR = 9, Jaw = 10, Smile = 11, Wide = 12, Round = 13, Puff = 14, Kept = 15;
         static readonly (double calm, double quick)[] feel = { (1.2, 0.04), (1.2, 0.04), (1.2, 0.04), (1, 0.1), (1, 0.1), (2, 2), (2, 2), (2, 2), (2, 2), (2, 2), (6, 2), (2, 2), (4, 2), (4, 2), (2, 2) };
+        // and of a body. The first four are measured from how the person stands; a hand is where it is, and is not
+        const int BYaw = 0, BRoll = 1, BX = 2, BY = 3, Centred = 4, HandLX = 4, HandLY = 5, HandRX = 6, HandRY = 7, HandLRot = 8, HandRRot = 9, HandLGrip = 10, HandRGrip = 11, BKept = 12;
+        static readonly (double calm, double quick)[] frame = { (1.2, 0.04), (1.2, 0.04), (1, 0.1), (1, 0.1), (1, 0.5), (1, 0.5), (1, 0.5), (1, 0.5), (2, 2), (2, 2), (3, 2), (3, 2) };
         static readonly int BrowDownL = Face.Find("browDownLeft"), BrowDownR = Face.Find("browDownRight"), BrowUp = Face.Find("browInnerUp"), BrowOutL = Face.Find("browOuterUpLeft"), BrowOutR = Face.Find("browOuterUpRight"), BlinkL = Face.Find("eyeBlinkLeft"), BlinkR = Face.Find("eyeBlinkRight"),
             InL = Face.Find("eyeLookInLeft"), InR = Face.Find("eyeLookInRight"), OutL = Face.Find("eyeLookOutLeft"), OutR = Face.Find("eyeLookOutRight"), DownL = Face.Find("eyeLookDownLeft"), DownR = Face.Find("eyeLookDownRight"), UpL = Face.Find("eyeLookUpLeft"), UpR = Face.Find("eyeLookUpRight"),
             JawOpen = Face.Find("jawOpen"), SmileL = Face.Find("mouthSmileLeft"), SmileR = Face.Find("mouthSmileRight"), StretchL = Face.Find("mouthStretchLeft"), StretchR = Face.Find("mouthStretchRight"), Pucker = Face.Find("mouthPucker"), Funnel = Face.Find("mouthFunnel"), CheekPuff = Face.Find("cheekPuff");
@@ -78,12 +81,20 @@ namespace Woora.Vtuber
         /// <summary>Whether a face is being followed, and whether it is known how the person sits.</summary>
         public bool Following { get; private set; }
         public bool Ready => centred;
+        /// <summary>Whether a body is being followed. A body and a face are lost and found on their own, so an arm may go on following while the face is away, and the other way round.</summary>
+        public bool Watching { get; private set; }
+        /// <summary>Whether each of the figure's hands is being followed. The mirror is in them: the figure's left follows the person's right.</summary>
+        public bool HandL => Mirror ? sawR : sawL;
+        public bool HandR => Mirror ? sawL : sawR;
         /// <summary>What was made of the last picture, by the numbers in Signals. The lids are moved on by Step.</summary>
         public readonly float[] Signal = new float[Signals.Count];
 
         sealed class Held { public Link Link; public bool On; public double Value, Share, For; public int[] Over; }
         readonly Held[] links; readonly Smooth[] filters = new Smooth[Kept]; readonly Lids lids = new Lids();
         readonly double[] raw = new double[Kept], sum = new double[Kept], zero = new double[Kept], f = new double[Kept], rest = new double[2], eyes = new double[2];
+        readonly Smooth[] bfilters = new Smooth[BKept];
+        readonly double[] braw = new double[BKept], bsum = new double[BKept], bzero = new double[BKept], b = new double[BKept];
+        bool bcentred, sawL, sawR; int bcount; double bseen, blost, lostL = 1e9, lostR = 1e9;
         bool centred; int count; double seen, lost, since = 1e9, heard = 1e9, quiet = 1e9, open, form, lips, vowel, lead; Rig rig; string[] over = new string[0]; double[] hide;
         readonly HashSet<string> groups = new HashSet<string>();   // the skin groups of the rig, so that a link may wear one without the rig having to have it
 
@@ -92,19 +103,24 @@ namespace Woora.Vtuber
             if (!map.Ok) throw new ArgumentException("the follow file has errors:\n" + string.Join("\n", map.Issues));
             Map = map; Mirror = map.Mirror; Strength = map.Strength; links = new Held[map.Links.Count]; for (int i = 0; i < links.Length; i++) links[i] = new Held { Link = map.Links[i] };
             for (int i = 0; i < Kept; i++) filters[i] = new Smooth(feel[i].calm, feel[i].quick);
+            for (int i = 0; i < BKept; i++) bfilters[i] = new Smooth(frame[i].calm, frame[i].quick);
         }
-        /// <summary>Takes how the person sits from now on as looking straight ahead.</summary>
-        public void Recenter() { centred = false; seen = 0; count = 0; }
+        /// <summary>Takes how the person sits and stands from now on as looking straight ahead.</summary>
+        public void Recenter() { centred = false; seen = 0; count = 0; bcentred = false; bseen = 0; bcount = 0; }
 
         static double Ramp(double v, double lo, double hi) => Math.Min(1, Math.Max(0, (v - lo) / (hi - lo)));
 
         /// <summary>Whether the last face was turned so far that losing it means it turned away. Then the figure is held where it stands, for Hold seconds instead of Forget.</summary>
         public bool Away => centred && Math.Abs(f[Yaw]) > Turned;
 
-        /// <summary>One picture of the tracker. dt: seconds since the one before. Null, or a face that is not Seen: nobody is there.</summary>
-        public void See(Face face, float dt)
+        /// <summary>One picture of the tracker, with no body in it.</summary>
+        public void See(Face face, float dt) => See(face, null, dt);
+
+        /// <summary>One picture of the tracker. dt: seconds since the one before. Null, or a face that is not Seen: nobody is there. The body is read whether or not the face is, and the other way round.</summary>
+        public void See(Face face, Body body, float dt)
         {
-            since = 0; if (face == null || !face.Seen) { lost += dt > 0 ? dt : 1 / 30.0; if (lost > (Away ? Hold : Forget)) Following = false; return; }
+            since = 0; Watch(body, dt > 0 ? dt : 1 / 30.0);
+            if (face == null || !face.Seen) { lost += dt > 0 ? dt : 1 / 30.0; if (lost > (Away ? Hold : Forget)) Following = false; return; }
             lost = 0; Following = true; var s = face.Shapes;
             raw[Yaw] = face.Yaw; raw[Pitch] = face.Pitch; raw[Roll] = face.Roll; raw[X] = face.X; raw[Y] = face.Y;
             raw[LookX] = ((double)s[OutL] - s[InL] + s[InR] - s[OutR]) / 2; raw[LookY] = ((double)s[DownL] + s[DownR] - s[UpL] - s[UpR]) / 2;
@@ -123,6 +139,52 @@ namespace Woora.Vtuber
             Signal[Signals.LookX] = side * (float)f[LookX]; Signal[Signals.LookY] = (float)f[LookY]; Signal[Signals.Brow] = (float)f[Brow]; Signal[Signals.BrowL] = (float)f[Mirror ? BrowR : BrowL]; Signal[Signals.BrowR] = (float)f[Mirror ? BrowL : BrowR];
             Signal[Signals.Smile] = (float)Ramp(f[Smile], zero[Smile] + 0.12, zero[Smile] + 0.65); Signal[Signals.Puff] = (float)Ramp(f[Puff], zero[Puff] + 0.15, zero[Puff] + 0.7);
         }
+        /// <summary>
+        /// The body half of one picture. A body is measured in shoulder widths and arm lengths, so that sitting nearer or further from the camera changes nothing, and
+        /// how the person stands in the first half second counts as square to the camera. Which way the body is turned is read from the depth of the two shoulders, so a
+        /// tracker without depth leaves bodyYaw at 0 rather than guessing it.
+        /// </summary>
+        void Watch(Body body, double dt)
+        {
+            if (body == null || !body.Seen) { blost += dt; if (blost > Forget) { Watching = false; sawL = sawR = false; } return; }
+            blost = 0; Watching = true;
+            lostL = body.HandL ? 0 : lostL + dt; lostR = body.HandR ? 0 : lostR + dt;
+            if (body.HandL) sawL = true; else if (lostL > Forget) sawL = false;
+            if (body.HandR) sawR = true; else if (lostR > Forget) sawR = false;
+
+            float lx = body.X(Body.ShoulderL), ly = body.Y(Body.ShoulderL), rx = body.X(Body.ShoulderR), ry = body.Y(Body.ShoulderR);
+            // the person's own left shoulder stands on the right of the camera's picture, so the line is read from the right one to the left one; turning to the right of the picture brings the left shoulder forward
+            double dx = lx - rx, dy = ly - ry, dz = body.Z(Body.ShoulderL) - body.Z(Body.ShoulderR);
+            double wide = Math.Sqrt(dx * dx + dy * dy); if (wide < 1e-4) wide = 1e-4;
+            braw[BYaw] = Math.Atan2(dz, dx) * 180 / Math.PI;
+            braw[BRoll] = Math.Atan2(dy, dx) * 180 / Math.PI;
+            braw[BX] = 100 * (lx + rx) / 2 / wide; braw[BY] = 100 * (ly + ry) / 2 / wide;
+            Hand(body, true, HandLX, HandLRot, HandLGrip); Hand(body, false, HandRX, HandRRot, HandRGrip);
+
+            if (!bcentred)
+            {
+                if (bseen == 0) { bcount = 0; Array.Clear(bsum, 0, BKept); } bcount++; bseen += dt > 0 ? dt : 1e-3;
+                for (int i = 0; i < Centred; i++) { bsum[i] += braw[i]; bzero[i] = bsum[i] / bcount; } bcentred = bseen >= 0.5;
+            }
+            for (int i = 0; i < BKept; i++) { b[i] = bfilters[i].Next(braw[i], dt); if (i < Centred) b[i] -= bzero[i]; }
+
+            float side = Mirror ? -1 : 1; int oL = Mirror ? HandRX : HandLX, oR = Mirror ? HandLX : HandRX;
+            Signal[Signals.BodyYaw] = side * (float)b[BYaw]; Signal[Signals.BodyRoll] = side * (float)b[BRoll];
+            Signal[Signals.BodyX] = side * (float)b[BX]; Signal[Signals.BodyY] = (float)b[BY];
+            Signal[Signals.HandLX] = side * (float)b[oL]; Signal[Signals.HandLY] = (float)b[oL + 1];
+            Signal[Signals.HandRX] = side * (float)b[oR]; Signal[Signals.HandRY] = (float)b[oR + 1];
+            Signal[Signals.HandLRot] = side * (float)b[Mirror ? HandRRot : HandLRot]; Signal[Signals.HandRRot] = side * (float)b[Mirror ? HandLRot : HandRRot];
+            Signal[Signals.GripL] = (float)b[Mirror ? HandRGrip : HandLGrip]; Signal[Signals.GripR] = (float)b[Mirror ? HandLGrip : HandRGrip];
+        }
+        /// <summary>One hand: where the wrist stands from its own shoulder, in arm lengths, so a long arm and a short one reach the same 1.</summary>
+        void Hand(Body body, bool left, int at, int rot, int grip)
+        {
+            int s = left ? Body.ShoulderL : Body.ShoulderR, w = left ? Body.WristL : Body.WristR;
+            double arm = body.Arm(left); if (arm < 1e-4) arm = 1e-4;
+            braw[at] = (body.X(w) - body.X(s)) / arm; braw[at + 1] = (body.Y(w) - body.Y(s)) / arm;
+            braw[rot] = left ? body.WristLRot : body.WristRRot; braw[grip] = Math.Min(1, Math.Max(0, left ? body.GripL : body.GripR));
+        }
+
         double FaceTalk => Ramp(f[Jaw], Math.Max(0.04, zero[Jaw] + 0.03), 0.5);
         double FaceForm => Ramp(f[Wide], zero[Wide] + 0.1, zero[Wide] + 0.5) - Ramp(f[Round], zero[Round] + 0.15, zero[Round] + 0.7);
 
@@ -132,14 +194,14 @@ namespace Woora.Vtuber
         /// <summary>Puts everything on the figure, dt seconds later. To be called for every frame that is drawn, before Skel.Update, also between two pictures of the tracker.</summary>
         public void Step(Skel skel, float dt)
         {
-            if (!(dt > 0)) dt = 0; since += dt; heard += dt; if (since > 1) Following = false; // a tracker that has fallen silent
+            if (!(dt > 0)) dt = 0; since += dt; heard += dt; if (since > 1) { Following = false; Watching = false; sawL = sawR = false; } // a tracker that has fallen silent
             if (rig != skel.Rig) Bind(skel.Rig);
             double left = lids.Step(0, dt), right = lids.Step(1, dt); Signal[Signals.LidL] = (float)(Mirror ? right : left); Signal[Signals.LidR] = (float)(Mirror ? left : right); // the figure's right is on the left of the screen, where a mirror shows your left
             bool voice = heard < 0.25 && Map.Mouth != FollowMap.Mouths.Face, mouth = Following && Map.Mouth != FollowMap.Mouths.Voice; Mouth(voice, mouth, dt);
             double k = 1 - Math.Exp(-dt / Soft); Array.Clear(hide, 0, hide.Length);
             foreach (var h in links)
             {
-                h.On = Signals.OfVoice(h.Link.Signal) ? voice || mouth : Following; h.For = h.On ? h.For + dt : 0; bool full = h.For > Settled;
+                h.On = Has(Signals.Source(h.Link.Signal), voice, mouth); h.For = h.On ? h.For + dt : 0; bool full = h.For > Settled;
                 double to = h.On ? Value(h.Link) : 0; h.Value = full || h.Link.Picks ? to : h.Value + k * (to - h.Value); h.Share = full ? 1 : h.Share + k * ((h.On ? 1 : 0) - h.Share); if (!h.On && h.Share < 1e-3) { h.Share = 0; h.Value = 0; }
                 if (h.Link.Wear != null) Dress(skel, h); else if (rig.Targets.ContainsKey(h.Link.Name)) skel.Set(h.Link.Name, (float)h.Value);
                 foreach (int i in h.Over) hide[i] = Math.Max(hide[i], h.Share);
@@ -156,6 +218,19 @@ namespace Woora.Vtuber
             double talk = mouth ? FaceTalk : 0, shape = mouth ? FaceForm : 0;
             Signal[Signals.Talk] = (float)(talk + lead * (lips - talk)); Signal[Signals.MouthForm] = (float)(shape + lead * (1 - Math.Abs(shape)) * vowel); // the camera sees the form better than the voice tells it, so the voice only fills in
         }
+        /// <summary>Whether what a link waits on is there now. Each of the five is let go of on its own, so a hand that leaves the picture takes only its own arm back to the clips.</summary>
+        bool Has(Signals.From from, bool voice, bool mouth)
+        {
+            switch (from)
+            {
+                case Signals.From.Voice: return voice || mouth;
+                case Signals.From.Body: return Watching;
+                case Signals.From.HandL: return Watching && HandL;
+                case Signals.From.HandR: return Watching && HandR;
+                default: return Following;
+            }
+        }
+
         /// <summary>Puts on the skin option that a link has landed on. Wear changes nothing when the group already has it on, so this may be called every frame. A group the rig does not have is left alone, as a control it does not have is.</summary>
         void Dress(Skel skel, Held h)
         {
@@ -213,7 +288,8 @@ namespace Woora.Vtuber
         /// <summary>Lets go of the figure at once, as when the follower is switched off.</summary>
         public void Release(Skel skel)
         {
-            Following = false; foreach (var h in links) { h.Value = h.Share = h.For = 0; if (h.Link.Wear != null) Dress(skel, h); else if (skel.Rig.Targets.ContainsKey(h.Link.Name)) skel.Set(h.Link.Name, 0); }
+            Following = false; Watching = false; sawL = sawR = false;
+            foreach (var h in links) { h.Value = h.Share = h.For = 0; if (h.Link.Wear != null) Dress(skel, h); else if (skel.Rig.Targets.ContainsKey(h.Link.Name)) skel.Set(h.Link.Name, 0); }
             foreach (var n in over) if (skel.Rig.Targets.ContainsKey(n)) skel.Cover(n, 0);
         }
     }
