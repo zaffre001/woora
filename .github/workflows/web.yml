@@ -22,6 +22,10 @@ jobs:
       - uses: actions/setup-dotnet@v6
         with:
           dotnet-version: 10.0.x
+      - name: Use only this SDK # the runner has a newer one too, which would build it without the workload
+        run: |
+          echo '{"sdk": {"version": "10.0.100", "rollForward": "latestFeature"}}' > global.json
+          dotnet --version | tee /dev/stderr | grep -q '^10\.'
       - run: dotnet workload install wasm-tools
       - run: web/pack.sh
       - run: python3 web/test.py
