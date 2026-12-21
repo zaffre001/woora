@@ -1,0 +1,35 @@
+# Runs the Unity player for real (tests/unity/test.sh) on a computer of the maintainer's that has Unity and its licence,
+# since GitHub's own runners have neither. Only for what is already in the repository: a push to main, a release tag, or by hand.
+# Never for a pull request: on a self-hosted runner that would run a stranger's code on that computer.
+# Off until the repository variable UNITY_RUNNER is "on", so that nothing waits for a runner that is not there.
+# The runner needs the labels self-hosted and unity, and must run in a session with a screen (as an agent of the signed-in user, not as a daemon), or Unity has no graphics to draw with.
+name: unity
+on:
+  push:
+    branches: [main]
+    tags: ['v*']
+    paths: [unity/**, tests/unity/**, examples/**, danmu/**, cli/**, .github/workflows/unity.yml]
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: unity # one Unity project in .build/unity-check, so one run at a time
+  cancel-in-progress: false
+jobs:
+  player:
+    if: vars.UNITY_RUNNER == 'on' && github.event_name != 'pull_request'
+    runs-on: [self-hosted, unity]
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v7
+      - run: tests/unity/test.sh
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: unity-check
+          path: |
+            .build/unity-check/out/*.txt
+            .build/unity-check/out/*.log
+            .build/unity-check/out/got/*.png
+          if-no-files-found: ignore
+          retention-days: 7
