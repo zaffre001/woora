@@ -1074,7 +1074,7 @@ var mine = $Hero.finish_voice()                     # the voice as text, for use
 $Hero.recenter(); $Hero.unfollow()                  # also following(), follow_mirror(on), follow_strength(value)
 ```
 
-**Browser**: `import { Follower, read } from './vtuber.js'`; `web/demo/face.html` shows it with MediaPipe. The `Follower` there has `learn`, `learned`, `finishVoice` and `useVoice`. With `?stream` the page has no panel and a transparent background.
+**Browser**: `import { Follower, read } from './vtuber.js'`; `web/demo/face.html` shows it with MediaPipe. The `Follower` there has `learn`, `learned`, `finishVoice` and `useVoice`. With `?stream` the page has no panel and a transparent background. With `?model=mine.woora` it opens a model that this server has, instead of the demo character and instead of what this browser kept, so a phone or another device on the network needs no file of its own; an address on another server is refused.
 
 **Streaming with OBS** (28 or newer) needs no server and no plugin. The page with the camera stays in a normal browser, and OBS shows `web/demo/obs.html`, the figure alone on a transparent page. Between the two, `obs.js` uses the WebSocket server inside OBS on the same computer:
 

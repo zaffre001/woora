@@ -4,8 +4,11 @@ import { Follower } from '../vtuber.js'
 import { readModel } from '../model.js'
 /** Width by height of the source in OBS: wide enough for a hand that waves. */
 export const WIDE = 1.3
-/** The figure of the demo, for who has brought none. */
-export async function demo() { const r = await fetch('claude/claude.woora'); if (!r.ok) throw new Error(`claude.woora: ${r.status}`); return { ...await readModel(await r.text()), id: '' } }
+/** The figure of the demo, for who has brought none. Another model of this server can be named instead, for a device that has no file of its own. */
+export async function demo(file = 'claude/claude.woora') {
+  const at = new URL(file, location.href); if (at.origin !== location.origin) throw new Error(`${file}: not on this server`) // only what this server has, whoever wrote the address
+  const r = await fetch(at); if (!r.ok) throw new Error(`${file}: ${r.status}`); return { ...await readModel(await r.text()), id: '' }
+}
 /** The clip that plays all the time below the gestures, or undefined. */
 export const ground = model => model.clips.idle ? 'idle' : Object.keys(model.clips).find(c => model.clips[c].loop)
 

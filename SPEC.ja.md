@@ -1074,7 +1074,7 @@ var mine = $Hero.finish_voice()                     # テキストにした声�
 $Hero.recenter(); $Hero.unfollow()                  # following()、follow_mirror(on)、follow_strength(value) もある
 ```
 
-**ブラウザー**: `import { Follower, read } from './vtuber.js'`。`web/demo/face.html`がMediaPipeと組み合わせた例を示す。そこの`Follower`は`learn`、`learned`、`finishVoice`、`useVoice`を持つ。`?stream`を付けると、ページはパネルなし、背景透明になる。
+**ブラウザー**: `import { Follower, read } from './vtuber.js'`。`web/demo/face.html`がMediaPipeと組み合わせた例を示す。そこの`Follower`は`learn`、`learned`、`finishVoice`、`useVoice`を持つ。`?stream`を付けると、ページはパネルなし、背景透明になる。`?model=mine.woora`を付けると、デモのキャラクターの代わりに、またこのブラウザーが持っていたものの代わりに、このサーバーにあるモデルを開く。だから同じネットワークのスマートフォンや他の機器は自分のファイルがなくてよい。他のサーバーのアドレスは拒む。
 
 **OBSでの配信**(28以降)にはサーバーもプラグインも要らない。カメラのあるページは通常のブラウザーに置いたままにし、OBSは`web/demo/obs.html`、つまり透明なページにキャラクターだけを載せたものを表示する。両者の間では、`obs.js`が同じコンピューター上のOBS内蔵のWebSocketサーバーを使う。
 

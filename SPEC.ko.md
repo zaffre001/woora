@@ -1076,7 +1076,7 @@ var mine = $Hero.finish_voice()                     # 목소리를 텍스트로 
 $Hero.recenter(); $Hero.unfollow()                  # following(), follow_mirror(on), follow_strength(value)도 있다
 ```
 
-**브라우저**: `import { Follower, read } from './vtuber.js'`. `web/demo/face.html`이 MediaPipe로 쓰는 예다. 이 `Follower`에는 `learn`, `learned`, `finishVoice`, `useVoice`가 있다. `?stream`을 붙이면 패널이 없고 배경이 투명하다.
+**브라우저**: `import { Follower, read } from './vtuber.js'`. `web/demo/face.html`이 MediaPipe로 쓰는 예다. 이 `Follower`에는 `learn`, `learned`, `finishVoice`, `useVoice`가 있다. `?stream`을 붙이면 패널이 없고 배경이 투명하다. `?model=mine.woora`를 붙이면 예제 캐릭터 대신, 그리고 이 브라우저가 가지고 있던 것 대신 이 서버에 있는 모델을 연다. 그래서 같은 망의 휴대폰이나 다른 기기는 제 파일이 없어도 된다. 다른 서버의 주소는 거부한다.
 
 **OBS 방송**(28 이상)에는 서버도 플러그인도 필요 없다. 카메라를 쓰는 페이지는 평소 쓰는 브라우저에 두고, OBS에는 투명한 배경에 캐릭터만 그리는 `web/demo/obs.html`을 띄운다. 둘 사이는 `obs.js`가 같은 컴퓨터의 OBS에 들어 있는 WebSocket 서버로 잇는다.
 

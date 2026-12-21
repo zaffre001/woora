@@ -278,8 +278,10 @@
   $('#mic').onchange = e => listen(e.target.checked)
   $('#record').onclick = () => { if (rec) return finish(); rec = new Recorder(); $('#record').textContent = t.recEnd }
   addEventListener('keydown', e => { if (e.key === 'Escape' && stage) { stage = false; history.replaceState(null, '', location.pathname + location.hash); document.documentElement.classList.remove('stream'); view() } }) // the panel comes back
-  view(); let first = null; try { const kept = await shelf.get(); if (kept) first = await readModel(kept) } catch (e) { console.error(e) } sayModel(t.modelNote)
+  // ?model=mine.woora: a model this server has. A phone or another device then needs no file of its own, and what this browser kept is left alone
+  const asked = new URLSearchParams(location.search).get('model')
+  view(); let first = null; try { const kept = asked ? null : await shelf.get(); if (kept) first = await readModel(kept) } catch (e) { console.error(e) } sayModel(t.modelNote)
   try { if (first) { await show(first); sayModel(t.modelOn(first.name) + (first.follow ? '' : ' ' + t.noFollow)) } } catch (e) { console.error(e); first = null; sayModel(t.modelBad + e.message) }
-  try { if (!first) await show(await demo()) } catch (e) { say(t.fail + e.message); throw e }
+  try { if (!first) await show(await demo(asked || undefined)) } catch (e) { say(t.fail + e.message); throw e }
   $('#go').disabled = false; requestAnimationFrame(tick); if (stage) start()
 </script></html>
