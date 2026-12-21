@@ -1,0 +1,67 @@
+# Runs the Unity player for real (tests/unity/test.sh) on a computer of the maintainer's that has Unity and its licence,
+# since GitHub's own runners have neither. Only for what is already in the repository: a push to main, a published release, or by hand.
+# Never for a pull request: on a self-hosted runner that would run a stranger's code on that computer.
+# For a release it also attaches the picture of danmu that the built player drew, and says at the end of the release's notes that the check passed, where and with which Unity.
+# Off until the repository variable UNITY_RUNNER is "on", so that nothing waits for a runner that is not there.
+# The runner needs the labels self-hosted and unity, the GitHub CLI (gh), and must run in a session with a screen (as an agent of the signed-in user, not as a daemon), or Unity has no graphics to draw with.
+name: unity
+on:
+  push:
+    branches: [main]
+    paths: [unity/**, tests/unity/**, examples/**, danmu/**, cli/**, .github/workflows/unity.yml]
+  release:
+    types: [published]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: A release to check and to tell of it, such as v0.6.0. Empty checks this branch and tells nobody
+        required: false
+permissions:
+  contents: read
+concurrency:
+  group: unity # one Unity project in .build/unity-check, so one run at a time
+  cancel-in-progress: false
+env:
+  TAG: ${{ github.event.release.tag_name || inputs.tag }}
+jobs:
+  player:
+    if: vars.UNITY_RUNNER == 'on' && github.event_name != 'pull_request'
+    runs-on: [self-hosted, unity]
+    timeout-minutes: 45
+    permissions:
+      contents: write # to attach the picture to the release and add to its notes
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ env.TAG || github.sha }}
+      - run: tests/unity/test.sh
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: unity-check
+          path: |
+            .build/unity-check/out/*.txt
+            .build/unity-check/out/*.log
+            .build/unity-check/out/got/*.png
+          if-no-files-found: ignore
+          retention-days: 7
+      - name: Tell the release
+        if: env.TAG != ''
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          out=.build/unity-check/out; grep -qx 'player: PASSED' $out/player.txt # the step before has passed, but say nothing that the report does not
+          with=$(sed -n 's/^player: \(Unity [^,]*, [^,]*\),.*/\1/p' $out/player.txt | head -1)
+          cp $out/got/player-danmu.png "$RUNNER_TEMP/unity-danmu.png"
+          gh release upload "$TAG" "$RUNNER_TEMP/unity-danmu.png" --clobber --repo "$GITHUB_REPOSITORY"
+          mark='<!-- unity-check -->' # what follows the mark is this workflow's, and a second run replaces it
+          gh release view "$TAG" --repo "$GITHUB_REPOSITORY" --json body --jq .body | awk -v m="$mark" 'index($0, m) { exit } { print }' > "$RUNNER_TEMP/notes.md"
+          {
+            echo "$mark"
+            echo "## Checked in Unity"
+            echo
+            echo "\`tests/unity/test.sh\` passed for this release with $with on $(uname -s) $(uname -m): the examples were built and drawn in the editor, in Play Mode and in a built player, and each picture is that of \`woora view\`. This is danmu as the built player drew her ([run]($GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID)):"
+            echo
+            echo "<img src=\"$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/releases/download/$TAG/unity-danmu.png\" width=\"320\" alt=\"danmu, drawn by the built Unity player\">"
+          } >> "$RUNNER_TEMP/notes.md"
+          gh release edit "$TAG" --repo "$GITHUB_REPOSITORY" --notes-file "$RUNNER_TEMP/notes.md"
