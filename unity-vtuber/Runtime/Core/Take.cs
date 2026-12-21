@@ -21,13 +21,13 @@ namespace Woora.Vtuber
             var n = new Node(doc, "", t.Issues); if (n["wooraTake"].Num(0) != 1) n["wooraTake"].Error("a take begins with \"wooraTake\": 1"); var _ = n["notes"];
             var known = Face.Names.Concat(new[] { "yaw", "pitch", "roll", "x", "y", "voice", "voiceForm", "faceSeen", "bodySeen" }).Concat(Body.Names);
             var names = n["names"].Items().Select(x => { string s = x.Str(""); if (!Told(s) && !new Face().Set(s, 0)) x.Error($"no such name: \"{s}\"", Names.Hint(s, known)); return s; }).ToArray();
-            bool anyBody = names.Any(s => Body.Knows(s) || s == "bodySeen");
+            bool anyBody = names.Any(s => Body.Knows(s) || s == "bodySeen"), anyFace = names.Any(s => !Told(s) || s == "faceSeen");   // a take with none of the one's names never saw it
             float last = -1;
             foreach (var row in n["frames"].Items())
             {
                 var v = row.Items(); if (v.Count != 1 && v.Count != names.Length + 1) { row.Error($"expected a time alone, or a time and {names.Length} numbers, got {v.Count}"); if (t.Issues.Count > 20) break; continue; }
                 float time = v[0].Num(0, 0); if (!(time > last)) row.Error("times must grow"); last = time;
-                var f = new Face { Seen = v.Count > 1 }; var body = new Body { Seen = v.Count > 1 && anyBody }; float voice = -1, form = 0;
+                var f = new Face { Seen = v.Count > 1 && anyFace }; var body = new Body { Seen = v.Count > 1 && anyBody }; float voice = -1, form = 0;
                 for (int i = 1; i < v.Count; i++)
                 {
                     float x = v[i].Num(0); string s = names[i - 1];

@@ -89,8 +89,11 @@ namespace Woora.Vtuber
         /// <summary>What was made of the last picture, by the numbers in Signals. The lids are moved on by Step.</summary>
         public readonly float[] Signal = new float[Signals.Count];
 
-        sealed class Held { public Link Link; public bool On; public double Value, Share, For; public int[] Over; }
-        readonly Held[] links; readonly Smooth[] filters = new Smooth[Kept]; readonly Lids lids = new Lids();
+        // One link as it stands. On: what it waits on is there, or a toggle holds it on. To: what it gives this frame, before it is eased in. Pressed: whether a switch is past its
+        // threshold; Latched: where a toggle was put. At: the band of a link of steps; Want and Pending: the band or the side it is on its way to, and how long it has stood there.
+        // Worn: the option a link that wears last put on, -1 for none yet. Stamp: the tick it was settled in, as a gate is settled before the links that wait on it.
+        sealed class Held { public Link Link; public bool On, Pressed, Latched; public double Value, Share, For, To, Pending; public int[] Over; public int Worn = -1, At, Want, Stamp = -1; }
+        readonly Held[] links; readonly Dictionary<Link, Held> held = new Dictionary<Link, Held>(); int tick; readonly Smooth[] filters = new Smooth[Kept]; readonly Lids lids = new Lids();
         readonly double[] raw = new double[Kept], sum = new double[Kept], zero = new double[Kept], f = new double[Kept], rest = new double[2], eyes = new double[2];
         readonly Smooth[] bfilters = new Smooth[BKept];
         readonly double[] braw = new double[BKept], bsum = new double[BKept], bzero = new double[BKept], b = new double[BKept];
@@ -101,7 +104,7 @@ namespace Woora.Vtuber
         public Follower(FollowMap map)
         {
             if (!map.Ok) throw new ArgumentException("the follow file has errors:\n" + string.Join("\n", map.Issues));
-            Map = map; Mirror = map.Mirror; Strength = map.Strength; links = new Held[map.Links.Count]; for (int i = 0; i < links.Length; i++) links[i] = new Held { Link = map.Links[i] };
+            Map = map; Mirror = map.Mirror; Strength = map.Strength; links = new Held[map.Links.Count]; for (int i = 0; i < links.Length; i++) { var l = map.Links[i]; held[l] = links[i] = new Held { Link = l, At = l.Rest, Want = l.Rest }; }
             for (int i = 0; i < Kept; i++) filters[i] = new Smooth(feel[i].calm, feel[i].quick);
             for (int i = 0; i < BKept; i++) bfilters[i] = new Smooth(frame[i].calm, frame[i].quick);
         }
@@ -188,8 +191,10 @@ namespace Woora.Vtuber
         void Hand(Body body, bool left, int at, int rot, int grip)
         {
             int s = left ? Body.ShoulderL : Body.ShoulderR, w = left ? Body.WristL : Body.WristR;
-            double arm = body.Arm(left); if (arm < 1e-4) arm = 1e-4;
-            // kept inside what a hand is said to reach: an arm pointing at the camera is barely any arm in the picture, and the two would otherwise run away together
+            // An arm pointing at the camera is barely any arm in the picture, and a wrist a hair beside its shoulder would read as an arm held all the way out.
+            // So it counts as no shorter than the shoulders were wide, which an arm is longer than: held at the camera, the hand stays by the shoulder
+            double arm = Math.Max(body.Arm(left), bunit); if (arm < 1e-4) arm = 1e-4;
+            // and kept inside what a hand is said to reach
             braw[at] = Clamp((body.X(w) - body.X(s)) / arm, -2, 2); braw[at + 1] = Clamp((body.Y(w) - body.Y(s)) / arm, -2, 2);
             braw[rot] = left ? body.WristLRot : body.WristRRot; braw[grip] = Math.Min(1, Math.Max(0, left ? body.GripL : body.GripR));
         }
@@ -207,12 +212,13 @@ namespace Woora.Vtuber
             if (rig != skel.Rig) Bind(skel.Rig);
             double left = lids.Step(0, dt), right = lids.Step(1, dt); Signal[Signals.LidL] = (float)(Mirror ? right : left); Signal[Signals.LidR] = (float)(Mirror ? left : right); // the figure's right is on the left of the screen, where a mirror shows your left
             bool voice = heard < 0.25 && Map.Mouth != FollowMap.Mouths.Face, mouth = Following && Map.Mouth != FollowMap.Mouths.Voice; Mouth(voice, mouth, dt);
-            double k = 1 - Math.Exp(-dt / Soft); Array.Clear(hide, 0, hide.Length);
+            double k = 1 - Math.Exp(-dt / Soft); Array.Clear(hide, 0, hide.Length); tick++;
+            foreach (var h in links) Settle(h, voice, mouth, dt);
             foreach (var h in links)
             {
-                h.On = Has(Signals.Source(h.Link.Signal), voice, mouth); h.For = h.On ? h.For + dt : 0; bool full = h.For > Settled;
-                double to = h.On ? Value(h.Link) : 0; h.Value = full || h.Link.Picks ? to : h.Value + k * (to - h.Value); h.Share = full ? 1 : h.Share + k * ((h.On ? 1 : 0) - h.Share); if (!h.On && h.Share < 1e-3) { h.Share = 0; h.Value = 0; }
-                if (h.Link.Wear != null) Dress(skel, h); else if (rig.Targets.ContainsKey(h.Link.Name)) skel.Set(h.Link.Name, (float)h.Value);
+                h.For = h.On ? h.For + dt : 0; bool full = h.For > Settled;
+                double to = h.To; h.Value = full || h.Link.Picks ? to : h.Value + k * (to - h.Value); h.Share = full ? 1 : h.Share + k * ((h.On ? 1 : 0) - h.Share); if (!h.On && h.Share < 1e-3) { h.Share = 0; h.Value = 0; }
+                if (h.Link.Wear != null) { if (h.On || h.Worn >= 0) Dress(skel, h); } else if (rig.Targets.ContainsKey(h.Link.Name)) skel.Set(h.Link.Name, (float)h.Value);   // a link that was never on leaves its group as it found it
                 foreach (int i in h.Over) hide[i] = Math.Max(hide[i], h.Share);
             }
             for (int i = 0; i < over.Length; i++) skel.Cover(over[i], (float)hide[i]);
@@ -240,35 +246,64 @@ namespace Woora.Vtuber
             }
         }
 
-        /// <summary>Puts on the skin option that a link has landed on. Wear changes nothing when the group already has it on, so this may be called every frame. A group the rig does not have is left alone, as a control it does not have is.</summary>
+        /// <summary>Puts on the skin option that a link has landed on, but only when that is another than it put on last. So the game may put on an option of the group itself,
+        /// as from a key that changes the outfit, and it stays until the link picks again. A group the rig does not have is left alone, as a control it does not have is.</summary>
         void Dress(Skel skel, Held h)
         {
             if (!groups.Contains(h.Link.Name)) return;
-            var (min, _) = h.Link.Reach(); var w = h.Link.Wear; int i = (int)Math.Round(h.Value - min);
-            skel.Wear(h.Link.Name, w[i < 0 ? 0 : i >= w.Length ? w.Length - 1 : i]);
+            var (min, _) = h.Link.Reach(); var w = h.Link.Wear; int i = (int)Math.Round(h.Value - min); i = i < 0 ? 0 : i >= w.Length ? w.Length - 1 : i;
+            if (i == h.Worn) return; h.Worn = i; skel.Wear(h.Link.Name, w[i]);
         }
-        /// <summary>The signal a link goes by: its size alone when the link says either, so a head turned the other way reads the same.</summary>
-        float Of(Link l) => l.Either ? Math.Abs(Signal[l.Signal]) : Signal[l.Signal];
-        readonly Dictionary<Link, bool> on = new Dictionary<Link, bool>();
-        bool Flipped(Link l) { float v = Of(l); on.TryGetValue(l, out bool was); return on[l] = v > (was ? l.Below : l.Above); }
-        readonly Dictionary<Link, int> band = new Dictionary<Link, int>();
-        /// <summary>Which band of a Steps link the signal stands in, counted from the one that holds 0. It takes slack past a step to leave a band, so a signal resting on one does not flutter between two.</summary>
-        int Band(Link l)
+        /// <summary>The signal a link goes by: turned round when it says so, and its size alone when it says either, so a head turned the other way reads the same.</summary>
+        float Of(Link l) { float v = l.Negate ? -Signal[l.Signal] : Signal[l.Signal]; return l.Either ? Math.Abs(v) : v; }
+
+        /// <summary>
+        /// What a link gives this frame. It listens while what it reads is there and every switch it waits on is on: a gate is shut while what the gate reads is away,
+        /// since its signal then still holds what it last was. A link that does not listen gives 0, but a toggle keeps where it was put. The gates are settled first.
+        /// </summary>
+        void Settle(Held h, bool voice, bool mouth, double dt)
         {
-            float v = Of(l); var s = l.Steps; if (!band.TryGetValue(l, out int at)) at = l.Rest;
+            if (h.Stamp == tick) return; h.Stamp = tick; var l = h.Link; bool open = true;
+            if (l.With != null) foreach (var g in l.With) { var o = held[g]; Settle(o, voice, mouth, dt); open &= o.To > 0.5; }
+            bool there = Has(Signals.Source(l.Signal), voice, mouth);
+            if (l.How == Link.Way.Switch) Press(h, there, open, dt); else if (l.How == Link.Way.Steps) Walk(h, there, dt);
+            h.On = there || l.Toggle && h.Latched;
+            h.To = l.Toggle ? (h.Latched ? 1 : 0) : there && open ? Value(h) : 0;
+        }
+        /// <summary>
+        /// A switch: on from Above, off again from Below, once the signal has stood past it for Hold seconds. It follows its signal while its gates are shut, so that a fist
+        /// made with the arm down is on the moment the arm goes out. A toggle changes over each time it goes on with its gates open, and keeps where it was while its hand is
+        /// away, so that a hand coming back as a fist is no second press.
+        /// </summary>
+        void Press(Held h, bool there, bool open, double dt)
+        {
+            var l = h.Link; if (!there) { if (!l.Toggle) h.Pressed = false; h.Pending = 0; return; }
+            bool want = Of(l) > (h.Pressed ? l.Below : l.Above);
+            if (want == h.Pressed) { h.Pending = 0; return; }
+            h.Pending += dt; if (h.Pending < l.Hold) return;
+            h.Pressed = want; h.Pending = 0; if (want && l.Toggle && open) h.Latched = !h.Latched;
+        }
+        /// <summary>Which band of a link of steps the signal stands in, counted from the one that holds 0. It takes slack past a step to leave a band, so a signal resting on one
+        /// does not flutter between two, and Hold seconds in the new band. Back to the band of 0 while what it reads is away.</summary>
+        void Walk(Held h, bool there, double dt)
+        {
+            var l = h.Link; if (!there) { h.At = h.Want = l.Rest; h.Pending = 0; return; }
+            float v = Of(l); var s = l.Steps; int at = h.At;
             while (at < s.Length && v > s[at] + l.Slack) at++;
             while (at > 0 && v < s[at - 1] - l.Slack) at--;
-            return (band[l] = at) - l.Rest;
+            if (at == h.At) { h.Want = at; h.Pending = 0; return; }
+            if (at != h.Want) { h.Want = at; h.Pending = 0; }
+            h.Pending += dt; if (h.Pending >= l.Hold) { h.At = at; h.Pending = 0; }
         }
-        double Value(Link l)
+        double Value(Held h)
         {
-            if (l.With != null && !Flipped(l.With)) return 0; double v = Of(l);
+            var l = h.Link; double v = Of(l);
             switch (l.How)
             {
                 case Link.Way.Bend: return l.Most * Math.Tanh(Strength * v / l.Full); // never past what is drawn, and no hard stop
                 case Link.Way.Ramp: return l.From + (l.To - l.From) * Ramp(v, l.Low, l.High);
-                case Link.Way.Switch: return Flipped(l) ? 1 : 0;
-                case Link.Way.Steps: return Band(l);
+                case Link.Way.Switch: return h.Pressed ? 1 : 0;
+                case Link.Way.Steps: return h.At - l.Rest;
                 default: return v;
             }
         }
@@ -279,7 +314,7 @@ namespace Woora.Vtuber
         /// <summary>What each link hides of the clips: its control or channel, the channels that this control drives, and other controls that drive one of them, such as the blink of a clip when the lids follow a face.</summary>
         void Bind(Rig r)
         {
-            rig = r; groups.Clear(); foreach (var g in r.SkinGroups) groups.Add(g.Name);
+            rig = r; groups.Clear(); foreach (var g in r.SkinGroups) groups.Add(g.Name); foreach (var h in links) h.Worn = -1;
             var names = new Dictionary<int, string>(); foreach (var t in r.Targets) names[t.Value] = t.Key; var all = new List<string>(); var place = new Dictionary<string, int>();
             foreach (var h in links)
             {
@@ -298,7 +333,7 @@ namespace Woora.Vtuber
         public void Release(Skel skel)
         {
             Following = false; Watching = false; sawL = sawR = false;
-            foreach (var h in links) { h.Value = h.Share = h.For = 0; if (h.Link.Wear != null) Dress(skel, h); else if (skel.Rig.Targets.ContainsKey(h.Link.Name)) skel.Set(h.Link.Name, 0); }
+            foreach (var h in links) { h.Value = h.Share = h.For = h.To = h.Pending = 0; h.Pressed = h.Latched = false; h.At = h.Want = h.Link.Rest; if (h.Link.Wear != null) { if (h.Worn >= 0) Dress(skel, h); h.Worn = -1; } else if (skel.Rig.Targets.ContainsKey(h.Link.Name)) skel.Set(h.Link.Name, 0); }
             foreach (var n in over) if (skel.Rig.Targets.ContainsKey(n)) skel.Cover(n, 0);
         }
     }

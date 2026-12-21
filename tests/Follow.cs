@@ -46,7 +46,7 @@ namespace Woora.Tests
         static partial void FollowTests()
         {
             PackTests(); PosesTake();
-            FollowParity(); FollowCover(); FollowHides(); FollowLost(); FollowAway(); FollowBands(); FollowEither(); FollowWears(); FollowBodySignals(); FollowFive(); FollowBodyTake(); FollowRelease(); FollowMessages(); FollowTakes(); FollowHear(); FollowBoth(); FollowSteps();
+            FollowParity(); FollowCover(); FollowHides(); FollowLost(); FollowAway(); FollowBands(); FollowEither(); FollowWears(); FollowBodySignals(); FollowFive(); FollowGateLost(); FollowGestures(); FollowBodyTake(); FollowRelease(); FollowMessages(); FollowTakes(); FollowHear(); FollowBoth(); FollowSteps();
         }
 
         // The old JavaScript and this port, picture by picture. From half a second on, Step has taken over fully, so the values are the targets themselves.
@@ -297,6 +297,18 @@ namespace Woora.Tests
             Near("turning on the spot does not take it sideways", FollowStood(still, s5, null, FollowBodyAt(yaw: 50), 2, "nod"), 0, 1f);
             Near("nor up or down", FollowStood(still, s5, null, FollowBodyAt(roll: 25), 2, "nod"), 0, 1f);
             Near("but a step of a quarter of its width does", FollowStood(still, s5, null, FollowBodyAt(x: 0.55f), 2, "nod"), 25, 1f);
+
+            // An arm held straight at the camera is barely any arm in the picture: shoulder, elbow and wrist all but on top of each other. Measured
+            // against that, a wrist a hair to one side of the shoulder would read as an arm held all the way out, and the tracker's trembling would
+            // throw it from one side to the other. It is measured against no less than the shoulders' width, which the arm is longer than.
+            var point = new Follower(FollowMap.Load(FollowBodyMap)); var s6 = FollowFigure();
+            FollowStood(point, s6, null, FollowBodyAt(), 1, "lookX");
+            var at = FollowBodyAt(); float px = at.X(Body.ShoulderL), py = at.Y(Body.ShoulderL);
+            at.Put(Body.ElbowL, px + 0.0015f, py + 0.0005f, 0.12f); at.Put(Body.WristL, px + 0.003f, py + 0.001f, 0.24f);
+            Near("an arm held at the camera keeps its hand by the shoulder", FollowStood(point, s6, null, at, 2, "lookX"), 0, 0.05f);
+            Near("not out to the side", FollowRead(s6, "lookY"), 0, 0.05f);
+            var out1 = FollowBodyAt(); FollowReach(out1, true, 1, 0);
+            Near("while an arm held out is still one arm out", FollowStood(point, s6, null, out1, 2, "lookX"), 1, 0.02f);
         }
 
         // Face, voice, body, left hand and right hand are let go of one at a time, so losing a hand takes back its own arm and nothing else.
@@ -334,6 +346,74 @@ namespace Woora.Tests
             Near("the body goes back to the clips", FollowRead(s, "nod"), 0, 1e-3f);
         }
 
+        // A link that waits on a switch of another source: a face that smiles only counts while an arm is held out. When the hand goes, so does the gate,
+        // rather than staying open on what the hand last did.
+        static void FollowGateLost()
+        {
+            var map = FollowMap.Load(FollowJ("{'wooraFollow':1,'mirror':false,'controls':{'lookX':{'from':'handLX','above':0.5,'below':0.3}," +
+                "'happy':{'from':'yaw','above':10,'below':5,'with':'lookX'}}}"), FollowFigure().Rig);
+            Ok("a gate may be of another source", map.Ok, string.Join(" | ", map.Issues));
+            var f = new Follower(map); var s = FollowFigure();
+            FollowStood(f, s, new Face(), FollowBodyAt(), 1, "happy");
+            var held = FollowBodyAt(); FollowReach(held, true, 0.8f, 0);
+            Near("turned with the arm out, it is on", FollowStood(f, s, new Face { Yaw = 20 }, held, 1, "happy"), 1, 1e-3f);
+            Near("the hand leaves the picture and the gate shuts", FollowStood(f, s, new Face { Yaw = 20 }, FollowBodyAt(handL: false), 2, "happy"), 0, 1e-3f);
+            FollowStood(f, s, new Face { Yaw = 20 }, held, 1, "happy");
+            Near("so it does when the whole body goes", FollowStood(f, s, new Face { Yaw = 20 }, null, 2, "happy"), 0, 1e-3f);
+        }
+
+        // What a gesture needs beyond one switch: a signal turned round, a time to hold it, a toggle, and more than one gate.
+        static void FollowGestures()
+        {
+            var rig = FollowFigure().Rig;
+            FollowMap Map(string controls) { var m = FollowMap.Load(FollowJ("{'wooraFollow':1,'mirror':false,'controls':{" + controls + "}}"), rig); Ok("reads: " + controls, m.Ok, string.Join(" | ", m.Issues)); return m; }
+            Body Arm(float ax, float ay, float gripL = 0, bool handL = true) { var b = FollowBodyAt(handL: handL); FollowReach(b, true, ax, ay); b.GripL = gripL; return b; }
+            Body Down(float gripL = 0) { var b = FollowBodyAt(); b.GripL = gripL; return b; }
+
+            // a hand raised is a negative handLY, and a switch only goes on as its signal rises: turned round, it rises
+            var up = new Follower(Map("'lookX':{'from':'-handLY','above':0.5,'below':0.3},'lookY':'-handLY'")); var s = FollowFigure();
+            Near("an arm hanging down reads turned round", FollowStood(up, s, null, Down(), 1, "lookY"), -1, 0.02f);
+            Near("and does not switch", FollowRead(s, "lookX"), 0, 1e-3f);
+            Near("a hand raised switches", FollowStood(up, s, null, Arm(0, -0.8f), 1, "lookX"), 1, 1e-3f);
+            Near("and lowered, it is off again", FollowStood(up, s, null, Down(), 1, "lookX"), 0, 1e-3f);
+
+            // hold: a fist must be held half a second before it counts, and so must an open hand after it
+            var hold = new Follower(Map("'happy':{'from':'gripL','above':0.7,'below':0.4,'hold':0.5}")); var h = FollowFigure();
+            FollowStood(hold, h, null, Down(), 1, "happy");
+            Near("a fist for a moment does nothing", FollowStood(hold, h, null, Down(1), 0.3, "happy"), 0, 1e-3f);
+            Near("nor does opening it again", FollowStood(hold, h, null, Down(), 1, "happy"), 0, 1e-3f);
+            Near("a fist held does", FollowStood(hold, h, null, Down(1), 0.7, "happy"), 1, 1e-3f);
+            Near("a hand opened for a moment changes nothing", FollowStood(hold, h, null, Down(), 0.3, "happy"), 1, 1e-3f);
+            Near("opened for good, it goes off", FollowStood(hold, h, null, Down(), 0.7, "happy"), 0, 1e-3f);
+
+            // a toggle changes over each time it goes on, and stays where it was put
+            var tog = new Follower(Map("'happy':{'from':'gripL','above':0.7,'below':0.4,'toggle':true}")); var t = FollowFigure();
+            FollowStood(tog, t, null, Down(), 1, "happy");
+            Near("a fist puts it on", FollowStood(tog, t, null, Down(1), 0.5, "happy"), 1, 1e-3f);
+            Near("and it stays on when the hand opens", FollowStood(tog, t, null, Down(), 0.5, "happy"), 1, 1e-3f);
+            Near("a second fist puts it off", FollowStood(tog, t, null, Down(1), 0.5, "happy"), 0, 1e-3f);
+            FollowStood(tog, t, null, Down(), 0.5, "happy"); FollowStood(tog, t, null, Down(1), 0.5, "happy");
+            Near("it stays on while the hand is out of the picture", FollowStood(tog, t, null, Arm(0, 1, 1, handL: false), 2, "happy"), 1, 1e-3f);
+            Near("and coming back as a fist is no second press", FollowStood(tog, t, null, Down(1), 1, "happy"), 1, 1e-3f);
+            Near("and while the whole body is gone", FollowStood(tog, t, null, null, 2, "happy"), 1, 1e-3f);
+
+            // a toggle behind a gate counts only the presses made while the gate is open
+            var gated = new Follower(Map("'lookX':{'from':'handLX','above':0.5,'below':0.3},'happy':{'from':'gripL','above':0.7,'below':0.4,'toggle':true,'with':'lookX'}")); var g = FollowFigure();
+            FollowStood(gated, g, null, Down(), 1, "happy");
+            Near("a fist with the arm down does not count", FollowStood(gated, g, null, Down(1), 0.5, "happy"), 0, 1e-3f);
+            Near("nor does holding it out still closed", FollowStood(gated, g, null, Arm(0.8f, 0, 1), 0.5, "happy"), 0, 1e-3f);
+            FollowStood(gated, g, null, Arm(0.8f, 0), 0.5, "happy");
+            Near("a fist made with the arm out does", FollowStood(gated, g, null, Arm(0.8f, 0, 1), 0.5, "happy"), 1, 1e-3f);
+            Near("and it stays when the arm goes down", FollowStood(gated, g, null, Down(), 1, "happy"), 1, 1e-3f);
+
+            // more than one gate: all must be on. Switches that only open others need not move anything of the rig
+            var both = new Follower(Map("'armL':{'from':'handLX','above':0.5,'below':0.3},'armR':{'from':'handRX','above':0.5,'below':0.3},'happy':{'from':'gripL','above':0.7,'below':0.4,'with':['armL','armR']}"));
+            var w = FollowFigure(); Body Arms(bool left, bool right) { var b = FollowBodyAt(); if (left) FollowReach(b, true, 0.8f, 0); if (right) FollowReach(b, false, 0.8f, 0); b.GripL = 1; return b; }
+            Near("a fist with one arm out is not enough", FollowStood(both, w, null, Arms(true, false), 1, "happy"), 0, 1e-3f);
+            Near("nor with the other", FollowStood(both, w, null, Arms(false, true), 1, "happy"), 0, 1e-3f);
+            Near("with both out it is on", FollowStood(both, w, null, Arms(true, true), 1, "happy"), 1, 1e-3f);
+        }
+
         // A take says who was there in each frame, since a tracker loses a face and a body on their own.
         static void FollowBodyTake()
         {
@@ -348,6 +428,8 @@ namespace Woora.Tests
             Ok("and which hands were in the picture", t.Frames[0].body.HandL && !t.Frames[2].body.HandL);
             var old = Take.Load(FollowJ("{'wooraTake':1,'names':['yaw'],'frames':[[0,10],[0.033]]}"));
             Ok("a take from before, with no body in it, still reads", old.Ok && old.Frames[0].face.Seen && !old.Frames[0].body.Seen, string.Join(" | ", old.Issues));
+            var limbs = Take.Load(FollowJ("{'wooraTake':1,'names':['shoulderLX','shoulderRX','gripL'],'frames':[[0,0.6,0.4,1],[0.033]]}"));
+            Ok("and one with no face in it has no face in its frames", limbs.Ok && !limbs.Frames[0].face.Seen && limbs.Frames[0].body.Seen, string.Join(" | ", limbs.Issues));
 
             // what is written while somebody is tracked reads back the same, body and all
             var w = new Take.Writer(); var b = FollowBodyAt(yaw: 15); b.GripR = 0.5f;
@@ -394,6 +476,20 @@ namespace Woora.Tests
             string Flip(float yaw, double seconds) { for (int i = 0; i < (int)Math.Round(seconds * 30); i++) FollowPicture(g, r, new Face { Yaw = yaw }, 1f / 30); return r.Worn("view"); }
             Flip(0, 1); Ok("off is the first option", Flip(10, 1) == "front", r.Worn("view")); Ok("on is the second", Flip(45, 1) == "side", r.Worn("view"));
             Ok("and below holds it on", Flip(25, 1) == "side", r.Worn("view"));
+
+            // The game may put on another option itself, as from a key for an outfit. A link puts on its own only when what it picks changes, so that
+            // one call of the game's stays, and a link that was never on leaves the group as it found it.
+            var h = new Follower(two); var u = Make(FollowViewRig);
+            u.Wear("view", "side"); for (int i = 0; i < 30; i++) FollowPicture(h, u, null, 1f / 30);
+            Ok("with nobody there, the game's own choice stays", u.Worn("view") == "side", u.Worn("view"));
+            for (int i = 0; i < 30; i++) FollowPicture(h, u, new Face(), 1f / 30);
+            Ok("once it follows, the link's pick goes on", u.Worn("view") == "front", u.Worn("view"));
+            u.Wear("view", "side"); for (int i = 0; i < 30; i++) FollowPicture(h, u, new Face(), 1f / 30);
+            Ok("and the game may change it again while the pick holds still", u.Worn("view") == "side", u.Worn("view"));
+            for (int i = 0; i < 30; i++) FollowPicture(h, u, new Face { Yaw = 45 }, 1f / 30);
+            Ok("until the pick changes", u.Worn("view") == "side", u.Worn("view"));
+            for (int i = 0; i < 30; i++) FollowPicture(h, u, new Face(), 1f / 30);
+            Ok("and back", u.Worn("view") == "front", u.Worn("view"));
         }
 
         static void FollowRelease()
@@ -428,6 +524,13 @@ namespace Woora.Tests
             Bad("steps with no numbers", FollowJ("{'wooraFollow':1,'controls':{'turn':{'from':'yaw','steps':[]}}}"), "at least one number", "[-60, -25, 25, 60]");
             Bad("slack with no steps", FollowJ("{'wooraFollow':1,'controls':{'turn':{'from':'yaw','slack':5}}}"), "is missing", "[-60, -25, 25, 60]");
             Bad("a step below 0 while reading either way", FollowJ("{'wooraFollow':1,'controls':{'turn':{'from':'yaw','steps':[-25,25],'either':true}}}"), "has no side", "[25, 60]");
+            Bad("hold on a link that moves", FollowJ("{'wooraFollow':1,'controls':{'turn':{'from':'yaw','full':26,'most':12,'hold':0.5}}}"), "only a link that picks can hold", "nothing to wait for");
+            Bad("a toggle that is no switch", FollowJ("{'wooraFollow':1,'controls':{'turn':{'from':'yaw','steps':[20],'toggle':true}}}"), "only a switch can toggle", "above");
+            Bad("two switches that wait on each other", FollowJ("{'wooraFollow':1,'controls':{'happy':{'from':'gripL','above':0.5,'with':'purse'},'purse':{'from':'gripR','above':0.5,'with':'happy'}}}"), "waits on itself", "could ever go on");
+            Bad("a list of no switches", FollowJ("{'wooraFollow':1,'controls':{'happy':{'from':'gripL','above':0.5,'with':[]}}}"), "names no switch", "must all be on");
+            Bad("one of the list is no switch", FollowJ("{'wooraFollow':1,'controls':{'happy':{'from':'gripL','above':0.5,'with':['turn']},'turn':'yaw'}}"), "\"turn\" is no switch", null);
+            Bad("a signal turned round that does not exist", FollowJ("{'wooraFollow':1,'controls':{'turn':'-yew'}}"), "no signal named \"yew\"", "yaw");
+            Bad("a switch named nowhere in the rig that opens nothing", FollowJ("{'wooraFollow':1,'controls':{'armL':{'from':'handLX','above':0.5}}}"), "no control or channel named \"armL\"", null, FollowFigure().Rig);
             Bad("a ramp that begins below 0 while reading either way", FollowJ("{'wooraFollow':1,'controls':{'turn':{'from':'yaw','range':[-30,30],'to':[-1,1],'either':true}}}"), "-30 is below 0", "ever reached");
             Bad("a threshold below 0 while reading either way", FollowJ("{'wooraFollow':1,'controls':{'turn':{'from':'yaw','above':-5,'either':true}}}"), "-5 is below 0", "ever reached");
             var views = Make(FollowViewRig).Rig;
