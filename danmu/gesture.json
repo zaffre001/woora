@@ -29,10 +29,13 @@
     // since happy drives the mouth and both brows together. One switch, a whole expression
     "happy": { "from": "gripR", "above": 0.7, "below": 0.4 },
 
-    // and a gesture that changes the drawing: a fist swaps the outfit, but only while that arm
-    // is held out, so a hand resting in the lap never does it by mistake. wear names one option
-    // for each value the link gives, lowest first: here the one while the switch is off, then on.
+    // and a gesture that changes the drawing: a fist made with that arm held out changes the outfit
+    // over, and it stays when the arm comes down; the next such fist changes it back. Only a fist
+    // made while the arm is out counts, so a hand resting in the lap never does it by mistake, and
+    // it must be held 0.3 s, so a hand that passes through a fist does not either. wear names one
+    // option for each value the link gives, lowest first: here the one while it is off, then on.
     // It picks rather than moves, so the change is at an instant and never half way between two
-    "outfit": { "from": "gripL", "above": 0.7, "below": 0.4, "wear": ["white", "navy"], "with": "shrug" }
+    "outfit": { "from": "gripL", "above": 0.7, "below": 0.4, "hold": 0.3, "toggle": true,
+                "wear": ["white", "navy"], "with": "shrug" }
   }
 }
