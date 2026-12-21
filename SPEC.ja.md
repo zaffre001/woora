@@ -922,7 +922,7 @@ skel.Swap(skel.Rig.Without("party"));             // 再びその衣装なしに
 
 `unity/`フォルダがそのままパッケージである。コアのソースはその中にあり、コマンドラインも同じファイルをビルドする。
 
-1. プロジェクトの`Packages/manifest.json`に`"com.woora.runtime": "https://github.com/zaffre001/woora.git?path=/unity#v0.5.1"`を入れる。`#`の後ろがリリースである。ディスク上のコピーを使うには、代わりに`"file:<unityフォルダへのパス>"`と書く。Burstパッケージは、Unityが自動で追加する。
+1. プロジェクトの`Packages/manifest.json`に`"com.woora.runtime": "https://github.com/zaffre001/woora.git?path=/unity#v0.6.0"`を入れる。`#`の後ろがリリースである。ディスク上のコピーを使うには、代わりに`"file:<unityフォルダへのパス>"`と書く。Burstパッケージは、Unityが自動で追加する。
 2. `rig.json`とレイヤーフォルダを`Assets`の下にコピーする。レイヤーの代わりに`woora atlas`が作ったファイルを入れてもよい。
 3. `rig.json`を選択して**Assets > Woora > Make Prefab**を選ぶ。レイヤーがあれば、アトラスは新たに詰め直される。もう一度実行しても、プレハブに設定した値は保たれる。バッチモードでは`-executeMethod Woora.EditorTools.SkelImport.FromCommandLine -wooraRig Assets/Name/rig.json`を使う。
 
@@ -1004,7 +1004,7 @@ $Hero.add_outfit("user://party/outfit.json")        # 衣装ファイル(2.19)�
 
 | | なし(通常どおり) | あり |
 |---|---|---|
-| Unity | `com.woora.runtime`だけ | `Packages/manifest.json`に`"com.woora.vtuber": "https://github.com/zaffre001/woora.git?path=/unity-vtuber#v0.5.1"`を追加する |
+| Unity | `com.woora.runtime`だけ | `Packages/manifest.json`に`"com.woora.vtuber": "https://github.com/zaffre001/woora.git?path=/unity-vtuber#v0.6.0"`を追加する |
 | Godot | `godot/build.sh` | `godot/build.sh --vtuber` |
 | ブラウザー | `web/build.sh` | `web/build.sh --vtuber` |
 
