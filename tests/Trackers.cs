@@ -147,6 +147,20 @@ namespace Woora.Tests
             // a tracker that sends one finger alone lets it speak for the hand, rather than counting the three it never sent as open
             d = new VmcDecoder(); body = new Body(); Skeleton(d, Still); Feed(d, HeadTurn("LeftIndexIntermediate", Turn('x', 45))); d.Take(null, body);
             Near("one finger alone speaks for the hand", body.GripL, 0.5f, 0.02f);
+            Near("and is that finger's own", body.FingersL[Body.Index], 0.5f, 0.02f); Near("while the others it never sent are straight", body.FingersL[Body.Middle], 0, 1e-6f);
+
+            // each finger on its own: a V of index and middle up, the rest curled, and the thumb across the palm over its two joints
+            d = new VmcDecoder(); body = new Body(); Skeleton(d, Still);
+            foreach (var n in new[] { "LeftIndexIntermediate", "LeftMiddleIntermediate" }) Feed(d, HeadTurn(n, Still));
+            foreach (var n in new[] { "LeftRingIntermediate", "LeftLittleIntermediate" }) Feed(d, HeadTurn(n, Turn('x', 90)));
+            Feed(d, HeadTurn("LeftThumbIntermediate", Turn('z', 50))); Feed(d, HeadTurn("LeftThumbDistal", Turn('z', 70))); d.Take(null, body);
+            Near("a V: the index is straight", body.FingersL[Body.Index], 0, 0.01f); Near("and the middle finger", body.FingersL[Body.Middle], 0, 0.01f);
+            Near("the ring finger is curled", body.FingersL[Body.Ring], 1, 0.02f); Near("and the little one", body.FingersL[Body.Pinky], 1, 0.02f);
+            Near("the thumb is read over both its joints", body.FingersL[Body.Thumb], 1, 0.02f);
+            Near("the grip is still the four fingers, half curled", body.GripL, 0.5f, 0.02f);
+            Ok("and the other hand is straight", body.FingersR.All(x => x == 0));
+            d = new VmcDecoder(); body = new Body(); Skeleton(d, Still); Feed(d, HeadTurn("RightThumbDistal", Turn('z', 60))); d.Take(null, body);
+            Near("half of a thumb folded is half of it", body.FingersR[Body.Thumb], 0.5f, 0.02f);
 
             // a tracker that leaves bones out still gives an arm: without UpperChest the shoulder hangs off the chest
             d = new VmcDecoder(); body = new Body(); Skeleton(d, Still, upperChest: false); d.Take(null, body);

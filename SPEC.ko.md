@@ -1030,6 +1030,8 @@ $Hero.add_outfit("user://party/outfit.json")        # 의상 파일(2.19). 이�
     "outfit": { "from": "gripL", "above": 0.7, "below": 0.4, "hold": 0.3, "toggle": true,
                 "wear": ["white", "navy"], "with": ["armOut"] },        // 팔을 뻗은 채 주먹을 0.3초 쥐면 의상이 바뀌고, 그대로 남는다
     "raised": { "from": "-handLY", "above": 0.5, "below": 0.3 },        // 뒤집어 읽기: handLY가 줄어드는 쪽, 손을 들면 켜진다
+    "fistL":  { "from": "middleL", "above": 0.7, "below": 0.4 },        // 손가락은 하나하나가 신호다
+    "point":  { "from": "-indexL", "above": -0.3, "below": -0.5, "with": "fistL" },   // 가운뎃손가락은 접고 검지는 편 채
     "purse":  { "from": "smile", "range": [0.5, 0.85], "to": [1, 0], "with": "smileMouth" },   // 그 스위치가 꺼져 있거나, 그 스위치가 읽는 것이 없으면 0
     "talk":   "talk"                                                    // 신호 그대로
   }
@@ -1045,12 +1047,14 @@ $Hero.add_outfit("user://party/outfit.json")        # 의상 파일(2.19). 이�
 | `lidL` `lidR` | 0이면 뜬 눈, 1이면 감은 눈. 이미 깔끔하게 움직이므로 그대로 쓴다 |
 | `smile` `puff` `talk` | 0~1: 웃음, 부푼 볼, 입을 벌린 정도 |
 | `mouthForm` | "우"처럼 오므리면 -1, "이"처럼 벌리면 1 |
-| `bodyYaw` `bodyRoll` | 선 자세를 기준으로 어깨가 돌아간 각도와 기울어진 각도. 몸이 어느 쪽으로 돌았는지는 양쪽 어깨의 깊이로 읽으므로, 깊이를 주지 않는 트래커에서는 짐작하지 않고 `bodyYaw`를 0으로 둔다 |
+| `bodyYaw` `bodyRoll` | 선 자세를 기준으로 어깨가 돌아간 각도와 기울어진 각도. 몸이 어느 쪽으로 돌았는지는 양쪽 어깨의 깊이로 읽는다. 깊이를 주지 않는 트래커에서는 어깨너비와 고개로 읽는다(아래 참고) |
 | `bodyX` `bodyY` | 어깨가 서 있던 자리에서 움직인 만큼. 정면을 잡을 때 재어 둔 어깨너비의 100분의 1 단위로, 오른쪽과 아래쪽이 양수. 그때의 너비를 쓰고 매 순간의 너비를 쓰지 않는다. 몸이 돌면 두 어깨 사이가 좁아 보이니, 그 너비로 나누면 가만히 선 몸이 돌수록 옆으로 밀려나기 때문이다 |
 | `handLX` `handLY` | 캐릭터의 왼손이 제 어깨에서 떨어진 거리. 팔 길이 단위로 재서 쭉 뻗은 팔이 1이다. 화면의 오른쪽과 아래쪽이 양수 |
 | `handRX` `handRY` | 오른손도 같다 |
 | `handLRot` `handRRot` | 손이 화면에서 가리키는 방향, 각도. 손가락이 위를 향하면 0, 화면 오른쪽을 가리키면 90 |
-| `gripL` `gripR` | 편 손이 0, 주먹이 1 |
+| `gripL` `gripR` | 편 손이 0, 주먹이 1. 구부러지는 손가락 네 개를 한 숫자로 본 것이고, 엄지는 넣지 않는다 |
+| `thumbL` `indexL` `middleL` `ringL` `pinkyL` | 왼손의 손가락 하나하나. 곧게 펴면 0, 손바닥까지 말면 1. 엄지는 바깥쪽 관절 두 개로 읽으므로, 주먹에서 세운 엄지는 0에 가깝고 손가락 위로 접은 엄지는 1에 가깝다 |
+| `thumbR` `indexR` `middleR` `ringR` `pinkyR` | 오른손도 같다 |
 
 - 왼쪽과 오른쪽은 캐릭터 기준이고, 거울 처리는 신호에 이미 들어 있다.
 - 처음 0.5초 동안 앉은 자세를 정면으로, 선 자세를 카메라와 마주 선 것으로 본다. `Recenter`로 둘 다 다시 잡는다.
@@ -1063,28 +1067,32 @@ $Hero.add_outfit("user://party/outfit.json")        # 의상 파일(2.19). 이�
 - **머무름(`hold`)** 은 고르는 연결이 바뀌기 전에 신호가 문턱이나 구간 경계를 넘은 채 머물러야 하는 초다: `"hold": 0.3`. 다른 동작으로 가는 길에 잠깐 주먹을 거치는 손은 켜지 않고, 잠깐 펴진 주먹은 끄지 않는다. 고르는 연결만 쓸 수 있다.
 - **번갈아(`toggle`)** 는 스위치가 켜질 때마다 상태를 뒤집고, 다음에 켜질 때까지 그대로 둔다. 주먹 한 번에 navy를 입고, 다음 주먹에 벗는다. 손이 화면 밖에 있는 동안에도 유지하고, 이미 주먹을 쥔 채 돌아온 손은 두 번째 누름이 아니다. 스위치만 쓸 수 있다.
 - **함께(`with`)** 에는 스위치 하나나 그 목록을 적는다. 연결은 그것들이 모두 켜져 있을 때만 듣는다. 두 손 제스처라면 `"with": ["armL", "armR"]`이다. 하나라도 꺼져 있거나 그 스위치가 읽는 것이 없으면 연결은 0을 내고, 번갈아는 누름을 세지 않되 놓인 자리는 지킨다. 누름은 문이 열린 채 했을 때만 센다. 손을 이미 쥔 채 팔을 뻗는 것은 누름이 아니다. 다른 연결을 여는 데만 쓰는 스위치는 리그의 어떤 이름도 가리키지 않아도 된다. 스위치가 다른 스위치를 기다려도 되지만, 고리처럼 돌아 자기를 기다리면 안 된다.
+- **손가락**은 `grip` 하나로는 가를 수 없는 제스처를 가른다. 주먹, 손가락으로 가리키기, 브이, 엄지 세우기. 하나하나가 스위치 한두 개면 된다. 접혀 있어야 하는 손가락은 `with`로 걸고, 펴져 있어야 하는 손가락은 뒤집어 읽는다. 위의 `point`가 그렇다. 손가락은 제 손을 따라간다. 손이 화면에서 나가면 함께 놓는다.
+- **고른 값 알리기**: 고르는 연결이 다른 값으로 바뀔 때마다, 캐릭터에 다 반영한 뒤 호스트에 그 이름과 지금 내는 정수를 알린다. 스위치는 1, 다시 0. 번갈아는 놓인 자리, 구간은 그 구간 번호. 그래서 제스처로 캐릭터 밖의 일을 할 수 있다. 효과음을 내거나 장면을 바꾸는 것처럼. 다른 연결을 열기만 하는 스위치도 알리고, 손이 나가는 것처럼 듣기를 멈춘 연결은 0으로 돌아가며 그것도 알린다. 코어에서는 `Follower.Picked` 이벤트다. `woora follow`는 이것들을 몇 초에 왔는지와 함께 `picks`에 적는다. 고르는 연결은 리그에 없는 이름이어도 된다. 그러면 아무것도 움직이지 않고 알리기만 한다. 이름을 잘못 쓴 것과 똑같아 보이므로 `check`는 이것을 경고로 알린다.
+- **깊이 없이 돈 몸.** MediaPipe와 VMC는 깊이를 주지만, 직접 만든 트래커는 주지 않고 어깨의 `Z`를 0으로 둘 수 있다. 그러면 몸이 얼마나 돌았는지는 처음 선 자세의 어깨너비보다 지금 얼마나 좁아졌는지로 읽는다. 옆에서 본 선은 짧아지기 때문이다. 절반 너비면 60°다. 어느 쪽으로 돌았는지는 고개가 돌아간 쪽으로 정하고(`yaw` 5° 이상), 몸이 돌아가 있는 동안은 그대로 둔다. 얼굴을 놓친 동안도 그렇다. 뒤로 물러나 앉아도 어깨는 좁아지므로 5%까지 좁아진 것은 정면으로 본다. 그래서 18°보다 덜 돌면 0으로, 30°는 24°, 40°는 36°, 60°는 58°로 읽는다. 고개는 카메라를 본 채 몸만 돌리면 돈 것으로 보지 않는다.
 - **클립은 계속 재생된다.** 따라 하는 컨트롤은 클립이 그 컨트롤에 준 값을 대신한다. 그 컨트롤이 움직이는 채널과, 같은 채널을 움직이는 다른 컨트롤(대기 클립의 `blink` 등)도 함께 대신한다. 머리카락, 호흡, 팔은 그대로 움직인다. 얼굴이 0.6초 동안 보이지 않으면 모두 클립에 다시 맡긴다. 코어에서는 `skel.Cover(name, share)`가 이 일을 한다.
 - **옆으로 돌아간 얼굴** 은 어느 추적기도 놓친다. 그렇다고 캐릭터가 정면으로 홱 돌아와서는 안 된다. 그래서 35°보다 많이 돌아간 채로 얼굴이 사라지면 0.6초가 아니라 3초 동안 붙잡고, 얼굴이 돌아올 때까지 캐릭터는 있던 자리에 그대로 선다. 마지막 얼굴이 그만큼 돌아가 있었는지는 `Follower.Away`가 알려 준다.
-- **몸은 어디서 오는가.** 추적기가 얼굴과 나란히 보내고, 둘은 따로 오고 간다. VMC는 고개와 같은 `/VMC/Ext/Bone/Pos` 메시지로 실어 보낸다. woora가 `Hips`에서 양쪽 `Hand`까지의 뼈대를 이어 붙이므로, 앱이 이미 보내던 뼈에서 팔이 따라 나온다. `gripL`과 `gripR`은 구부러지는 손가락 네 개에서 읽고, 직각이면 주먹이다. 앱이 빠뜨린 뼈는 가만히 있는 것으로 보므로 `UpperChest`가 없는 모델에도 팔이 있다. 브라우저에서는 `readBody`가 MediaPipe의 PoseLandmarker와 HandLandmarker가 찾은 것을 받는다. 자세만으로 팔이 되고, 손을 더하면 손가락이 된다. 자세 없이 손만으로는 아무것도 되지 않는다. 팔은 어깨에서부터 읽기 때문이다.
+- **몸은 어디서 오는가.** 추적기가 얼굴과 나란히 보내고, 둘은 따로 오고 간다. VMC는 고개와 같은 `/VMC/Ext/Bone/Pos` 메시지로 실어 보낸다. woora가 `Hips`에서 양쪽 `Hand`까지의 뼈대를 이어 붙이므로, 앱이 이미 보내던 뼈에서 팔이 따라 나온다. `gripL`과 `gripR`은 구부러지는 손가락 네 개에서 읽고, 직각이면 주먹이다. 손가락 하나하나는 그 손가락의 `Intermediate` 뼈가 굽은 정도로 읽고 직각이면 다 만 것이다. 엄지는 `ThumbIntermediate`와 `ThumbDistal`이 굽은 정도를 합쳐 120°면 다 만 것이다. 앱이 빠뜨린 뼈는 가만히 있는 것으로 보므로 `UpperChest`가 없는 모델에도 팔이 있고, 보내지 않은 손가락은 펴진 것이다. 브라우저에서는 `readBody`가 MediaPipe의 PoseLandmarker와 HandLandmarker가 찾은 것을 받는다. 자세만으로 팔이 되고, 손을 더하면 손가락이 된다. 자세 없이 손만으로는 아무것도 되지 않는다. 팔은 어깨에서부터 읽기 때문이다. 손가락 하나하나는 미터 단위인 손의 world landmarks에서 관절이 굽은 각도로 읽으므로 손을 어느 쪽으로 돌려도 같게 읽힌다. 손가락은 관절 세 개를 합쳐 240°, 엄지는 두 개를 합쳐 120°면 다 만 것이다. `gripL`과 `gripR`은 전처럼 화면에서 손끝이 손가락 마디에 얼마나 가까운지로 읽으므로, 브라우저에서는 손가락 네 개의 평균과 다를 수 있다.
 - 목소리만 있으면 `talk`와 `mouthForm`만 움직인다.
 - **한 사람의 목소리에 맞추면** 립싱크가 아·이·우·에·오(`a i u e o`)를 구분한다. 모음마다 1초쯤 길게 소리 내게 한다. 먼저 `Learn`을 부르고, `Learned`가 1이 되면 충분하다. `Finish`가 `Voice`를 반환한다. 그 텍스트는 모음의 특징을 나타내는 숫자만 담은 작은 파일(`"wooraVoice": 1`)이고 소리는 들어 있지 않다. 보관했다가 `LipSync.Voice`에 다시 넣는다. 그 사람과 그 마이크에만 맞는다. 비슷하게 들린 모음은 `Voice.Told`가 알려 준다. 맞추지 않으면 둥근지 넓은지만 짐작한다.
-- **테이크**는 트래커가 본 것을 숫자로 적은 파일이다: `{ "wooraTake": 1, "names": ["yaw", "jawOpen", …], "frames": [[0, 1.5, 0.2], [0.033], …] }`. 프레임은 시각으로 시작하고, 시각만 있으면 아무도 없는 것이다. 이름은 `yaw pitch roll x y`, ARKit의 52개 모양, `voice`, `voiceForm`, 몸의 `shoulderL shoulderR elbowL elbowR wristL wristR`에 각각 `X`·`Y`·`Z`를 붙인 것, 그리고 `wristLRot wristRRot gripL gripR handLSeen handRSeen`, 마지막으로 그 프레임에서 트래커가 둘 중 무엇을 잡았는지 말하는 `faceSeen`과 `bodySeen`이다. 뒤의 둘이 없으면 값이 다 있는 프레임은, 테이크가 얼굴의 숫자를 하나라도 적고 있으면 얼굴을 본 것이고, 몸의 숫자를 하나라도 적고 있으면 몸을 본 것이다. `woora follow rig.json --take t.json`으로 재생하므로 카메라 없이 확인할 수 있다.
+- **테이크**는 트래커가 본 것을 숫자로 적은 파일이다: `{ "wooraTake": 1, "names": ["yaw", "jawOpen", …], "frames": [[0, 1.5, 0.2], [0.033], …] }`. 프레임은 시각으로 시작하고, 시각만 있으면 아무도 없는 것이다. 이름은 `yaw pitch roll x y`, ARKit의 52개 모양, `voice`, `voiceForm`, 몸의 `shoulderL shoulderR elbowL elbowR wristL wristR`에 각각 `X`·`Y`·`Z`를 붙인 것, 그리고 `wristLRot wristRRot gripL gripR handLSeen handRSeen`, 손가락 `thumbL indexL middleL ringL pinkyL thumbR indexR middleR ringR pinkyR`, 마지막으로 그 프레임에서 트래커가 둘 중 무엇을 잡았는지 말하는 `faceSeen`과 `bodySeen`이다. 뒤의 둘이 없으면 값이 다 있는 프레임은, 테이크가 얼굴의 숫자를 하나라도 적고 있으면 얼굴을 본 것이고, 몸의 숫자를 하나라도 적고 있으면 몸을 본 것이다. `woora follow rig.json --take t.json`으로 재생하므로 카메라 없이 확인할 수 있다.
 - 몸의 지점은 카메라 화면에서 관절이 선 자리다. `X`와 `Y`는 화면 너비에 대한 비율로 왼쪽과 위가 0이고, `Z`는 같은 단위로 카메라 쪽이 양수다.
 
-**Unity**: 프리팹에 `SkelFollower`를 붙이고 `follow.json`을 넣는다. 소스가 `Vmc`면 VMC 프로토콜로 이 컴퓨터의 39539번 포트에 보내는 트래킹 앱의 데이터를 수신한다. 다른 트래커는 `Face`를 채워 `See(face, 초)`를 부르거나, `Face`와 `Body`를 채워 `See(face, body, 초)`를 부른다. 트래커가 놓친 프레임에서는 둘 중 어느 쪽이든 null이어도 된다. `otherWay`(좌우 뒤집기)와 `strength`(배율)는 파일의 값에 더해진다. 옆에 `SkelVoice`를 붙이면 마이크 소리로 입을 움직이고, 다른 소리는 `Hear`로 넣는다. 목소리에 맞추려면 `Learn(0)`부터 `Learn(4)`까지 부른 뒤 `FinishLearning`을 부른다. 보관한 목소리는 `voice` 필드나 `UseVoice(text)`에 넣는다.
+**Unity**: 프리팹에 `SkelFollower`를 붙이고 `follow.json`을 넣는다. 소스가 `Vmc`면 VMC 프로토콜로 이 컴퓨터의 39539번 포트에 보내는 트래킹 앱의 데이터를 수신한다. 다른 트래커는 `Face`를 채워 `See(face, 초)`를 부르거나, `Face`와 `Body`를 채워 `See(face, body, 초)`를 부른다. 트래커가 놓친 프레임에서는 둘 중 어느 쪽이든 null이어도 된다. `otherWay`(좌우 뒤집기)와 `strength`(배율)는 파일의 값에 더해진다. 고르는 연결은 이름과 값을 `onPick`으로 알리며, Inspector에서 연결할 수 있고 C# 이벤트 `Picked`도 있다. 옆에 `SkelVoice`를 붙이면 마이크 소리로 입을 움직이고, 다른 소리는 `Hear`로 넣는다. 목소리에 맞추려면 `Learn(0)`부터 `Learn(4)`까지 부른 뒤 `FinishLearning`을 부른다. 보관한 목소리는 `voice` 필드나 `UseVoice(text)`에 넣는다.
 
 **Godot**:
 
 ```gdscript
 $Hero.follow("res://hero/follow.json")              # 39539번 포트에서 VMC를 수신한다. 둘째 인수로 포트를 바꾸고, 0이면 수신하지 않는다. 실패하면 false
 $Hero.see({ "yaw": 12.0, "shoulderLX": 0.6 }, delta) # 직접 만든 트래커. 얼굴과 몸을 각자의 이름으로 한 사전에 담는다. 아무도 없으면 {}
+$Hero.picked.connect(func(name, value): if name == "outfit": $Ding.play())   # 고르는 연결이 다른 값으로 바뀌었다
 $Hero.hear(capture.get_buffer(n), AudioServer.get_mix_rate())   # 립싱크. AudioEffectCapture에서 받는다
 $Hero.learn_vowel("a")                               # 이어서 i, u, e, o. hear로 소리를 넣으며 learned()가 1이 될 때까지
 var mine = $Hero.finish_voice()                     # 목소리를 텍스트로 받는다. 다음에는 use_voice(mine)
 $Hero.recenter(); $Hero.unfollow()                  # following(), follow_mirror(on), follow_strength(value)도 있다
 ```
 
-**브라우저**: `import { Follower, read } from './vtuber.js'`. `web/demo/face.html`이 MediaPipe로 쓰는 예다. 이 `Follower`에는 `learn`, `learned`, `finishVoice`, `useVoice`가 있다. `?stream`을 붙이면 패널이 없고 배경이 투명하다. `?model=mine.woora`를 붙이면 예제 캐릭터 대신, 그리고 이 브라우저가 가지고 있던 것 대신 이 서버에 있는 모델을 연다. 그래서 같은 망의 휴대폰이나 다른 기기는 제 파일이 없어도 된다. 다른 서버의 주소는 거부한다.
+**브라우저**: `import { Follower, read } from './vtuber.js'`. `web/demo/face.html`이 MediaPipe로 쓰는 예다. 이 `Follower`에는 `learn`, `learned`, `finishVoice`, `useVoice`가 있고, 고르는 연결이 바뀌면 `step`이 `onpick(name, value)`를 부른다. `?stream`을 붙이면 패널이 없고 배경이 투명하다. `?model=mine.woora`를 붙이면 예제 캐릭터 대신, 그리고 이 브라우저가 가지고 있던 것 대신 이 서버에 있는 모델을 연다. 그래서 같은 망의 휴대폰이나 다른 기기는 제 파일이 없어도 된다. 다른 서버의 주소는 거부한다.
 
 **OBS 방송**(28 이상)에는 서버도 플러그인도 필요 없다. 카메라를 쓰는 페이지는 평소 쓰는 브라우저에 두고, OBS에는 투명한 배경에 캐릭터만 그리는 `web/demo/obs.html`을 띄운다. 둘 사이는 `obs.js`가 같은 컴퓨터의 OBS에 들어 있는 WebSocket 서버로 잇는다.
 
@@ -1100,8 +1108,11 @@ const source = await obs.place({ name: 'hero', url, shape: 1.3 })  // 현재 방
 const sender = new Sender({ gesture: '' }); sender.obs = obs       // 카메라가 있는 페이지
 await sender.give(source, await readModel(text))                   // .woora 파일. readModel은 './model.js'에 있다. OBS에 그려지면 true
 sender.send(values, dt, voice); sender.set({ gesture: 'wave' }); sender.recenter()   // recenter는 follower의 것과 함께 부른다
+follower.onpick = (name, value) => sender.pick(name, value)        // 제스처를 OBS와, OBS에 귀 기울이는 프로그램에 알린다
 const link = receive({ follower, onstate, onmodel })               // OBS 안의 페이지. 예는 web/demo/obs.html. link.shows(id)로 지금 그린 모델을 알린다
 ```
+
+**OBS에서 제스처 쓰기.** 연결되어 있는 동안 `face.html`은 고르는 연결이 바뀔 때마다 OBS에 두 가지로 알린다. OBS의 WebSocket 서버에 연결된 모든 프로그램이 `{ "woora": "pick", "name": "outfit", "value": 1 }`인 `CustomEvent`를 받는다. 그리고 Advanced Scene Switcher 플러그인이 깔려 있으면 `woora outfit 1`이라는 메시지를 받는다. 조건 *Websocket*으로 그 메시지를 기다리는 매크로가 장면을 바꾸거나, 소스를 보이거나, 소리를 낼 수 있다. 플러그인이 없으면 메시지는 아무 데도 가지 않고, 다른 것은 바뀌지 않는다.
 
 `woora.js`의 `load(canvas, { model })`도 이 파일을 그린다. 방송하는 사람의 움직임은 숫자로만 보내고, 영상이나 소리는 보내지 않는다. 다만 그 OBS의 모든 브라우저 소스가 이 숫자를 받는다. 모델은 암호화해서 보내고 암호화 키는 캐릭터 소스의 주소에만 있으므로, 다른 소스는 읽을 수 없다. 그 컴퓨터의 OBS를 열 수 있는 사람은 읽을 수 있다. 모델은 컴퓨터 밖으로 나가지 않고 브라우저와 OBS에만 저장된다. 모델을 보내는 1초 남짓 동안 소스의 왼쪽 위 구석에 지금 그린 모델을 알리는 작은 점들이 보인다. 비밀번호로 OBS 전체를 조작할 수 있으므로, `face.html`은 사용자가 고를 때만 브라우저에 저장한다. OBS는 서명되지 않은 인증서를 쓰는 페이지를 열지 않는다. 직접 빌드한 것을 한 컴퓨터에서 써 보려면 `http://localhost:8080`으로 여는 `python3 web/serve.py --only-here`를 쓴다.
 
@@ -1126,7 +1137,7 @@ const link = receive({ follower, onstate, onmodel })               // OBS 안의
 | `woora shake rig.json` | 캐릭터를 통째로 움직여 보고 머리카락의 반응을 숫자와 그림으로 낸다 |
 | `woora video rig.json --clip idle -o idle.mp4` | 영상(`.mp4`, 투명한 `.webm`, `.gif`)을 만든다. `-o 폴더/`면 투명 PNG 시퀀스를 만든다. `--show`로 `view`와 같은 표시를 겹쳐 그린다 |
 | `woora looks rig.json` | 그룹마다 모든 의상과 표정을 한 장에 그린다 |
-| `woora follow rig.json --take t.json` | 페이스 트래커가 본 것을 캐릭터에 재생해 그림이나 영상으로 낸다(버튜버 모듈 참고). 연결 파일은 `--map`으로 주고, 없으면 리그 옆의 `follow.json`을 쓴다. `--clip`으로 클립을 함께 재생한다. `woora check rig.json --map follow.json`은 연결 파일을 리그와 맞춰 본다 |
+| `woora follow rig.json --take t.json` | 페이스 트래커가 본 것을 캐릭터에 재생해 그림이나 영상으로 낸다(버튜버 모듈 참고). 연결 파일은 `--map`으로 주고, 없으면 리그 옆의 `follow.json`을 쓴다. `--clip`으로 클립을 함께 재생한다. 컨트롤이 얼마나 움직였는지, 스킨을 얼마나 입었는지, 그리고 `picks`에 고르는 연결이 언제 다른 값으로 바뀌었는지를 알려 준다. `woora check rig.json --map follow.json`은 연결 파일을 리그와 맞춰 본다 |
 | `woora ask rig.json` | 이 컴퓨터에 화면을 띄운다. 사람이 캐릭터를 재생해 보고, 자리를 표시하고, 어떻게 바뀌면 좋을지 적는다(아래) |
 | `woora notes rig.json` | 아직 답하지 않은 지시를 보여 준다. `--done 2 --say "바꾼 것"`으로 답한다(아래) |
 | `woora atlas rig.json` | 레이어를 아틀라스로 묶는다. `woora atlas outfit.json`은 의상 파일(2.19)을 묶는다 |

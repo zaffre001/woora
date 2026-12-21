@@ -24,12 +24,18 @@ namespace Woora.Godot
             ("rig", VT.String, 13, "*.json", true), ("atlas", VT.String, 13, "*.json", true), ("clip", VT.String, 0, "", true), ("outfits", VT.Dictionary, 0, "", true), ("faces", VT.Dictionary, 0, "", true),
             ("speed", VT.Float, 0, "", true), ("inertia", VT.Float, 0, "", true), ("feel_turning", VT.Bool, 0, "", true), ("physics", VT.Int, 2, "Run,Hold,Off", false)
         };
-        public static readonly (string name, (string name, VT type)[] args)[] Signals =
+        public static readonly (string name, (string name, VT type)[] args)[] Signals = AllSignals();
+        static (string name, (string name, VT type)[] args)[] AllSignals()
         {
-            ("clip_event", new[] { ("name", VT.String), ("value", VT.Nil), ("clip", VT.String), ("lane", VT.Int) }), ("clip_ended", new[] { ("clip", VT.String), ("lane", VT.Int) })
-        };
+            var all = new List<(string name, (string name, VT type)[] args)>
+            {
+                ("clip_event", new[] { ("name", VT.String), ("value", VT.Nil), ("clip", VT.String), ("lane", VT.Int) }), ("clip_ended", new[] { ("clip", VT.String), ("lane", VT.Int) })
+            };
+            MoreSignals(all); return all.ToArray();
+        }
 
         static partial void More(List<Method> all); // extra methods, from a file that a build may leave out
+        static partial void MoreSignals(List<(string name, (string name, VT type)[] args)> all); // and extra signals
         partial void Before(float seconds); // the figure is about to be updated by that many seconds, which are not times speed
         partial void Leave(); // the node goes away
 

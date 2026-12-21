@@ -1028,6 +1028,8 @@ $Hero.add_outfit("user://party/outfit.json")        # 衣装ファイル(2.19)�
     "outfit": { "from": "gripL", "above": 0.7, "below": 0.4, "hold": 0.3, "toggle": true,
                 "wear": ["white", "navy"], "with": ["armOut"] },        // 腕を伸ばしたまま拳を0.3秒握ると衣装が切り替わり、そのまま残る
     "raised": { "from": "-handLY", "above": 0.5, "below": 0.3 },        // 反転して読む: handLYが下がる側、手を上げるとオン
+    "fistL":  { "from": "middleL", "above": 0.7, "below": 0.4 },        // 指は1本ずつが信号である
+    "point":  { "from": "-indexL", "above": -0.3, "below": -0.5, "with": "fistL" },   // 中指を曲げたまま人差し指を伸ばす
     "purse":  { "from": "smile", "range": [0.5, 0.85], "to": [1, 0], "with": "smileMouth" },   // そのスイッチがオフの間、またはそれが読むものがない間は 0
     "talk":   "talk"                                                    // 信号をそのまま使う
   }
@@ -1043,12 +1045,14 @@ $Hero.add_outfit("user://party/outfit.json")        # 衣装ファイル(2.19)�
 | `lidL` `lidR` | 0で開き、1で閉じる。すでに整った動きなので、そのまま使う |
 | `smile` `puff` `talk` | 0から1: 笑顔、ふくらませた頬、口の開き具合 |
 | `mouthForm` | -1は「ウ」のように丸く、1は「イ」のように横に広い |
-| `bodyYaw` `bodyRoll` | その人の立ち方を基準に、両肩が回った角度と傾いた角度(度)。体がどちら向きかは両肩の奥行きから読むので、奥行きを渡さないトラッカーでは推測せずに`bodyYaw`を0のままにする |
+| `bodyYaw` `bodyRoll` | その人の立ち方を基準に、両肩が回った角度と傾いた角度(度)。体がどちら向きかは両肩の奥行きから読む。奥行きを渡さないトラッカーでは肩幅と頭から読む(下を参照) |
 | `bodyX` `bodyY` | 両肩が元の位置からどこへ動いたか: 正面を決めるときに測った肩幅の100分の1を単位として、右へ、下へ。その時の幅ではなくこの幅を使う。体が回ると両肩の間は狭く見えるので、その幅で割ると、立ち止まったままの体が回るほど横へずれてしまうからである |
 | `handLX` `handLY` | キャラクターの左手を、その肩から見た位置。腕の長さを単位とし、伸ばしきった腕が1。画面の右へ、下へ |
 | `handRX` `handRY` | 右手についても同じ |
 | `handLRot` `handRRot` | 手が画面で向いている方向(度): 指が上を向いていれば0、画面の右を指していれば90 |
-| `gripL` `gripR` | 0で開いた手、1で握りこぶし |
+| `gripL` `gripR` | 0で開いた手、1で握りこぶし。曲がる4本の指を1つの数にしたもので、親指は入らない |
+| `thumbL` `indexL` `middleL` `ringL` `pinkyL` | 左手の指1本ずつ。まっすぐで0、手のひらまで曲げて1。親指は外側の2つの関節で読むので、握りこぶしから立てた親指は0に近く、指の上に折った親指は1に近い |
+| `thumbR` `indexR` `middleR` `ringR` `pinkyR` | 右手も同じ |
 
 - 左右はキャラクター自身のもので、鏡像はすでに信号に反映されている。
 - 最初の0.5秒間の座り方をまっすぐ前を見ている状態とみなし、立ち方をカメラに正対している状態とみなす。`Recenter`で両方を設定し直す。
@@ -1061,28 +1065,32 @@ $Hero.add_outfit("user://party/outfit.json")        # 衣装ファイル(2.19)�
 - **保持(`hold`)** は、選ぶリンクが切り替わる前に、信号がしきい値や区間の境目を越えたままとどまるべき秒数である: `"hold": 0.3`。別の動作へ向かう途中で一瞬拳を通る手はオンにせず、一瞬開いた拳はオフにしない。選ぶリンクだけが使える。
 - **交互(`toggle`)** は、スイッチがオンになるたびに状態を切り替え、次にオンになるまでそのままにする。拳1回でnavyを着て、次の拳で脱ぐ。手が画面の外にある間も保ち、すでに拳を握ったまま戻ってきた手は2回目の押下ではない。スイッチだけが使える。
 - **一緒に(`with`)** には、スイッチ1つかそのリストを書く。リンクはそれらがすべてオンの間だけ聞く。両手の仕草なら`"with": ["armL", "armR"]`である。1つでもオフの間、またはそのスイッチが読むものがない間、リンクは0を返し、交互は押下を数えないが置かれた状態は保つ。押下は門が開いた状態で行ったときだけ数える。すでに手を握ったまま腕を伸ばすのは押下ではない。他のリンクを開くだけのスイッチは、リグのどの名前も指さなくてよい。スイッチが別のスイッチを待ってもよいが、輪になって自分を待ってはいけない。
+- **指**は、`grip`1つでは分けられないジェスチャーを分ける。握りこぶし、指さし、ピース、サムズアップ。どれもスイッチ1つか2つでできる。曲がっているべき指は`with`で掛け、伸びているべき指は反転して読む。上の`point`がそうである。指は自分の手についていく。手が画面から出ると、一緒に手放す。
+- **選んだ値を知らせる**: 選ぶリンクが別の値になるたびに、キャラクターにすべて反映してから、その名前と今出している整数をホストに知らせる。スイッチは1、また0。交互は置かれた位置、段階はその帯の番号。これでジェスチャーがキャラクターの外のことをできる。効果音を鳴らす、シーンを切り替えるなど。ほかのリンクを開くだけのスイッチも知らせ、手が出ていくなどして聞くのをやめたリンクは0に戻り、それも知らせる。コアでは`Follower.Picked`イベントである。`woora follow`はこれらを、何秒に来たかと一緒に`picks`に書く。選ぶリンクはリグにない名前でもよい。そのときは何も動かさず、知らせるだけである。名前の書き間違いと同じに見えるので、`check`はこれを警告として知らせる。
+- **奥行きなしで回った体。** MediaPipeとVMCは奥行きを渡すが、自前のトラッカーは渡さず、肩の`Z`を0のままにすることがある。そのとき体がどれだけ回ったかは、最初に立った姿勢の肩幅より今どれだけ狭いかから読む。横から見た線は短くなるからだ。半分の幅なら60°である。どちら向きかは頭が向いた側で決め(`yaw`が5°以上)、体が回っている間はそのまま保つ。顔を見失っている間もそうである。後ろに下がって座っても肩は狭くなるので、5%狭くなるまでは正面とみなす。そのため18°より小さく回ると0、30°は24°、40°は36°、60°は58°と読む。頭をカメラに向けたまま体だけを回すと、回ったとは見ない。
 - **クリップは再生され続ける。** 追従するコントロールは、クリップがそのコントロールに対して行うことに取って代わる。それが駆動するチャンネルや、それらを駆動する他のコントロール(アイドルクリップの`blink`など)も同様である。髪、呼吸、腕は動き続ける。顔が0.6秒間ないと、すべてがクリップに戻る。コアではこれが`skel.Cover(name, share)`である。
 - **横を向いた顔**は、どのトラッカーも見失う。だからといってキャラクターが正面へ急に戻ってはいけない。そこで35°より大きく回ったまま顔が消えたときは、0.6秒ではなく3秒のあいだ保ち、顔が戻るまでキャラクターはいた場所にそのまま立つ。最後の顔がそれだけ回っていたかは`Follower.Away`が知らせる。
-- **体はどこから来るか。** トラッカーが顔と並べて送り、2つは別々に来ては去る。VMCは頭と同じ`/VMC/Ext/Bone/Pos`メッセージに載せて送る。wooraが`Hips`から左右の`Hand`までの連なりを組み立てるので、アプリがすでに送っていたボーンから腕が出てくる。`gripL`と`gripR`は曲がる4本の指から読み、直角なら握りこぶしである。アプリが送らなかったボーンは動いていないものとみなすので、`UpperChest`のないモデルにも腕がある。ブラウザーでは`readBody`が、MediaPipeのPoseLandmarkerとHandLandmarkerが見つけたものを受け取る。姿勢だけで腕になり、手を加えると指になる。姿勢なしで手だけでは何にもならない。腕は肩から読むからだ。
+- **体はどこから来るか。** トラッカーが顔と並べて送り、2つは別々に来ては去る。VMCは頭と同じ`/VMC/Ext/Bone/Pos`メッセージに載せて送る。wooraが`Hips`から左右の`Hand`までの連なりを組み立てるので、アプリがすでに送っていたボーンから腕が出てくる。`gripL`と`gripR`は曲がる4本の指から読み、直角なら握りこぶしである。指1本ずつは、その指の`Intermediate`ボーンの曲がりから読み、直角なら曲げきったものである。親指は`ThumbIntermediate`と`ThumbDistal`の曲がりを合わせ、120°で曲げきったものである。アプリが送らなかったボーンは動いていないものとみなすので、`UpperChest`のないモデルにも腕があり、送られなかった指はまっすぐである。ブラウザーでは`readBody`が、MediaPipeのPoseLandmarkerとHandLandmarkerが見つけたものを受け取る。姿勢だけで腕になり、手を加えると指になる。姿勢なしで手だけでは何にもならない。腕は肩から読むからだ。指1本ずつは、メートル単位である手のworld landmarksで関節が曲がった角度から読むので、手をどちらに向けても同じに読める。指は3つの関節を合わせて240°、親指は2つを合わせて120°で曲げきったものである。`gripL`と`gripR`は以前と同じく画面上で指先が指の付け根にどれだけ近いかから読むので、ブラウザーでは4本の指の平均と違うことがある。
 - 声だけなら`talk`と`mouthForm`が動く。
 - **1人の声に合わせて較正する**と、リップシンクは母音*ア、イ、ウ、エ、オ*(`a i u e o`)を聞き分ける。その人にそれぞれを1秒ほど伸ばして発音してもらう。各母音の前に`Learn`を呼び、`Learned`が十分になったことを知らせ、`Finish`が`Voice`を返す。そのテキストは母音についての数値を収めた小さなファイル(`"wooraVoice": 1`)で、音は入っていない。保存しておき、`LipSync.Voice`として渡し直す。その人とそのマイクに対して有効である。`Voice.Told`はどの母音が似て聞こえたかを知らせる。較正なしでは、リップシンクは丸いか横に広いかを推測で区別するだけである。
-- **テイク**は、トラッカーが見たものを数値にしたものである: `{ "wooraTake": 1, "names": ["yaw", "jawOpen", …], "frames": [[0, 1.5, 0.2], [0.033], …] }`。フレームはその時刻から始まり、ほかに何もないフレームは顔がないことを表す。名前は`yaw pitch roll x y`、ARKitの52個のシェイプ、`voice`、`voiceForm`、体の`shoulderL shoulderR elbowL elbowR wristL wristR`にそれぞれ`X`・`Y`・`Z`を付けたもの、続いて`wristLRot wristRRot gripL gripR handLSeen handRSeen`、最後にそのフレームでトラッカーが2つのうちどちらを捉えていたかを示す`faceSeen`と`bodySeen`である。後ろの2つがない場合、値がすべて入ったフレームは、テイクが顔の数値を1つでも挙げていれば顔を見たことを、体の数値を1つでも挙げていれば体を見たことを表す。`woora follow rig.json --take t.json`がそれをキャラクターで再生するので、カメラなしで確認できる。
+- **テイク**は、トラッカーが見たものを数値にしたものである: `{ "wooraTake": 1, "names": ["yaw", "jawOpen", …], "frames": [[0, 1.5, 0.2], [0.033], …] }`。フレームはその時刻から始まり、ほかに何もないフレームは顔がないことを表す。名前は`yaw pitch roll x y`、ARKitの52個のシェイプ、`voice`、`voiceForm`、体の`shoulderL shoulderR elbowL elbowR wristL wristR`にそれぞれ`X`・`Y`・`Z`を付けたもの、続いて`wristLRot wristRRot gripL gripR handLSeen handRSeen`、指の`thumbL indexL middleL ringL pinkyL thumbR indexR middleR ringR pinkyR`、最後にそのフレームでトラッカーが2つのうちどちらを捉えていたかを示す`faceSeen`と`bodySeen`である。後ろの2つがない場合、値がすべて入ったフレームは、テイクが顔の数値を1つでも挙げていれば顔を見たことを、体の数値を1つでも挙げていれば体を見たことを表す。`woora follow rig.json --take t.json`がそれをキャラクターで再生するので、カメラなしで確認できる。
 - 体のスポットは、関節がカメラの絵のどこにあるかである: `X`と`Y`は絵の幅に対する割合で、左端と上端が0、`Z`は同じ単位でカメラに近づく向きを正とする。
 
-**Unity**: プレハブに`SkelFollower`を追加し、`follow.json`を渡す。ソースが`Vmc`なら、このコンピューターのポート39539へVMCプロトコルで送信するトラッキングアプリからデータを受け取る。別のトラッカーでは、`Face`を埋めて`See(face, seconds)`を呼ぶか、`Face`と`Body`を埋めて`See(face, body, seconds)`を呼ぶ。トラッカーが見失ったフレームでは、どちらもnullでよい。`otherWay`と`strength`は、ファイルの内容の上に掛かる。その横の`SkelVoice`はマイクで口を動かす。別の音は`Hear`で渡す。較正するには`Learn(0)`から`Learn(4)`を呼び、その後`FinishLearning`を呼ぶ。保存した声はそのフィールド`voice`に入れるか、`UseVoice(text)`に渡す。
+**Unity**: プレハブに`SkelFollower`を追加し、`follow.json`を渡す。ソースが`Vmc`なら、このコンピューターのポート39539へVMCプロトコルで送信するトラッキングアプリからデータを受け取る。別のトラッカーでは、`Face`を埋めて`See(face, seconds)`を呼ぶか、`Face`と`Body`を埋めて`See(face, body, seconds)`を呼ぶ。トラッカーが見失ったフレームでは、どちらもnullでよい。`otherWay`と`strength`は、ファイルの内容の上に掛かる。選ぶリンクは名前と値を`onPick`で知らせ、Inspectorでつなげる。C#イベント`Picked`もある。その横の`SkelVoice`はマイクで口を動かす。別の音は`Hear`で渡す。較正するには`Learn(0)`から`Learn(4)`を呼び、その後`FinishLearning`を呼ぶ。保存した声はそのフィールド`voice`に入れるか、`UseVoice(text)`に渡す。
 
 **Godot**:
 
 ```gdscript
 $Hero.follow("res://hero/follow.json")              # ポート 39539 で VMC を受信する。第 2 引数で別のポートを指定、0 は受信なし。失敗すると false を返す
 $Hero.see({ "yaw": 12.0, "shoulderLX": 0.6 }, delta) # 自前のトラッカー。顔と体をそれぞれの名前で1つの辞書に入れる。誰もいないときは {}
+$Hero.picked.connect(func(name, value): if name == "outfit": $Ding.play())   # 選ぶリンクが別の値になった
 $Hero.hear(capture.get_buffer(n), AudioServer.get_mix_rate())   # リップシンク。AudioEffectCapture から
 $Hero.learn_vowel("a")                               # 続いて i、u、e、o。hear に音を渡しながら、それぞれ learned() が 1 になるまで
 var mine = $Hero.finish_voice()                     # テキストにした声。次回の use_voice(mine) 用
 $Hero.recenter(); $Hero.unfollow()                  # following()、follow_mirror(on)、follow_strength(value) もある
 ```
 
-**ブラウザー**: `import { Follower, read } from './vtuber.js'`。`web/demo/face.html`がMediaPipeと組み合わせた例を示す。そこの`Follower`は`learn`、`learned`、`finishVoice`、`useVoice`を持つ。`?stream`を付けると、ページはパネルなし、背景透明になる。`?model=mine.woora`を付けると、デモのキャラクターの代わりに、またこのブラウザーが持っていたものの代わりに、このサーバーにあるモデルを開く。だから同じネットワークのスマートフォンや他の機器は自分のファイルがなくてよい。他のサーバーのアドレスは拒む。
+**ブラウザー**: `import { Follower, read } from './vtuber.js'`。`web/demo/face.html`がMediaPipeと組み合わせた例を示す。そこの`Follower`は`learn`、`learned`、`finishVoice`、`useVoice`を持ち、選ぶリンクが変わると`step`が`onpick(name, value)`を呼ぶ。`?stream`を付けると、ページはパネルなし、背景透明になる。`?model=mine.woora`を付けると、デモのキャラクターの代わりに、またこのブラウザーが持っていたものの代わりに、このサーバーにあるモデルを開く。だから同じネットワークのスマートフォンや他の機器は自分のファイルがなくてよい。他のサーバーのアドレスは拒む。
 
 **OBSでの配信**(28以降)にはサーバーもプラグインも要らない。カメラのあるページは通常のブラウザーに置いたままにし、OBSは`web/demo/obs.html`、つまり透明なページにキャラクターだけを載せたものを表示する。両者の間では、`obs.js`が同じコンピューター上のOBS内蔵のWebSocketサーバーを使う。
 
@@ -1098,8 +1106,11 @@ const source = await obs.place({ name: 'hero', url, shape: 1.3 })  // ライブ�
 const sender = new Sender({ gesture: '' }); sender.obs = obs       // カメラのあるページ
 await sender.give(source, await readModel(text))                   // .woora ファイル。readModel は './model.js' から。OBS に描かれたら true
 sender.send(values, dt, voice); sender.set({ gesture: 'wave' }); sender.recenter()   // フォロワーと一緒に recenter する
+follower.onpick = (name, value) => sender.pick(name, value)        // ジェスチャーを OBS と、OBS を聞いているプログラムに知らせる
 const link = receive({ follower, onstate, onmodel })               // OBS 内のページ: web/demo/obs.html がその例。link.shows(id) はどのモデルが描かれているかを返す
 ```
+
+**OBSでジェスチャーを使う。** 接続している間、`face.html`は選ぶリンクが変わるたびに2つの方法でOBSに知らせる。OBSのWebSocketサーバーにつながったすべてのプログラムが、`{ "woora": "pick", "name": "outfit", "value": 1 }`という`CustomEvent`を受け取る。そしてAdvanced Scene Switcherプラグインが入っていれば、`woora outfit 1`というメッセージを受け取る。条件*Websocket*でそのメッセージを待つマクロが、シーンを切り替え、ソースを表示し、音を鳴らせる。プラグインがなければメッセージはどこにも届かず、ほかは何も変わらない。
 
 `woora.js`の`load(canvas, { model })`もこのようなファイルを描く。本人については数値だけが送られ、絵や音は決して送られないが、そのOBSのすべてのブラウザーソースがそれを受け取る。モデルは、専用のソースのアドレスに入った鍵で暗号化して送られるので、他のソースには読めない。そのコンピューターでOBSを開ける人には読める。モデルはコンピューター内、つまりブラウザーとOBSの中にとどまる。モデルを送っている約1秒の間、ソースの左上隅の小さな点が、どのモデルが描かれているかを示す。パスワードはOBSを完全に操作できるようにするものである。`face.html`は、求められた場合にだけそれをブラウザーに保存する。OBSは誰も署名していない証明書のページを読み込まないので、自分のビルドを1台のコンピューターで試すには`python3 web/serve.py --only-here`を使う。これは`http://localhost:8080`で配信する。
 
@@ -1122,7 +1133,7 @@ const link = receive({ follower, onstate, onmodel })               // OBS 内の
 | `woora shake rig.json` | キャラクター全体を動かし、髪の反応を数値と絵で示す |
 | `woora video rig.json --clip idle -o idle.mp4` | 動画(`.mp4`、透過付きの`.webm`、`.gif`)を作る。`-o folder/`なら透過PNGの連番を作る。`--show`は`view`と同じオーバーレイを描く |
 | `woora looks rig.json` | すべての衣装と、各グループのすべての表情を1枚の絵に描く |
-| `woora follow rig.json --take t.json` | フェイストラッカーが見たものをキャラクターで再生し、絵または動画にする(VTuberモジュールを参照)。`--map`でfollowファイルを指定する。なければリグの横の`follow.json`を使う。`--clip`はクリップを一緒に再生する。`woora check rig.json --map follow.json`はこのファイルをリグと照らして検査する |
+| `woora follow rig.json --take t.json` | フェイストラッカーが見たものをキャラクターで再生し、絵または動画にする(VTuberモジュールを参照)。`--map`でfollowファイルを指定する。なければリグの横の`follow.json`を使う。`--clip`はクリップを一緒に再生する。各コントロールがどこまで動いたか、各スキンをどれだけ着たか、そして`picks`に選ぶリンクがいつ別の値になったかを知らせる。`woora check rig.json --map follow.json`はこのファイルをリグと照らして検査する |
 | `woora ask rig.json` | このコンピューター上にページを開く。人がそこでキャラクターを動かし、場所に印を付け、何を変えるべきかを書く(後述) |
 | `woora notes rig.json` | まだ開いているメモを列挙する。`--done 2 --say "what changed"`で1つに答える(後述) |
 | `woora atlas rig.json` | レイヤーをアトラスに詰める。`woora atlas outfit.json`は衣装ファイル(2.19)に対して同じことをする |

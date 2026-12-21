@@ -7,7 +7,7 @@ namespace Woora.Vtuber
     /// <summary>
     /// One picture of a body in numbers, beside the Face of the same moment. Left and right are the person's own, as in Face.
     /// A spot is where a joint is in the camera's picture: X and Y are a share of its width, 0 at the left and at the top, and Z is the same measure toward the camera, negative away from it.
-    /// A tracker that has no depth leaves Z at 0; then the body cannot be told which way it is turned, and bodyYaw stays 0.
+    /// A tracker that has no depth leaves Z at 0; then how far the body is turned is read from how narrow the shoulders have become, and which way from the face.
     /// </summary>
     public sealed class Body
     {
@@ -16,11 +16,15 @@ namespace Woora.Vtuber
         /// <summary>Whether each hand is in the picture. An arm whose hand is gone is let go of on its own, so the other one goes on following.</summary>
         public bool HandL, HandR;
         /// <summary>Which way each hand points in the picture, in degrees: 0 with the fingers up, 90 pointing to the right of the picture, so clockwise is positive, as roll is for a head.
-        /// And how far its fingers are curled, 0 an open hand to 1 a fist. Both mean nothing while that hand is not seen.</summary>
+        /// And how far its fingers are curled, 0 an open hand to 1 a fist: the four that curl, with the thumb left out. Both mean nothing while that hand is not seen.</summary>
         public float WristLRot, WristRRot, GripL, GripR;
+        /// <summary>How far each finger of a hand is curled, in the order of FingerNames, thumb first: 0 straight to 1 curled into the palm. A tracker that sees no fingers leaves them at 0.</summary>
+        public readonly float[] FingersL = new float[Fingers], FingersR = new float[Fingers];
 
         public const int ShoulderL = 0, ShoulderR = 1, ElbowL = 2, ElbowR = 3, WristL = 4, WristR = 5, Spots = 6;
         public static readonly string[] SpotNames = { "shoulderL", "shoulderR", "elbowL", "elbowR", "wristL", "wristR" };
+        public const int Thumb = 0, Index = 1, Middle = 2, Ring = 3, Pinky = 4, Fingers = 5;
+        public static readonly string[] FingerNames = { "thumb", "index", "middle", "ring", "pinky" };
         readonly float[] p = new float[3 * Spots];
 
         public float X(int spot) => p[3 * spot];
@@ -37,6 +41,7 @@ namespace Woora.Vtuber
             var a = new List<string>();
             foreach (var s in SpotNames) { a.Add(s + "X"); a.Add(s + "Y"); a.Add(s + "Z"); }
             a.Add("wristLRot"); a.Add("wristRRot"); a.Add("gripL"); a.Add("gripR"); a.Add("handLSeen"); a.Add("handRSeen");
+            foreach (var f in FingerNames) a.Add(f + "L"); foreach (var f in FingerNames) a.Add(f + "R");   // last, so that a take written before them still reads
             return a.ToArray();
         }
         static readonly Dictionary<string, int> places = Places();
@@ -57,7 +62,8 @@ namespace Woora.Vtuber
                 case 2: GripL = value; return true;
                 case 3: GripR = value; return true;
                 case 4: HandL = value != 0; return true;
-                default: HandR = value != 0; return true;
+                case 5: HandR = value != 0; return true;
+                default: int k = i - 3 * Spots - 6; (k < Fingers ? FingersL : FingersR)[k % Fingers] = value; return true;
             }
         }
         public float Get(string name)
@@ -71,7 +77,8 @@ namespace Woora.Vtuber
                 case 2: return GripL;
                 case 3: return GripR;
                 case 4: return HandL ? 1 : 0;
-                default: return HandR ? 1 : 0;
+                case 5: return HandR ? 1 : 0;
+                default: int k = i - 3 * Spots - 6; return (k < Fingers ? FingersL : FingersR)[k % Fingers];
             }
         }
 

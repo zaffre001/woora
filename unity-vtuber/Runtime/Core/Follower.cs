@@ -63,8 +63,11 @@ namespace Woora.Vtuber
         const int Yaw = 0, Pitch = 1, Roll = 2, X = 3, Y = 4, LookX = 5, LookY = 6, Brow = 7, BrowL = 8, BrowR = 9, Jaw = 10, Smile = 11, Wide = 12, Round = 13, Puff = 14, Kept = 15;
         static readonly (double calm, double quick)[] feel = { (1.2, 0.04), (1.2, 0.04), (1.2, 0.04), (1, 0.1), (1, 0.1), (2, 2), (2, 2), (2, 2), (2, 2), (2, 2), (6, 2), (2, 2), (4, 2), (4, 2), (2, 2) };
         // and of a body. The first four are measured from how the person stands; a hand is where it is, and is not
-        const int BYaw = 0, BRoll = 1, BX = 2, BY = 3, Centred = 4, HandLX = 4, HandLY = 5, HandRX = 6, HandRY = 7, HandLRot = 8, HandRRot = 9, HandLGrip = 10, HandRGrip = 11, BKept = 12;
-        static readonly (double calm, double quick)[] frame = { (1.2, 0.04), (1.2, 0.04), (1, 0.1), (1, 0.1), (1, 0.5), (1, 0.5), (1, 0.5), (1, 0.5), (2, 2), (2, 2), (3, 2), (3, 2) };
+        const int BYaw = 0, BRoll = 1, BX = 2, BY = 3, Centred = 4, HandLX = 4, HandLY = 5, HandRX = 6, HandRY = 7, HandLRot = 8, HandRRot = 9, HandLGrip = 10, HandRGrip = 11, FingersL = 12, FingersR = 17, BKept = 22;
+        static readonly (double calm, double quick)[] frame = { (1.2, 0.04), (1.2, 0.04), (1, 0.1), (1, 0.1), (1, 0.5), (1, 0.5), (1, 0.5), (1, 0.5), (2, 2), (2, 2), (3, 2), (3, 2),
+            (3, 2), (3, 2), (3, 2), (3, 2), (3, 2), (3, 2), (3, 2), (3, 2), (3, 2), (3, 2) };   // each finger as the grip
+        const double Square = 0.95;                // a tracker without depth: shoulders this much of the width they stood at still count as square, so leaning back a little turns nothing
+        const double Sided = 5;                    // and degrees the head must be turned to say which way the body is
         static readonly int BrowDownL = Face.Find("browDownLeft"), BrowDownR = Face.Find("browDownRight"), BrowUp = Face.Find("browInnerUp"), BrowOutL = Face.Find("browOuterUpLeft"), BrowOutR = Face.Find("browOuterUpRight"), BlinkL = Face.Find("eyeBlinkLeft"), BlinkR = Face.Find("eyeBlinkRight"),
             InL = Face.Find("eyeLookInLeft"), InR = Face.Find("eyeLookInRight"), OutL = Face.Find("eyeLookOutLeft"), OutR = Face.Find("eyeLookOutRight"), DownL = Face.Find("eyeLookDownLeft"), DownR = Face.Find("eyeLookDownRight"), UpL = Face.Find("eyeLookUpLeft"), UpR = Face.Find("eyeLookUpRight"),
             JawOpen = Face.Find("jawOpen"), SmileL = Face.Find("mouthSmileLeft"), SmileR = Face.Find("mouthSmileRight"), StretchL = Face.Find("mouthStretchLeft"), StretchR = Face.Find("mouthStretchRight"), Pucker = Face.Find("mouthPucker"), Funnel = Face.Find("mouthFunnel"), CheekPuff = Face.Find("cheekPuff");
@@ -88,16 +91,22 @@ namespace Woora.Vtuber
         public bool HandR => Mirror ? sawL : sawR;
         /// <summary>What was made of the last picture, by the numbers in Signals. The lids are moved on by Step.</summary>
         public readonly float[] Signal = new float[Signals.Count];
+        /// <summary>
+        /// Called at the end of Step for each link that picks and has landed on another value in it: its name and the whole number it gives now. A switch gives 1 and 0 again,
+        /// a toggle where it was put, steps their band, so that a host can act on a gesture, as with a sound or another scene. Also a switch that only opens others, which moves
+        /// nothing of its own. A link that stops listening, as when its hand leaves, goes back to 0 and says so. Release says nothing: after it, everything is 0.
+        /// </summary>
+        public event Action<string, int> Picked;
 
         // One link as it stands. On: what it waits on is there, or a toggle holds it on. To: what it gives this frame, before it is eased in. Pressed: whether a switch is past its
         // threshold; Latched: where a toggle was put. At: the band of a link of steps; Want and Pending: the band or the side it is on its way to, and how long it has stood there.
-        // Worn: the option a link that wears last put on, -1 for none yet. Stamp: the tick it was settled in, as a gate is settled before the links that wait on it.
-        sealed class Held { public Link Link; public bool On, Pressed, Latched; public double Value, Share, For, To, Pending; public int[] Over; public int Worn = -1, At, Want, Stamp = -1; }
-        readonly Held[] links; readonly Dictionary<Link, Held> held = new Dictionary<Link, Held>(); int tick; readonly Smooth[] filters = new Smooth[Kept]; readonly Lids lids = new Lids();
+        // Worn: the option a link that wears last put on, -1 for none yet. Stamp: the tick it was settled in, as a gate is settled before the links that wait on it. Said: what Picked last told of it.
+        sealed class Held { public Link Link; public bool On, Pressed, Latched; public double Value, Share, For, To, Pending; public int[] Over; public int Worn = -1, At, Want, Stamp = -1, Said; }
+        readonly Held[] links; readonly Dictionary<Link, Held> held = new Dictionary<Link, Held>(); int tick; readonly List<Held> picked = new List<Held>(); readonly Smooth[] filters = new Smooth[Kept]; readonly Lids lids = new Lids();
         readonly double[] raw = new double[Kept], sum = new double[Kept], zero = new double[Kept], f = new double[Kept], rest = new double[2], eyes = new double[2];
         readonly Smooth[] bfilters = new Smooth[BKept];
         readonly double[] braw = new double[BKept], bsum = new double[BKept], bzero = new double[BKept], b = new double[BKept];
-        bool bcentred, sawL, sawR; int bcount; double bseen, blost, bunit, lostL = 1e9, lostR = 1e9;
+        bool bcentred, sawL, sawR; int bcount, bside; double bseen, blost, bunit, lostL = 1e9, lostR = 1e9;
         bool centred; int count; double seen, lost, since = 1e9, heard = 1e9, quiet = 1e9, open, form, lips, vowel, lead; Rig rig; string[] over = new string[0]; double[] hide;
         readonly HashSet<string> groups = new HashSet<string>();   // the skin groups of the rig, so that a link may wear one without the rig having to have it
 
@@ -145,8 +154,8 @@ namespace Woora.Vtuber
         }
         /// <summary>
         /// The body half of one picture. A body is measured in shoulder widths and arm lengths, so that sitting nearer or further from the camera changes nothing, and
-        /// how the person stands in the first half second counts as square to the camera. Which way the body is turned is read from the depth of the two shoulders, so a
-        /// tracker without depth leaves bodyYaw at 0 rather than guessing it.
+        /// how the person stands in the first half second counts as square to the camera. Which way the body is turned is read from the depth of the two shoulders. A
+        /// tracker without depth gives none, and then Turn reads it from how narrow the shoulders have become.
         /// </summary>
         void Watch(Body body, double dt)
         {
@@ -168,7 +177,8 @@ namespace Woora.Vtuber
             }
             // A body is measured against the width it stood at, not the width it is turned to. Turning foreshortens the line between the shoulders --
             // at 60 degrees it is half as wide -- and dividing by that instead would slide the figure further the further it turned, without it having moved.
-            braw[BYaw] = Clamp(Math.Atan2(dz, dx) * 180 / Math.PI, -90, 90);   // past 90 the shoulders cross in the picture and the angle turns back on itself
+            bool flat = body.Z(Body.ShoulderL) == 0 && body.Z(Body.ShoulderR) == 0;
+            braw[BYaw] = flat ? Turn(wide) : Clamp(Math.Atan2(dz, dx) * 180 / Math.PI, -90, 90);   // past 90 the shoulders cross in the picture and the angle turns back on itself
             braw[BRoll] = Math.Atan2(dy, dx) * 180 / Math.PI;
             braw[BX] = 100 * (lx + rx) / 2 / bunit; braw[BY] = 100 * (ly + ry) / 2 / bunit;
             Hand(body, true, HandLX, HandLRot, HandLGrip); Hand(body, false, HandRX, HandRRot, HandRGrip);
@@ -186,6 +196,21 @@ namespace Woora.Vtuber
             Signal[Signals.HandRX] = side * (float)b[oR]; Signal[Signals.HandRY] = (float)b[oR + 1];
             Signal[Signals.HandLRot] = side * (float)b[Mirror ? HandRRot : HandLRot]; Signal[Signals.HandRRot] = side * (float)b[Mirror ? HandLRot : HandRRot];
             Signal[Signals.GripL] = (float)b[Mirror ? HandRGrip : HandLGrip]; Signal[Signals.GripR] = (float)b[Mirror ? HandLGrip : HandRGrip];
+            for (int k = 0; k < Body.Fingers; k++) { Signal[Signals.ThumbL + k] = (float)b[(Mirror ? FingersR : FingersL) + k]; Signal[Signals.ThumbR + k] = (float)b[(Mirror ? FingersL : FingersR) + k]; }
+        }
+        /// <summary>
+        /// How far a body is turned, from a tracker that gives no depth. A line seen from the side is shorter, so the shoulders at a share of the width they stood at are turned
+        /// by the angle whose cosine that share is. That says how far, never which way: the side is the one the head is turned to, as somebody who turns rarely leaves the head
+        /// behind, and it is kept while the body stays turned, also while the face is away. Until the head has said a side, the body counts as square. Sitting further from the
+        /// camera narrows the shoulders as well, so a little narrower still counts as square.
+        /// </summary>
+        double Turn(double wide)
+        {
+            if (!(bunit > 0)) return 0;
+            double far = Math.Acos(Math.Min(1, wide / (bunit * Square))) * 180 / Math.PI;
+            if (far == 0) { bside = 0; return 0; }
+            if (Following && centred && Math.Abs(f[Yaw]) > Sided) bside = Math.Sign(f[Yaw]);
+            return bside * far;
         }
         /// <summary>One hand: where the wrist stands from its own shoulder, in arm lengths, so a long arm and a short one reach the same 1.</summary>
         void Hand(Body body, bool left, int at, int rot, int grip)
@@ -197,6 +222,8 @@ namespace Woora.Vtuber
             // and kept inside what a hand is said to reach
             braw[at] = Clamp((body.X(w) - body.X(s)) / arm, -2, 2); braw[at + 1] = Clamp((body.Y(w) - body.Y(s)) / arm, -2, 2);
             braw[rot] = left ? body.WristLRot : body.WristRRot; braw[grip] = Math.Min(1, Math.Max(0, left ? body.GripL : body.GripR));
+            var fingers = left ? body.FingersL : body.FingersR; int at0 = left ? FingersL : FingersR;
+            for (int k = 0; k < Body.Fingers; k++) braw[at0 + k] = Math.Min(1, Math.Max(0, fingers[k]));
         }
 
         double FaceTalk => Ramp(f[Jaw], Math.Max(0.04, zero[Jaw] + 0.03), 0.5);
@@ -220,8 +247,12 @@ namespace Woora.Vtuber
                 double to = h.To; h.Value = full || h.Link.Picks ? to : h.Value + k * (to - h.Value); h.Share = full ? 1 : h.Share + k * ((h.On ? 1 : 0) - h.Share); if (!h.On && h.Share < 1e-3) { h.Share = 0; h.Value = 0; }
                 if (h.Link.Wear != null) { if (h.On || h.Worn >= 0) Dress(skel, h); } else if (rig.Targets.ContainsKey(h.Link.Name)) skel.Set(h.Link.Name, (float)h.Value);   // a link that was never on leaves its group as it found it
                 foreach (int i in h.Over) hide[i] = Math.Max(hide[i], h.Share);
+                if (h.Link.Picks && (int)Math.Round(h.Value) != h.Said) { h.Said = (int)Math.Round(h.Value); picked.Add(h); }
             }
             for (int i = 0; i < over.Length; i++) skel.Cover(over[i], (float)hide[i]);
+            if (picked.Count == 0) return;
+            var all = picked.ToArray(); picked.Clear();   // told once the figure is all set, and a host that acts on one may step again
+            foreach (var h in all) Picked?.Invoke(h.Link.Name, h.Said);
         }
         /// <summary>The mouth, from the camera and the voice. Who speaks is moved by the voice, and else by the camera: never by whichever says more at the moment, as the camera comes later than the sound, so that each syllable would open the mouth twice.</summary>
         void Mouth(bool voice, bool mouth, double dt)
@@ -333,7 +364,7 @@ namespace Woora.Vtuber
         public void Release(Skel skel)
         {
             Following = false; Watching = false; sawL = sawR = false;
-            foreach (var h in links) { h.Value = h.Share = h.For = h.To = h.Pending = 0; h.Pressed = h.Latched = false; h.At = h.Want = h.Link.Rest; if (h.Link.Wear != null) { if (h.Worn >= 0) Dress(skel, h); h.Worn = -1; } else if (skel.Rig.Targets.ContainsKey(h.Link.Name)) skel.Set(h.Link.Name, 0); }
+            foreach (var h in links) { h.Value = h.Share = h.For = h.To = h.Pending = 0; h.Said = 0; h.Pressed = h.Latched = false; h.At = h.Want = h.Link.Rest; if (h.Link.Wear != null) { if (h.Worn >= 0) Dress(skel, h); h.Worn = -1; } else if (skel.Rig.Targets.ContainsKey(h.Link.Name)) skel.Set(h.Link.Name, 0); }
             foreach (var n in over) if (skel.Rig.Targets.ContainsKey(n)) skel.Cover(n, 0);
         }
     }

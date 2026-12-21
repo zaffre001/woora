@@ -48,17 +48,19 @@ namespace Woora.Vtuber
     public static class Signals
     {
         public const int Yaw = 0, Pitch = 1, Roll = 2, X = 3, Y = 4, LookX = 5, LookY = 6, Brow = 7, BrowL = 8, BrowR = 9, LidL = 10, LidR = 11, Smile = 12, Talk = 13, MouthForm = 14, Puff = 15,
-            BodyYaw = 16, BodyRoll = 17, BodyX = 18, BodyY = 19, HandLX = 20, HandLY = 21, HandRX = 22, HandRY = 23, HandLRot = 24, HandRRot = 25, GripL = 26, GripR = 27, Count = 28;
+            BodyYaw = 16, BodyRoll = 17, BodyX = 18, BodyY = 19, HandLX = 20, HandLY = 21, HandRX = 22, HandRY = 23, HandLRot = 24, HandRRot = 25, GripL = 26, GripR = 27,
+            ThumbL = 28, IndexL = 29, MiddleL = 30, RingL = 31, PinkyL = 32, ThumbR = 33, IndexR = 34, MiddleR = 35, RingR = 36, PinkyR = 37, Count = 38;
         public static readonly string[] Names = { "yaw", "pitch", "roll", "x", "y", "lookX", "lookY", "brow", "browL", "browR", "lidL", "lidR", "smile", "talk", "mouthForm", "puff",
-            "bodyYaw", "bodyRoll", "bodyX", "bodyY", "handLX", "handLY", "handRX", "handRY", "handLRot", "handRRot", "gripL", "gripR" };
+            "bodyYaw", "bodyRoll", "bodyX", "bodyY", "handLX", "handLY", "handRX", "handRY", "handLRot", "handRRot", "gripL", "gripR",
+            "thumbL", "indexL", "middleL", "ringL", "pinkyL", "thumbR", "indexR", "middleR", "ringR", "pinkyR" };
 
         /// <summary>Which of the five a signal waits on. An arm whose hand has left the picture is let go of on its own, while the rest goes on following.</summary>
         public enum From { Face, Voice, Body, HandL, HandR }
         public static From Source(int signal)
         {
             if (signal == Talk || signal == MouthForm) return From.Voice;
-            if (signal == HandLX || signal == HandLY || signal == HandLRot || signal == GripL) return From.HandL;
-            if (signal == HandRX || signal == HandRY || signal == HandRRot || signal == GripR) return From.HandR;
+            if (signal == HandLX || signal == HandLY || signal == HandLRot || signal == GripL || signal >= ThumbL && signal <= PinkyL) return From.HandL;
+            if (signal == HandRX || signal == HandRY || signal == HandRRot || signal == GripR || signal >= ThumbR && signal <= PinkyR) return From.HandR;
             return signal >= BodyYaw ? From.Body : From.Face;
         }
         /// <summary>Those that a voice alone can move.</summary>
@@ -75,6 +77,7 @@ namespace Woora.Vtuber
                 case HandLX: case HandLY: case HandRX: case HandRY: return (-2, 2);   // arm lengths from the shoulder: a stretched arm is 1
                 case HandLRot: case HandRRot: return (-180, 180);
                 case GripL: case GripR: return (0, 1);
+                case int f when f >= ThumbL && f <= PinkyR: return (0, 1);   // each finger: straight to curled
                 default: return s <= Roll ? (-90, 90) : s <= Y ? (-100, 100) : s <= BrowR || s == MouthForm ? (-1, 1) : (0, 1);
             }
         }
@@ -197,7 +200,8 @@ namespace Woora.Vtuber
             return names.ToArray();
         }
 
-        /// <summary>Whether the rig has what a link moves or wears. A switch that only opens others needs nothing of the rig, so it may name nothing in it.</summary>
+        /// <summary>Whether the rig has what a link moves or wears. A switch that only opens others needs nothing of the rig, so it may name nothing in it. Nor need a link that picks,
+        /// as it is still told to the host, to change a scene in OBS or play a sound; but a misspelled name looks the same, so that is a warning.</summary>
         static void Fits(Link l, Node n, Rig rig, bool gate)
         {
             if (l.Wears)
@@ -207,7 +211,13 @@ namespace Woora.Vtuber
                 if (l.Wear != null) foreach (var w in l.Wear) if (w != "none" && !g.Options.Any(o => o.Name == w)) n["wear"].Error($"\"{l.Name}\" has no option named \"{w}\"", Names.Hint(w, g.Options.Select(o => o.Name)) ?? "options: " + string.Join(", ", g.Options.Select(o => o.Name)));
                 return;
             }
-            if (!rig.Targets.ContainsKey(l.Name)) { if (gate) return; n.Error($"the rig has no control or channel named \"{l.Name}\"", Names.Hint(l.Name, rig.Targets.Keys)); return; }
+            if (!rig.Targets.ContainsKey(l.Name))
+            {
+                if (gate) return; string near = Names.Hint(l.Name, rig.Targets.Keys);
+                if (l.Picks) n.Warn($"the rig has no control or channel named \"{l.Name}\", so it moves nothing and is only told to the host", near ?? "as a gesture for OBS; to move the figure, name one of its controls");
+                else n.Error($"the rig has no control or channel named \"{l.Name}\"", near);
+                return;
+            }
             var c = rig.Controls.Find(x => x.Name == l.Name); if (c == null || l.How == Link.Way.Plain) return; var (min, max) = l.Reach();
             if (min < c.Min - 1e-4f && c.Min != 0 || max > c.Max + 1e-4f) n.Warn($"goes to {min}..{max}, but the range of the control is {c.Min}..{c.Max}", "what is outside is cut off hard");
         }
