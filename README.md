@@ -159,7 +159,7 @@ Machina, a card game made in Unity, animates all forty of its character cards wi
 1. Add this line to the `dependencies` in `Packages/manifest.json`. Unity needs [git](https://git-scm.com) on the computer to fetch it.
 
    ```json
-   "com.woora.runtime": "https://github.com/zaffre001/woora.git?path=/unity#v0.6.0",
+   "com.woora.runtime": "https://github.com/zaffre001/woora.git?path=/unity#v0.7.0",
    ```
 
 2. Copy `rig.json` and its layer folder into `Assets`.

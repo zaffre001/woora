@@ -1,6 +1,6 @@
 {
   "name": "com.woora.runtime",
-  "version": "0.6.0",
+  "version": "0.7.0",
   "displayName": "Woora",
   "description": "2D skeletal animation for characters rigged by AI agents. Plays woora rigs (rig.json + atlas) with hair physics, head turns, IK and outfits. The core is the same C# the woora command line uses.",
   "unity": "2021.3",
