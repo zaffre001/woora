@@ -59,9 +59,17 @@ Put `follow.json` beside the rig. This fits a rig with the controls above:
 
 Leave out what the rig does not have. If a smile already pushes the lids, look at a smile with shut eyes too.
 
-Where the figure has more than one view drawn — a three-quarter or a profile of its own — a control that picks one follows `steps` instead: `"view": { "from": "yaw", "steps": [-60, -25, 25, 60], "slack": 5 }` gives -2 to 2, counted from the band that holds 0, and `slack` keeps it from flickering while the head rests on a step. The value is whole and is never eased in, so put it on a control that swaps drawings (`.alpha`, a skin or a look), never on one that bends the face. A figure drawn from the front alone needs none of this: `turn` already does what one picture can.
+Where the figure has more than one view drawn — a three-quarter or a profile of its own — put each view under `skins` (2.8) as an option of one group, and let a link wear it:
 
-Most figures are drawn turning one way only, and the other way is that drawing mirrored. Then the bands should say how far the head is turned and not which way, so add `"either": true` and list one side: `"round": { "from": "yaw", "steps": [25, 60], "slack": 5, "either": true }`. Which way is a question of its own, for a switch of its own — `"flip": { "from": "yaw", "above": 0, "below": 0 }` — on a control that turns the view's bone inside out with a negative `sx`. Mirror a view by its bone, not by each layer, or every layer turns about its own middle and the figure comes apart. Watch for what is not the same on both sides, such as a clip worn over one ear: mirroring carries it to the wrong side, and it needs a layer of its own.
+```jsonc
+"views": { "from": "yaw", "steps": [25, 60], "slack": 5, "either": true, "wear": ["front", "quarter", "side"] }
+```
+
+The bands are whole numbers and are never eased in, so each one lands on one option and nothing is ever drawn half way between two views; `slack` keeps it from flickering while the head rests on a step. List each view's own bones in the `with` of its option, and a view that is not worn costs nothing: its bones, chains and hair stop. Hang each view's bones under one bone of its own so that one name in `with` turns the whole view off. A figure drawn from the front alone needs none of this: `turn` already does what one picture can.
+
+Line the views up in the art, not at runtime. Separately drawn views almost never stand in the same place or come out the same height, and a skin option carries no offset of its own, so move each view's layers by their `at` until the feet, the waist and the top of the head agree across all three, and scale the pictures themselves if one view is drawn smaller. `woora looks` puts every option side by side, which is the quickest way to see it; a mismatch of a few pixels is plain as a jump when the view changes over.
+
+Most figures are drawn turning one way only, and the other way is that drawing mirrored. That is what `"either": true` above is for: it reads how far the head is turned and not which way, so one list of steps covers both sides. Which way is a question of its own, for a link of its own on a control that turns the view's bone inside out with a negative `sx`: `"flip": { "from": "yaw", "range": [-5, -1], "to": [1, 0] }`, a ramp rather than a switch, since a switch only fires upward and the drawings face one way. Mirror a view by its bone, not by each layer, or every layer turns about its own middle and the figure comes apart. Watch for what is not the same on both sides, such as a clip worn over one ear: mirroring carries it to the wrong side, and it needs a layer of its own.
 
 ## 4. Check it as the stream will see it
 

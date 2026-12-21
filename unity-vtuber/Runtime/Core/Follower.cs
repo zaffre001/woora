@@ -85,6 +85,7 @@ namespace Woora.Vtuber
         readonly Held[] links; readonly Smooth[] filters = new Smooth[Kept]; readonly Lids lids = new Lids();
         readonly double[] raw = new double[Kept], sum = new double[Kept], zero = new double[Kept], f = new double[Kept], rest = new double[2], eyes = new double[2];
         bool centred; int count; double seen, lost, since = 1e9, heard = 1e9, quiet = 1e9, open, form, lips, vowel, lead; Rig rig; string[] over = new string[0]; double[] hide;
+        readonly HashSet<string> groups = new HashSet<string>();   // the skin groups of the rig, so that a link may wear one without the rig having to have it
 
         public Follower(FollowMap map)
         {
@@ -140,7 +141,8 @@ namespace Woora.Vtuber
             {
                 h.On = Signals.OfVoice(h.Link.Signal) ? voice || mouth : Following; h.For = h.On ? h.For + dt : 0; bool full = h.For > Settled;
                 double to = h.On ? Value(h.Link) : 0; h.Value = full || h.Link.Picks ? to : h.Value + k * (to - h.Value); h.Share = full ? 1 : h.Share + k * ((h.On ? 1 : 0) - h.Share); if (!h.On && h.Share < 1e-3) { h.Share = 0; h.Value = 0; }
-                if (rig.Targets.ContainsKey(h.Link.Name)) skel.Set(h.Link.Name, (float)h.Value); foreach (int i in h.Over) hide[i] = Math.Max(hide[i], h.Share);
+                if (h.Link.Wear != null) Dress(skel, h); else if (rig.Targets.ContainsKey(h.Link.Name)) skel.Set(h.Link.Name, (float)h.Value);
+                foreach (int i in h.Over) hide[i] = Math.Max(hide[i], h.Share);
             }
             for (int i = 0; i < over.Length; i++) skel.Cover(over[i], (float)hide[i]);
         }
@@ -153,6 +155,13 @@ namespace Woora.Vtuber
             lead += ((leads ? 1 : 0) - lead) * Near(Pass); if (!leads && lead < 1e-3) lead = 0;
             double talk = mouth ? FaceTalk : 0, shape = mouth ? FaceForm : 0;
             Signal[Signals.Talk] = (float)(talk + lead * (lips - talk)); Signal[Signals.MouthForm] = (float)(shape + lead * (1 - Math.Abs(shape)) * vowel); // the camera sees the form better than the voice tells it, so the voice only fills in
+        }
+        /// <summary>Puts on the skin option that a link has landed on. Wear changes nothing when the group already has it on, so this may be called every frame. A group the rig does not have is left alone, as a control it does not have is.</summary>
+        void Dress(Skel skel, Held h)
+        {
+            if (!groups.Contains(h.Link.Name)) return;
+            var (min, _) = h.Link.Reach(); var w = h.Link.Wear; int i = (int)Math.Round(h.Value - min);
+            skel.Wear(h.Link.Name, w[i < 0 ? 0 : i >= w.Length ? w.Length - 1 : i]);
         }
         /// <summary>The signal a link goes by: its size alone when the link says either, so a head turned the other way reads the same.</summary>
         float Of(Link l) => l.Either ? Math.Abs(Signal[l.Signal]) : Signal[l.Signal];
@@ -186,7 +195,8 @@ namespace Woora.Vtuber
         /// <summary>What each link hides of the clips: its control or channel, the channels that this control drives, and other controls that drive one of them, such as the blink of a clip when the lids follow a face.</summary>
         void Bind(Rig r)
         {
-            rig = r; var names = new Dictionary<int, string>(); foreach (var t in r.Targets) names[t.Value] = t.Key; var all = new List<string>(); var place = new Dictionary<string, int>();
+            rig = r; groups.Clear(); foreach (var g in r.SkinGroups) groups.Add(g.Name);
+            var names = new Dictionary<int, string>(); foreach (var t in r.Targets) names[t.Value] = t.Key; var all = new List<string>(); var place = new Dictionary<string, int>();
             foreach (var h in links)
             {
                 var mine = new HashSet<string>(); if (r.Targets.TryGetValue(h.Link.Name, out int at))
@@ -203,7 +213,7 @@ namespace Woora.Vtuber
         /// <summary>Lets go of the figure at once, as when the follower is switched off.</summary>
         public void Release(Skel skel)
         {
-            Following = false; foreach (var h in links) { h.Value = h.Share = h.For = 0; if (skel.Rig.Targets.ContainsKey(h.Link.Name)) skel.Set(h.Link.Name, 0); }
+            Following = false; foreach (var h in links) { h.Value = h.Share = h.For = 0; if (h.Link.Wear != null) Dress(skel, h); else if (skel.Rig.Targets.ContainsKey(h.Link.Name)) skel.Set(h.Link.Name, 0); }
             foreach (var n in over) if (skel.Rig.Targets.ContainsKey(n)) skel.Cover(n, 0);
         }
     }

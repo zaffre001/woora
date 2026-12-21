@@ -16,6 +16,10 @@ namespace Woora.Vtuber
         public float[] Steps; public float Slack; internal int Rest;
         /// <summary>Whether the signal is read as its size, with no side to it: how far the head is turned, either way. For a figure whose other side is the same drawing mirrored.</summary>
         public bool Either;
+        /// <summary>The skin option (2.8) to wear at each value the link can give, lowest first. Null when it moves a control or a channel instead, which is the usual thing. Then Name is a skin group, not a control.</summary>
+        public string[] Wear;
+        /// <summary>Whether it was written to wear a skin, even where the list itself is wrong. So that a name is then looked for among the skin groups and not among the controls.</summary>
+        internal bool Wears;
         /// <summary>Another link, a switch: this one is 0 while that one is. Null if there is none.</summary>
         public Link With;
         /// <summary>Whether it gives whole numbers, which are never eased into: they pick, they do not move.</summary>
@@ -89,6 +93,7 @@ namespace Woora.Vtuber
             }
             else if (flip) { l.How = Link.Way.Switch; l.Above = Must(n, "above", 0.6f, -1e6f); l.Below = n["below"].Num(l.Above); if (l.Below > l.Above) n["below"].Error("must not be higher than \"above\""); }
             else if (band) l.Steps = Bands(l, n);
+            if (n["wear"].Exists) { l.Wears = true; l.Wear = Worn(l, n); }
             if (n["with"].Exists) with.Add((l, n["with"])); n.Done(); return l;
         }
         static float Must(Node n, string key, float def, float min) { if (!n[key].Exists) n[key].Error("is missing"); return n[key].Num(def, min); }
@@ -109,8 +114,32 @@ namespace Woora.Vtuber
             return steps.ToArray();
         }
 
+        /// <summary>The skin options a link wears, one for each value it can give. Only a link that picks may wear one: a figure is in one skin or the other, never half way between two.</summary>
+        static string[] Worn(Link l, Node n)
+        {
+            var at = n["wear"]; var names = new List<string>();
+            foreach (var it in at.Items()) { string s = it.Str(); if (s == null) it.Error("expected the name of a skin option"); names.Add(s ?? ""); }
+            if (!l.Picks) { at.Error("only a link that picks can wear a skin", "give it \"steps\", or \"above\" and \"below\""); return null; }
+            if (names.Count == 0) { at.Error("names no option", "such as \"wear\": [\"front\", \"quarter\", \"side\"]"); return null; }
+            var (min, max) = l.Reach(); int want = (int)(max - min) + 1;
+            if (names.Count != want)
+            {
+                at.Error($"names {names.Count} options, but the link gives {want} values, {min} to {max}",
+                    l.How == Link.Way.Switch ? "a switch wears one option while it is off and one while it is on" : "one option for each band, which is one more than there are steps");
+                return null;
+            }
+            return names.ToArray();
+        }
+
         static void Fits(Link l, Node n, Rig rig)
         {
+            if (l.Wears)
+            {
+                var g = rig.SkinGroups.Find(x => x.Name == l.Name);
+                if (g == null) { n.Error($"the rig has no skin group named \"{l.Name}\"", rig.SkinGroups.Count == 0 ? "this rig has no skins" : Names.Hint(l.Name, rig.SkinGroups.Select(x => x.Name)) ?? "groups: " + string.Join(", ", rig.SkinGroups.Select(x => x.Name))); return; }
+                if (l.Wear != null) foreach (var w in l.Wear) if (w != "none" && !g.Options.Any(o => o.Name == w)) n["wear"].Error($"\"{l.Name}\" has no option named \"{w}\"", Names.Hint(w, g.Options.Select(o => o.Name)) ?? "options: " + string.Join(", ", g.Options.Select(o => o.Name)));
+                return;
+            }
             if (!rig.Targets.ContainsKey(l.Name)) { n.Error($"the rig has no control or channel named \"{l.Name}\"", Names.Hint(l.Name, rig.Targets.Keys)); return; }
             var c = rig.Controls.Find(x => x.Name == l.Name); if (c == null || l.How == Link.Way.Plain) return; var (min, max) = l.Reach();
             if (min < c.Min - 1e-4f && c.Min != 0 || max > c.Max + 1e-4f) n.Warn($"goes to {min}..{max}, but the range of the control is {c.Min}..{c.Max}", "what is outside is cut off hard");

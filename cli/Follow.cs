@@ -39,6 +39,8 @@ namespace Woora.Cli
             // what the take did to each control: how far it went, and how often it was at an end of its range, which may be too much
             said.Insert(0, ("length", R(length))); said.Insert(1, ("pictures", take.Frames.Count)); said.Insert(2, ("ready", trip.Ready is double r ? (float?)R((float)r) : null));
             said.Add(("controls", trip.Tracks.Select(t => new { name = t.Name, range = new[] { t.Lo, t.Hi }, lowest = R(t.Least) + 0f, highest = R(t.Most) + 0f, atEnd = R(length > 0 ? (float)(t.AtEnd / length) : 0) })));
+            // and which skin each link that wears one put on, and for how long. An option at 0 was never reached by this take
+            if (trip.Skins.Count > 0) said.Add(("skins", trip.Skins.Select(d => new { name = d.Name, wore = d.Options.Select((o, i) => new { option = o, seconds = R((float)d.Seconds[i]) + 0f, share = R(length > 0 ? (float)(d.Seconds[i] / length) : 0) + 0f }) })));
             said.Add(("issues", issues.Select(Show)));
             Out(new Fields { All = said }); return 0;
         }
@@ -57,16 +59,27 @@ namespace Woora.Cli
         {
             /// <summary>A control of the follow file: its range, and what it went to.</summary>
             public sealed class Track { public string Name; public int Link; public float Lo, Hi, Least = float.MaxValue, Most = float.MinValue; public double AtEnd; }
+            /// <summary>A skin group that a link wears: each option it can put on, and how long each was on. An option at 0 was never reached, which is worth knowing.</summary>
+            public sealed class Dressed
+            {
+                public string Name; public readonly List<string> Options = new List<string>(); public readonly List<double> Seconds = new List<double>();
+                public void Add(string option, double dt) { int i = Options.IndexOf(option); if (i < 0) { Options.Add(option); Seconds.Add(0); i = Options.Count - 1; } Seconds[i] += dt; }
+            }
 
             readonly Follower f; readonly Skel s; readonly Take take; double at;
-            public readonly List<Track> Tracks = new List<Track>(); public double? Ready;
+            public readonly List<Track> Tracks = new List<Track>(); public readonly List<Dressed> Skins = new List<Dressed>(); public double? Ready;
 
             public Trip(Follower f, Skel s, Take take)
             {
                 this.f = f; this.s = s; this.take = take;
                 for (int i = 0; i < f.Map.Links.Count; i++)
                 {
-                    var l = f.Map.Links[i]; if (!rig.Targets.ContainsKey(l.Name)) continue; var (lo, hi) = Span(rig, l.Name);
+                    var l = f.Map.Links[i];
+                    if (l.Wear != null && rig.SkinGroups.Exists(g => g.Name == l.Name))
+                    {
+                        var d = new Dressed { Name = l.Name }; foreach (var o in l.Wear) d.Add(o, 0); Skins.Add(d); continue;
+                    }
+                    if (!rig.Targets.ContainsKey(l.Name)) continue; var (lo, hi) = Span(rig, l.Name);
                     Tracks.Add(new Track { Name = l.Name, Link = i, Lo = lo, Hi = hi });
                 }
                 take.Play(f, s, -1, 0); Look(0, 0); // the first picture is taken at 0
@@ -84,6 +97,7 @@ namespace Woora.Cli
             void Look(double now, double dt)
             {
                 if (Ready == null && f.Ready) Ready = now;
+                foreach (var d in Skins) { string w = s.Worn(d.Name); if (w != null) d.Add(w, dt); }
                 foreach (var t in Tracks)
                 {
                     double v = f.Given(t.Link); t.Least = Math.Min(t.Least, (float)v); t.Most = Math.Max(t.Most, (float)v);

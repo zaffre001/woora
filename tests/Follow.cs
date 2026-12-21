@@ -46,7 +46,7 @@ namespace Woora.Tests
         static partial void FollowTests()
         {
             PackTests(); PosesTake();
-            FollowParity(); FollowCover(); FollowHides(); FollowLost(); FollowAway(); FollowBands(); FollowEither(); FollowRelease(); FollowMessages(); FollowTakes(); FollowHear(); FollowBoth(); FollowSteps();
+            FollowParity(); FollowCover(); FollowHides(); FollowLost(); FollowAway(); FollowBands(); FollowEither(); FollowWears(); FollowRelease(); FollowMessages(); FollowTakes(); FollowHear(); FollowBoth(); FollowSteps();
         }
 
         // The old JavaScript and this port, picture by picture. From half a second on, Step has taken over fully, so the values are the targets themselves.
@@ -215,6 +215,40 @@ namespace Woora.Tests
             Near("both sides give the same", one, other, 1e-4f); Ok("and it is not nothing", one > 1, $"{one}");
         }
 
+        // A rig that draws itself three times over: one skin group, one option for each view, each bringing its own bones.
+        static string FollowViewRig = FollowJ("'bones':{'body':{'at':[100,100]},'quarterRoot':{'parent':'body','at':[100,100]},'sideRoot':{'parent':'body','at':[100,100]}}," +
+            "'layers':[{'name':'F','at':[1,1],'bind':'body'},{'name':'Q','at':[1,1],'bind':'quarterRoot'},{'name':'S','at':[1,1],'bind':'sideRoot'}]," +
+            "'skins':{'view':{'default':'front','options':{'front':{'show':['F']},'quarter':{'show':['Q'],'with':['quarterRoot']},'side':{'show':['S'],'with':['sideRoot']}}}}");
+
+        // A link may wear a skin instead of moving a control, so the figure changes to another drawing of itself as the head turns. Only a link that picks may: a figure is in one skin or the other.
+        static void FollowWears()
+        {
+            var s = Make(FollowViewRig);
+            var map = FollowMap.Load(FollowJ("{'wooraFollow':1,'mirror':false,'controls':{'view':{'from':'yaw','steps':[25,60],'slack':5,'either':true,'wear':['front','quarter','side']}}}"), s.Rig);
+            Ok("a link may wear a skin", map.Ok, string.Join(" | ", map.Issues));
+            var f = new Follower(map);
+            string At(float yaw, double seconds) { for (int i = 0; i < (int)Math.Round(seconds * 30); i++) FollowPicture(f, s, new Face { Yaw = yaw }, 1f / 30); return s.Worn("view"); }
+            bool Moves(string bone) => s.Active(s.Rig.Bones.Find(b => b.Name == bone));
+            Ok("the front to begin with", At(0, 1) == "front", s.Worn("view"));
+            Ok("turned, the quarter", At(40, 2) == "quarter", s.Worn("view"));
+            Ok("further round, the side", At(70, 2) == "side", s.Worn("view"));
+            Ok("the bones of the view it wears move", Moves("sideRoot")); Ok("and those of the views it does not are still", !Moves("quarterRoot"));
+            Ok("the other way wears the same drawing", At(-70, 2) == "side", s.Worn("view"));
+            Ok("back at the front", At(0, 2) == "front", s.Worn("view"));
+            Ok("and slack holds it there on the way out", At(28, 1) == "front", s.Worn("view"));
+            At(70, 2); for (int i = 0; i < 30 * 5; i++) FollowPicture(f, s, null, 1f / 30);
+            Ok("a face that goes for good brings it home", s.Worn("view") == "front", s.Worn("view"));
+            At(70, 2); f.Release(s); Ok("and so does letting the figure go", s.Worn("view") == "front", s.Worn("view"));
+
+            // a switch wears one option while it is off and one while it is on
+            var two = FollowMap.Load(FollowJ("{'wooraFollow':1,'mirror':false,'controls':{'view':{'from':'yaw','above':30,'below':20,'wear':['front','side']}}}"), s.Rig);
+            Ok("a switch may wear as well", two.Ok, string.Join(" | ", two.Issues));
+            var g = new Follower(two); var r = Make(FollowViewRig);
+            string Flip(float yaw, double seconds) { for (int i = 0; i < (int)Math.Round(seconds * 30); i++) FollowPicture(g, r, new Face { Yaw = yaw }, 1f / 30); return r.Worn("view"); }
+            Flip(0, 1); Ok("off is the first option", Flip(10, 1) == "front", r.Worn("view")); Ok("on is the second", Flip(45, 1) == "side", r.Worn("view"));
+            Ok("and below holds it on", Flip(25, 1) == "side", r.Worn("view"));
+        }
+
         static void FollowRelease()
         {
             var s = Make(FollowHideRig); s.Play("c"); s.Update(1 / 60f);
@@ -247,6 +281,13 @@ namespace Woora.Tests
             Bad("steps with no numbers", FollowJ("{'wooraFollow':1,'controls':{'turn':{'from':'yaw','steps':[]}}}"), "at least one number", "[-60, -25, 25, 60]");
             Bad("slack with no steps", FollowJ("{'wooraFollow':1,'controls':{'turn':{'from':'yaw','slack':5}}}"), "is missing", "[-60, -25, 25, 60]");
             Bad("a step below 0 while reading either way", FollowJ("{'wooraFollow':1,'controls':{'turn':{'from':'yaw','steps':[-25,25],'either':true}}}"), "has no side", "[25, 60]");
+            var views = Make(FollowViewRig).Rig;
+            Bad("wearing from a link that does not pick", FollowJ("{'wooraFollow':1,'controls':{'view':{'from':'yaw','full':26,'most':14,'wear':['front','side']}}}"), "only a link that picks", "steps", views);
+            Bad("too few options for the bands", FollowJ("{'wooraFollow':1,'controls':{'view':{'from':'yaw','steps':[25,60],'either':true,'wear':['front','side']}}}"), "names 2 options, but the link gives 3", "one option for each band", views);
+            Bad("too many for a switch", FollowJ("{'wooraFollow':1,'controls':{'view':{'from':'yaw','above':30,'wear':['front','quarter','side']}}}"), "the link gives 2", "while it is on", views);
+            Bad("wearing nothing", FollowJ("{'wooraFollow':1,'controls':{'view':{'from':'yaw','above':30,'wear':[]}}}"), "names no option", "\"quarter\"", views);
+            Bad("a skin group the rig has not", FollowJ("{'wooraFollow':1,'controls':{'veiw':{'from':'yaw','above':30,'wear':['front','side']}}}"), "no skin group named \"veiw\"", "view", views);
+            Bad("an option the group has not", FollowJ("{'wooraFollow':1,'controls':{'view':{'from':'yaw','above':30,'wear':['front','sideways']}}}"), "no option named \"sideways\"", "side", views);
             var wide = FollowMap.Load(FollowJ("{'wooraFollow':1,'controls':{'turn':{'from':'yaw','steps':[-25,25],'slack':30}}}"));
             Ok("slack as wide as a band is a warning, not an error", wide.Ok && wide.Issues.Any(i => i.Level == "warning" && i.Message.Contains("as wide as")), string.Join(" | ", wide.Issues));
         }
