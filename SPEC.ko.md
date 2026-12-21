@@ -1010,7 +1010,7 @@ $Hero.add_outfit("user://party/outfit.json")        # 의상 파일(2.19). 이�
 | Godot | `godot/build.sh` | `godot/build.sh --vtuber` |
 | 브라우저 | `web/build.sh` | `web/build.sh --vtuber` |
 
-무엇이 무엇을 따르는지는 `rig.json` 옆의 `follow.json`에 따로 적는다. 리그는 이 파일을 참조하지 않으므로 게임에는 넣지 않으면 된다.
+무엇이 무엇을 따르는지는 `rig.json` 옆의 `follow.json`에 따로 적는다. 리그는 이 파일을 참조하지 않으므로 게임에는 넣지 않으면 된다. 한 캐릭터가 여럿을 가질 수 있다. `danmu/gesture.json`은 `danmu/follow.json`과 같은 얼굴 추종에 어깨와 손을 더한 것으로, 컨트롤을 움직이는 손동작과 그림을 갈아입히는 손동작을 함께 보여 준다.
 
 ```jsonc
 {

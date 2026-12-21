@@ -73,6 +73,8 @@ A hand is measured in arm lengths from its own shoulder, so a stretched arm is 1
 
 Each of the five — face, voice, body, left hand, right hand — is let go of on its own. So an arm whose hand leaves the picture goes back to the `idle` clip by itself while the face goes on being followed, and the `idle` clip has to look right with one arm following and one not. Check that before you hand the model over.
 
+A hand is also something to act on, not only something to draw. `gripL` and `gripR` are one number each, the curl of four fingers with the thumb left out, so a fist and an open hand are far apart and nothing else is: two fingers curled and four half curled both read a half, and no pose can be told from another by which fingers are down. What a gesture can do, then, is pick. A switch on a grip either moves a control — a whole expression at once, where that control drives the brows and the mouth together — or changes the drawing with `wear`. Hang it on `with`, naming a switch of its own on `handLX` or `handRX`, so that it counts only while that arm is held out and a hand resting in the lap never fires it. `danmu/gesture.json` is this worked through. Two things it cannot do: a link reads one signal, so nothing follows from both hands at once, and a switch only ever fires upward, so "a hand raised", where `handLY` goes negative, has to become "an arm held out" or some other signal that grows the way you want.
+
 Where the figure has more than one view drawn — a three-quarter or a profile of its own — put each view under `skins` (2.8) as an option of one group, and let a link wear it:
 
 ```jsonc

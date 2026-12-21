@@ -1008,7 +1008,7 @@ $Hero.add_outfit("user://party/outfit.json")        # an outfit file (2.19). Giv
 | Godot | `godot/build.sh` | `godot/build.sh --vtuber` |
 | Browser | `web/build.sh` | `web/build.sh --vtuber` |
 
-Which control follows what is written in a separate file, `follow.json` beside `rig.json`. The rig does not mention it, so leave it out of a game.
+Which control follows what is written in a separate file, `follow.json` beside `rig.json`. The rig does not mention it, so leave it out of a game. A figure may have more than one: `danmu/gesture.json` is the same face following as `danmu/follow.json` with the shoulders and the hands added, and shows a gesture moving controls and a gesture changing the drawing.
 
 ```jsonc
 {

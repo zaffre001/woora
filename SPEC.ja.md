@@ -1008,7 +1008,7 @@ $Hero.add_outfit("user://party/outfit.json")        # 衣装ファイル(2.19)�
 | Godot | `godot/build.sh` | `godot/build.sh --vtuber` |
 | ブラウザー | `web/build.sh` | `web/build.sh --vtuber` |
 
-どのコントロールが何に追従するかは、`rig.json`の横にある別ファイル`follow.json`に書く。リグはこれに触れないので、ゲームには入れないでおく。
+どのコントロールが何に追従するかは、`rig.json`の横にある別ファイル`follow.json`に書く。リグはこれに触れないので、ゲームには入れないでおく。1体が複数持ってよい。`danmu/gesture.json`は`danmu/follow.json`と同じ顔の追従に肩と手を加えたもので、コントロールを動かす手の仕草と、絵を着替えさせる手の仕草の両方を示す。
 
 ```jsonc
 {
