@@ -94,7 +94,7 @@ namespace Woora.Vtuber
         readonly double[] raw = new double[Kept], sum = new double[Kept], zero = new double[Kept], f = new double[Kept], rest = new double[2], eyes = new double[2];
         readonly Smooth[] bfilters = new Smooth[BKept];
         readonly double[] braw = new double[BKept], bsum = new double[BKept], bzero = new double[BKept], b = new double[BKept];
-        bool bcentred, sawL, sawR; int bcount; double bseen, blost, lostL = 1e9, lostR = 1e9;
+        bool bcentred, sawL, sawR; int bcount; double bseen, blost, bunit, lostL = 1e9, lostR = 1e9;
         bool centred; int count; double seen, lost, since = 1e9, heard = 1e9, quiet = 1e9, open, form, lips, vowel, lead; Rig rig; string[] over = new string[0]; double[] hide;
         readonly HashSet<string> groups = new HashSet<string>();   // the skin groups of the rig, so that a link may wear one without the rig having to have it
 
@@ -109,6 +109,7 @@ namespace Woora.Vtuber
         public void Recenter() { centred = false; seen = 0; count = 0; bcentred = false; bseen = 0; bcount = 0; }
 
         static double Ramp(double v, double lo, double hi) => Math.Min(1, Math.Max(0, (v - lo) / (hi - lo)));
+        static double Clamp(double v, double lo, double hi) => double.IsNaN(v) ? lo : Math.Min(hi, Math.Max(lo, v));
 
         /// <summary>Whether the last face was turned so far that losing it means it turned away. Then the figure is held where it stands, for Hold seconds instead of Forget.</summary>
         public bool Away => centred && Math.Abs(f[Yaw]) > Turned;
@@ -157,14 +158,20 @@ namespace Woora.Vtuber
             // Turning to the right of the picture takes the body's front that way, which brings the right shoulder toward the camera and the left one behind, as yaw does for the head
             double dx = lx - rx, dy = ly - ry, dz = body.Z(Body.ShoulderR) - body.Z(Body.ShoulderL);
             double wide = Math.Sqrt(dx * dx + dy * dy); if (wide < 1e-4) wide = 1e-4;
-            braw[BYaw] = Math.Atan2(dz, dx) * 180 / Math.PI;
+            if (!bcentred)
+            {
+                if (bseen == 0) { bcount = 0; bunit = 0; Array.Clear(bsum, 0, BKept); } bcount++; bseen += dt > 0 ? dt : 1e-3;
+                bunit += (wide - bunit) / bcount;   // the width the shoulders stood at, square to the camera
+            }
+            // A body is measured against the width it stood at, not the width it is turned to. Turning foreshortens the line between the shoulders --
+            // at 60 degrees it is half as wide -- and dividing by that instead would slide the figure further the further it turned, without it having moved.
+            braw[BYaw] = Clamp(Math.Atan2(dz, dx) * 180 / Math.PI, -90, 90);   // past 90 the shoulders cross in the picture and the angle turns back on itself
             braw[BRoll] = Math.Atan2(dy, dx) * 180 / Math.PI;
-            braw[BX] = 100 * (lx + rx) / 2 / wide; braw[BY] = 100 * (ly + ry) / 2 / wide;
+            braw[BX] = 100 * (lx + rx) / 2 / bunit; braw[BY] = 100 * (ly + ry) / 2 / bunit;
             Hand(body, true, HandLX, HandLRot, HandLGrip); Hand(body, false, HandRX, HandRRot, HandRGrip);
 
             if (!bcentred)
             {
-                if (bseen == 0) { bcount = 0; Array.Clear(bsum, 0, BKept); } bcount++; bseen += dt > 0 ? dt : 1e-3;
                 for (int i = 0; i < Centred; i++) { bsum[i] += braw[i]; bzero[i] = bsum[i] / bcount; } bcentred = bseen >= 0.5;
             }
             for (int i = 0; i < BKept; i++) { b[i] = bfilters[i].Next(braw[i], dt); if (i < Centred) b[i] -= bzero[i]; }
@@ -182,7 +189,8 @@ namespace Woora.Vtuber
         {
             int s = left ? Body.ShoulderL : Body.ShoulderR, w = left ? Body.WristL : Body.WristR;
             double arm = body.Arm(left); if (arm < 1e-4) arm = 1e-4;
-            braw[at] = (body.X(w) - body.X(s)) / arm; braw[at + 1] = (body.Y(w) - body.Y(s)) / arm;
+            // kept inside what a hand is said to reach: an arm pointing at the camera is barely any arm in the picture, and the two would otherwise run away together
+            braw[at] = Clamp((body.X(w) - body.X(s)) / arm, -2, 2); braw[at + 1] = Clamp((body.Y(w) - body.Y(s)) / arm, -2, 2);
             braw[rot] = left ? body.WristLRot : body.WristRRot; braw[grip] = Math.Min(1, Math.Max(0, left ? body.GripL : body.GripR));
         }
 

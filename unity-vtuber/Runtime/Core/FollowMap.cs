@@ -115,14 +115,29 @@ namespace Woora.Vtuber
             {
                 l.How = Link.Way.Ramp; var r = n["range"].Nums(2, "two numbers [from, to]") ?? new float[] { 0, 1 }; var t = n["to"].Nums(2, "two numbers [from, to]") ?? new float[] { 0, 1 };
                 if (!(r[0] < r[1])) { n["range"].Error("the first number must be the smaller one", "to turn it round, turn \"to\" round"); r[1] = r[0] + 1; }
+                if (Sided(l, n["range"], r[0])) r[0] = 0;
                 l.Low = r[0]; l.High = r[1]; l.From = t[0]; l.To = t[1];
             }
-            else if (flip) { l.How = Link.Way.Switch; l.Above = Must(n, "above", 0.6f, -1e6f); l.Below = n["below"].Num(l.Above); if (l.Below > l.Above) n["below"].Error("must not be higher than \"above\""); }
+            else if (flip)
+            {
+                l.How = Link.Way.Switch; l.Above = Must(n, "above", 0.6f, -1e6f);
+                if (Sided(l, n["above"], l.Above)) l.Above = 0;                  // lifted first, so that a "below" left out does not say the same thing again
+                l.Below = n["below"].Num(l.Above); if (l.Below > l.Above) n["below"].Error("must not be higher than \"above\"");
+                if (Sided(l, n["below"], l.Below)) l.Below = 0;
+            }
             else if (band) l.Steps = Bands(l, n);
             if (n["wear"].Exists) { l.Wears = true; l.Wear = Worn(l, n); }
             if (n["with"].Exists) with.Add((l, n["with"])); n.Done(); return l;
         }
         static float Must(Node n, string key, float def, float min) { if (!n[key].Exists) n[key].Error("is missing"); return n[key].Num(def, min); }
+
+        /// <summary>Catches a number below 0 where the link says "either". The signal is then read as how far, never which way, so nothing beneath 0 is ever reached: a range, a step or a threshold that goes there is dead, silently. Gives whether it was wrong, so the caller can lift it to 0.</summary>
+        static bool Sided(Link l, Node at, float v)
+        {
+            if (!l.Either || !(v < 0)) return false;
+            at.Error($"{v} is below 0, but with \"either\" the signal has no side", "it is read as how far the head is turned, not which way, so nothing below 0 is ever reached");
+            return true;
+        }
 
         /// <summary>Where a signal is cut into bands, and how far past a step it must go to change. The hint is one list for both sides, as a head turns both ways.</summary>
         static float[] Bands(Link l, Node n)

@@ -289,6 +289,14 @@ namespace Woora.Tests
             Near("mirrored, the person's left hand is the figure's right", FollowRead(s4, "happy"), -0.5f, 0.02f);
             Near("and the figure's left is where the person's right is", FollowRead(s4, "lookX"), 0, 0.02f);
             Near("a fist swaps sides too", FollowRead(s4, "purse"), 1, 0.02f); Near("and the other hand is open", FollowRead(s4, "talk"), 0, 0.02f);
+
+            // A turn foreshortens the line between the shoulders: at 50 degrees it is two thirds as wide. Measured against that, a body that stood
+            // still would slide further the further it turned, so it is measured against the width it stood at while it was being centred.
+            var still = new Follower(FollowMap.Load(FollowBodyMap)); var s5 = FollowFigure();
+            Near("standing square, the body is where it stood", FollowStood(still, s5, null, FollowBodyAt(), 1, "nod"), 0, 0.5f);
+            Near("turning on the spot does not take it sideways", FollowStood(still, s5, null, FollowBodyAt(yaw: 50), 2, "nod"), 0, 1f);
+            Near("nor up or down", FollowStood(still, s5, null, FollowBodyAt(roll: 25), 2, "nod"), 0, 1f);
+            Near("but a step of a quarter of its width does", FollowStood(still, s5, null, FollowBodyAt(x: 0.55f), 2, "nod"), 25, 1f);
         }
 
         // Face, voice, body, left hand and right hand are let go of one at a time, so losing a hand takes back its own arm and nothing else.
@@ -420,6 +428,8 @@ namespace Woora.Tests
             Bad("steps with no numbers", FollowJ("{'wooraFollow':1,'controls':{'turn':{'from':'yaw','steps':[]}}}"), "at least one number", "[-60, -25, 25, 60]");
             Bad("slack with no steps", FollowJ("{'wooraFollow':1,'controls':{'turn':{'from':'yaw','slack':5}}}"), "is missing", "[-60, -25, 25, 60]");
             Bad("a step below 0 while reading either way", FollowJ("{'wooraFollow':1,'controls':{'turn':{'from':'yaw','steps':[-25,25],'either':true}}}"), "has no side", "[25, 60]");
+            Bad("a ramp that begins below 0 while reading either way", FollowJ("{'wooraFollow':1,'controls':{'turn':{'from':'yaw','range':[-30,30],'to':[-1,1],'either':true}}}"), "-30 is below 0", "ever reached");
+            Bad("a threshold below 0 while reading either way", FollowJ("{'wooraFollow':1,'controls':{'turn':{'from':'yaw','above':-5,'either':true}}}"), "-5 is below 0", "ever reached");
             var views = Make(FollowViewRig).Rig;
             Bad("wearing from a link that does not pick", FollowJ("{'wooraFollow':1,'controls':{'view':{'from':'yaw','full':26,'most':14,'wear':['front','side']}}}"), "only a link that picks", "steps", views);
             Bad("too few options for the bands", FollowJ("{'wooraFollow':1,'controls':{'view':{'from':'yaw','steps':[25,60],'either':true,'wear':['front','side']}}}"), "names 2 options, but the link gives 3", "one option for each band", views);

@@ -1,7 +1,8 @@
 // A figure in OBS that follows a face seen by another page, with no server between the two: what is seen goes through OBS itself, on the same computer.
 // The page with the camera connects to the WebSocket server that OBS has had since version 28, and OBS hands each message on to its browser sources.
 // Of a person only numbers go this way, never a picture or a sound. All browser sources of that OBS get every message, so a model, which belongs to somebody, goes encrypted: its key is in the address of the figure's own source.
-const EVENT = 'woora', FACE = 57, LIMBS = 24, AGAIN = 500 // milliseconds after which the state is told again, for a source that was opened in between
+import { COUNT } from './vtuber.js'   // how long a face and a body are, counted where they are made, so that adding a number there never silently drops one here
+const EVENT = 'woora', AGAIN = 500 // milliseconds after which the state is told again, for a source that was opened in between
 const PIECE = 48 * 1024 // bytes of a model in one message, a multiple of 3. Small enough that a face between two of them is not held up
 const CELLS = 25, CELL = 4 // the sign: see receive
 const bytes = text => new TextEncoder().encode(text), wait = ms => new Promise(r => setTimeout(r, ms))
@@ -136,10 +137,10 @@ export function receive({ follower, onstate, onmodel }) {
     if (m.data) return void part(m); const f = follower()
     if (m.state) {
       const now = JSON.stringify(m.state); if (now !== text) { text = now; state = m.state; paint(); onstate?.(state) }
-      if (m.state.rest?.length === FACE && String(m.state.rest) !== String(rest)) { rest = m.state.rest; seated = null }
+      if (m.state.rest?.length === COUNT.face && String(m.state.rest) !== String(rest)) { rest = m.state.rest; seated = null }
     }
     const dt = last === null || m.t <= last ? 1 / 30 : Math.min(0.2, (m.t - last) / 1000); last = m.t; if (!f) return
-    if (rest) { if (seated !== f) sit(f); f.see(m.face?.length === FACE ? m.face : null, dt, m.body?.length === LIMBS ? m.body : null) } if (m.voice) f.hear(...m.voice)
+    if (rest) { if (seated !== f) sit(f); f.see(m.face?.length === COUNT.face ? m.face : null, dt, m.body?.length === COUNT.body ? m.body : null) } if (m.voice) f.hear(...m.voice)
   })
   return { shows(id) { shown = id; paint() }, /** The last state, or null. */ get state() { return state } }
 }

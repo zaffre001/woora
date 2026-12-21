@@ -186,11 +186,13 @@
     } catch (e) { stop(); console.error(e); say({ NotAllowedError: t.denied, NotFoundError: t.none, NotReadableError: t.busy, InsecureError: t.insecure }[e.name] ?? t.fail + e.message) }
     $('#go').disabled = false
   }
-  // The body and the hands are each another model to download, so each comes only when it is asked for, and stays once it is there: a switch turned off only stops it being looked at.
+  // The body and the hands are each another model to download, so each comes only when it is asked for, and is closed again when its switch goes off. Stopping the camera leaves them, so turning it back on costs nothing.
   let limbing = null
+  // a landmarker holds its model in wasm memory, which letting go of the object does not give back: close it, or turning the switch on and off piles them up
+  const drop = it => { try { it?.close() } catch (e) { console.error(e) } return null }
   function limbTrackers() {
     const want = { body: $('#body').checked, hands: $('#hands').checked }
-    if (!stream || (want.body === !!poser && want.hands === !!hander)) { if (!want.body) poser = null; if (!want.hands) hander = null; return Promise.resolve() }
+    if (!stream || (want.body === !!poser && want.hands === !!hander)) { if (!want.body) poser = drop(poser); if (!want.hands) hander = drop(hander); return Promise.resolve() }
     return limbing ??= (async () => {
       try {
         const { PoseLandmarker, HandLandmarker, FilesetResolver } = await import(CDN + '/vision_bundle.mjs'), files = await FilesetResolver.forVisionTasks(CDN + '/wasm')
@@ -201,7 +203,7 @@
         if (want.body && !poser) { say(t.limbs); poser = await make(PoseLandmarker, POSE_MODEL, { numPoses: 1 }) }
         if (want.hands && !hander) { say(t.limbs); hander = await make(HandLandmarker, HAND_MODEL, { numHands: 2 }) }
       } catch (e) { console.error(e); say(t.fail + e.message); $('#body').checked = !!poser; $('#hands').checked = !!hander }
-      finally { limbing = null; if (!$('#body').checked) poser = null; if (!$('#hands').checked) hander = null; if (stream) say(t.look) }
+      finally { limbing = null; if (!$('#body').checked) poser = drop(poser); if (!$('#hands').checked) hander = drop(hander); if (stream) say(t.look) }
     })()
   }
 

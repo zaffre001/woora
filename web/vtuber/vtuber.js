@@ -13,6 +13,9 @@ const POSE = { shoulderL: 11, shoulderR: 12, elbowL: 13, elbowR: 14, wristL: 15,
 // its hand landmarks: the wrist, then the knuckle and the tip of each finger that curls
 const WRIST = 0, PALM = 9, CURL = [[5, 8], [9, 12], [13, 16], [17, 20]]
 
+/** How many numbers a face and a body are, for anything that hands them on and has to know a whole one from a piece. */
+export const COUNT = { face: HEAD.length + SHAPES.length, body: LIMBS.length }
+
 /** What MediaPipe's FaceLandmarker found, as the numbers that Follower.see takes: yaw, pitch, roll, x, y, then the 52 shapes (a shape it does not send is 0). Null without a face. Left and right are the person's own. Degrees: yaw to the right of the picture, pitch down and roll clockwise are positive. */
 export function read(result) {
   const shapes = result.faceBlendshapes?.[0]?.categories, m = result.facialTransformationMatrixes?.[0]?.data; if (!shapes || !m) return null
