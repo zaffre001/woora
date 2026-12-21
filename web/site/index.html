@@ -2,6 +2,7 @@
 <html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>woora: 2D skeletal animation for AI agents, Unity and Godot</title>
 <meta name="description" content="Open-source (MIT) 2D skeletal animation. An AI agent rigs a layered PSD or PNG character from one text file: hair physics, head turns, IK and outfits. Plays in Unity, Godot and the browser, or follows your face in OBS as a VTuber model.">
 <link rel="canonical" href="https://zaffre001.github.io/woora/">
+<link rel="alternate" hreflang="en" href="https://zaffre001.github.io/woora/"><link rel="alternate" hreflang="ko" href="https://zaffre001.github.io/woora/ko/"><link rel="alternate" hreflang="ja" href="https://zaffre001.github.io/woora/ja/"><link rel="alternate" hreflang="x-default" href="https://zaffre001.github.io/woora/">
 <link rel="alternate" type="text/markdown" href="llms.txt" title="woora for language models">
 <meta property="og:type" content="website"><meta property="og:site_name" content="woora"><meta property="og:url" content="https://zaffre001.github.io/woora/">
 <meta property="og:title" content="woora: 2D skeletal animation for AI agents, Unity and Godot">
@@ -30,6 +31,7 @@
   pre { margin: 0 0 12px; padding: 12px; overflow: auto; border: 1px solid var(--line); border-radius: 6px; font-size: 14px } .row { display: flex; flex-wrap: wrap; gap: 16px; align-items: flex-end; margin: 24px 0 } img, video { max-width: 100%; height: auto } video { display: block; margin: 0 0 12px; border-radius: 6px }
 </style>
 <main>
+<p><a href="ko/" hreflang="ko" lang="ko">한국어</a> · <a href="ja/" hreflang="ja" lang="ja">日本語</a></p>
 <h1>woora: 2D skeletal animation for AI agents, Unity and Godot</h1>
 <p>Rig and animate a layered 2D character (PSD or PNG) with Claude Code, Codex or any agent that has a shell. The agent writes one text file, runs commands and checks the result in images and numbers. The character plays in Unity, Godot or the browser, or follows your face on a stream as a VTuber model. Open source, MIT.</p>
 <p><a href="demo/">Try it in the browser</a>, let the character <a href="demo/face.html">follow your face</a> with the webcam, play <a href="demo/jelly/">Christmas jelly</a>, a small game whose emoji are rigged automatically in the page, or see <a href="https://github.com/zaffre001/woora">woora on GitHub</a>.</p>
@@ -52,13 +54,13 @@
 <p>With any other agent, clone the repository and point the agent at <code>AGENTS.md</code>. woora needs the .NET SDK, 8 or newer, on Linux, macOS or Windows.</p>
 <h2>Make a VTuber model from a PSD</h2>
 <p>woora makes a streaming model from a layered PSD without Live2D. It follows your face and voice through a webcam and a microphone, while its hair and clothes keep swinging. It shows in OBS with a transparent background. No plugin or server is needed, and the video never leaves the page.</p>
-<p>Give your PSD to an agent, get one <code>.woora</code> file back, and open it in the <a href="demo/face.html">face page</a>. <a href="https://github.com/zaffre001/woora/blob/main/docs/vtuber-model.md">Make a streaming model from your art</a> (<a href="https://github.com/zaffre001/woora/blob/main/docs/vtuber-model.ko.md" hreflang="ko" lang="ko">한국어</a>) explains how to prepare the picture, what to ask for and what to check.</p>
+<p>Give your PSD to an agent, get one <code>.woora</code> file back, and open it in the <a href="demo/face.html">face page</a>. <a href="https://github.com/zaffre001/woora/blob/main/docs/vtuber-model.md">Make a streaming model from your art</a> (<a href="https://github.com/zaffre001/woora/blob/main/docs/vtuber-model.ko.md" hreflang="ko" lang="ko">한국어</a>, <a href="https://github.com/zaffre001/woora/blob/main/docs/vtuber-model.ja.md" hreflang="ja" lang="ja">日本語</a>) explains how to prepare the picture, what to ask for and what to check.</p>
 <h2>Is it for you?</h2>
 <p>It fits if an agent does your rigging and you want rigs you can read and diff. You direct and the agent edits: there is no editor for animating by hand. woora cannot open Live2D files. It can convert Spine exports into its own rigs, but it does not export to either format.</p>
 <h2>Documentation</h2>
 <ul>
   <li><a href="https://github.com/zaffre001/woora#readme">README</a>: overview, requirements and setup for Unity, Godot and the web</li>
-  <li><a href="https://github.com/zaffre001/woora/blob/main/SPEC.md">Specification</a> (<a href="https://github.com/zaffre001/woora/blob/main/SPEC.ko.md" hreflang="ko" lang="ko">한국어</a>): file format, commands and API</li>
+  <li><a href="https://github.com/zaffre001/woora/blob/main/SPEC.md">Specification</a> (<a href="https://github.com/zaffre001/woora/blob/main/SPEC.ko.md" hreflang="ko" lang="ko">한국어</a>, <a href="https://github.com/zaffre001/woora/blob/main/SPEC.ja.md" hreflang="ja" lang="ja">日本語</a>): file format, commands and API</li>
   <li><a href="https://github.com/zaffre001/woora/blob/main/skills/woora/SKILL.md">Rigging guide for agents</a></li>
   <li>For language models: <a href="llms.txt">llms.txt</a>, and <a href="llms-full.txt">llms-full.txt</a> with the guide and the specification in one file</li>
 </ul>

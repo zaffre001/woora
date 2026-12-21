@@ -35,7 +35,7 @@ The page itself never changes the rig, so you can play clips and try outfits, fa
 | make a VTuber model from a PSD, for OBS | [VTuber models](#vtuber-models) |
 | rig one finished illustration without an agent | [ComfyUI](#comfyui) |
 | check whether another tool fits you better | [Compared with other tools](#compared-with-other-tools) |
-| look up the format, the commands or the API | [SPEC.md](SPEC.md) ([한국어](SPEC.ko.md)) |
+| look up the format, the commands or the API | [SPEC.md](SPEC.md) ([한국어](SPEC.ko.md), [日本語](SPEC.ja.md)) |
 
 ## Quick start
 
@@ -198,7 +198,7 @@ figure.play('idle'); figure.set('blink', 1); figure.wear('outfit', 'navy')
 
 woora makes a streaming model from a layered PSD without Live2D. It follows your face and voice while its clips, hair and cloth keep moving, and it shows in OBS with a transparent background. No plugin or server is needed.
 
-1. Give your PSD to an agent. [Make a streaming model from your art](docs/vtuber-model.md) ([한국어](docs/vtuber-model.ko.md)) explains how to prepare the picture, what to ask for and what to check. The agent follows [its own guide](skills/woora/vtuber.md).
+1. Give your PSD to an agent. [Make a streaming model from your art](docs/vtuber-model.md) ([한국어](docs/vtuber-model.ko.md), [日本語](docs/vtuber-model.ja.md)) explains how to prepare the picture, what to ask for and what to check. The agent follows [its own guide](skills/woora/vtuber.md).
 2. You get one file, `hero.woora`, made with `./woora pack hero/rig.json -o hero.woora`.
 3. Open that file in the [face page](https://zaffre001.github.io/woora/demo/face.html), connect it to OBS, and add the character to your scene.
 
@@ -256,9 +256,9 @@ Based on each project's own pages in December 2026.
 
 ## Documentation
 
-- [SPEC.md](SPEC.md) ([한국어](SPEC.ko.md)): the format, the commands and the API for C#, Godot and the browser
+- [SPEC.md](SPEC.md) ([한국어](SPEC.ko.md), [日本語](SPEC.ja.md)): the format, the commands and the API for C#, Godot and the browser
 - [skills/woora/SKILL.md](skills/woora/SKILL.md): how an agent rigs a character, step by step
-- [docs/vtuber-model.md](docs/vtuber-model.md) ([한국어](docs/vtuber-model.ko.md)): a streaming model from your art
+- [docs/vtuber-model.md](docs/vtuber-model.md) ([한국어](docs/vtuber-model.ko.md), [日本語](docs/vtuber-model.ja.md)): a streaming model from your art
 - [comfyui/README.md](comfyui/README.md): the ComfyUI nodes
 - [AGENTS.md](AGENTS.md): how to change woora itself
 

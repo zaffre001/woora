@@ -8,7 +8,7 @@ from=$(git rev-parse --short HEAD); sh web/build.sh --vtuber
 out=.build/pages; rm -rf "$out"; cp -R .build/web-site "$out"
 find "$out" \( -name '*.br' -o -name '*.gz' \) -delete                    # GitHub compresses by itself
 touch "$out/.nojekyll"                                                    # or it would leave out _framework
-cp web/site/* llms.txt "$out"; mkdir "$out/img"; cp docs/danmu-bones.png docs/walker.gif docs/ask.mp4 docs/og/*.png "$out/img"   # the front page, for people and search engines, the recording of woora ask, and the pictures of shared links (docs/og/make.js)
+cp -R web/site/* llms.txt "$out"; mkdir "$out/img"; cp docs/danmu-bones.png docs/walker.gif docs/ask.mp4 docs/og/*.png "$out/img"   # the front page and the Korean and Japanese pages in ko/ and ja/, for people and search engines, the recording of woora ask, and the pictures of shared links (docs/og/make.js)
 { cat llms.txt; for f in skills/woora/SKILL.md skills/woora/vtuber.md SPEC.md; do printf '\n---\n\nFile: %s\n\n' "$f"; cat "$f"; done; } > "$out/llms-full.txt"   # all an agent needs in one file
 cp LICENSE LICENSE-ART.md "$out"
 # the .NET runtime is part of the pages, so its licence goes with it

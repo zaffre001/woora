@@ -1,6 +1,6 @@
 # 내 그림으로 방송용 모델 만들기
 
-[English](vtuber-model.md)
+[English](vtuber-model.md) | [日本語](vtuber-model.ja.md)
 
 레이어가 나뉜 PSD를 AI 에이전트에게 맡기면, 내 얼굴을 따라 움직이는 모델 파일(`.woora`)을 만들어 줍니다. 여러분은 그림을 준비하고, 부탁하고, 결과를 보고 고쳐 달라고 말하면 됩니다. 코드를 쓸 일은 없습니다.
 

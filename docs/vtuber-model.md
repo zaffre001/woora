@@ -1,6 +1,6 @@
 # Make a streaming model from your art
 
-[한국어](vtuber-model.ko.md)
+[한국어](vtuber-model.ko.md) | [日本語](vtuber-model.ja.md)
 
 Give a PSD with separate layers to an AI agent, and it makes a model file (`.woora`) that follows your face. You prepare the picture, ask for what you want, look at the result and say what to change. You write no code.
 

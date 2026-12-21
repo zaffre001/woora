@@ -1,0 +1,124 @@
+<!DOCTYPE html>
+<html lang="ja"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>イラスト1枚をレイヤー分けする: See-throughとComfyUIで自分のPCで | woora</title>
+<meta name="description" content="完成したイラスト1枚を、See-throughとComfyUIを使って自分のPC(ローカル)で髪、目、顔、服のレイヤーに分け、PSDとして保存する方法です。インストール、VRAMの設定、うまくいかないときの直し方、そして動くキャラクターにするところまで説明します。">
+<link rel="canonical" href="https://zaffre001.github.io/woora/ja/see-through.html">
+<link rel="alternate" hreflang="ja" href="https://zaffre001.github.io/woora/ja/see-through.html"><link rel="alternate" hreflang="ko" href="https://zaffre001.github.io/woora/ko/see-through.html">
+<meta property="og:type" content="article"><meta property="og:site_name" content="woora"><meta property="og:locale" content="ja_JP"><meta property="og:url" content="https://zaffre001.github.io/woora/ja/see-through.html">
+<meta property="og:title" content="イラスト1枚をレイヤー分けする: See-throughとComfyUIで自分のPCで">
+<meta property="og:description" content="完成したイラスト1枚を、自分のPCで髪、目、顔、服のレイヤーに分け、PSDとして保存する方法。">
+<meta property="og:image" content="https://zaffre001.github.io/woora/img/woora.png"><meta property="og:image:width" content="1200"><meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@type": "TechArticle",
+  "headline": "イラスト1枚をレイヤー分けする: See-throughとComfyUIで自分のPCで",
+  "description": "完成したイラスト1枚を、自分のPCで髪、目、顔、服のレイヤーに分け、PSDとして保存する方法。",
+  "inLanguage": "ja",
+  "url": "https://zaffre001.github.io/woora/ja/see-through.html",
+  "image": "https://zaffre001.github.io/woora/img/danmu-bones.png",
+  "datePublished": "2026-12-21",
+  "author": {
+    "@type": "Person",
+    "name": "Heejeong Park",
+    "url": "https://github.com/zaffre001"
+  }
+}
+</script>
+<style>
+  :root { color-scheme: dark; /* Happy Hues palette 4 */ --bg: #16161a; --head: #fffffe; --fg: #94a1b2; --line: #72757e; --on: #7f5af0 } h1, h2, b, th { color: var(--head) }
+  * { box-sizing: border-box } body { margin: 0 auto; max-width: 720px; padding: 40px 20px 64px; background: var(--bg); color: var(--fg); font: 16px/1.8 system-ui, sans-serif; line-break: strict }
+  h1 { font-size: 30px; line-height: 1.3; margin: 0 0 12px } h2 { font-size: 20px; margin: 36px 0 8px } p { margin: 0 0 12px } ul, ol { margin: 0 0 12px; padding-left: 20px } li { margin: 6px 0 } a { color: var(--head); text-decoration: underline }
+  pre { margin: 0 0 12px; padding: 12px; overflow: auto; border: 1px solid var(--line); border-radius: 6px; font-size: 14px; white-space: pre-wrap } .row { display: flex; flex-wrap: wrap; gap: 16px; align-items: flex-end; margin: 24px 0 } img, video { max-width: 100%; height: auto }
+  .wide { overflow-x: auto; margin: 0 0 12px } table { border-collapse: collapse; width: 100%; min-width: 560px } th, td { border: 1px solid var(--line); padding: 6px 10px; text-align: left; vertical-align: top }
+  nav, footer { font-size: 14px } nav { margin: 0 0 24px } footer { margin: 48px 0 0; padding-top: 16px; border-top: 1px solid var(--line) }
+</style>
+<main>
+<nav><a href="./">woora</a> · <a href="psd-vtuber.html">PSDからVTuberモデルを作る</a> · <a href="live2d-alternative.html">Live2DなしでVTuberになる</a> · <a href="spine-alternative.html">Spineの無料代替</a> · <a href="../ko/see-through.html" hreflang="ko" lang="ko">한국어</a> · <a href="../" hreflang="en" lang="en">English</a></nav>
+<h1>イラスト1枚をレイヤー分けする</h1>
+<p>キャラクターを動かすには、髪、目、顔、服が別々のレイヤーになっている必要があります。けれども、手元にあるのは完成した絵が1枚だけ、ということがよくあります。<a href="https://github.com/jtydhr88/ComfyUI-See-through">See-through</a>は、アニメ調のイラスト1枚を最大24枚の透明なレイヤーに分け、隠れていた部分まで描き足すAIです。ComfyUIで動かせば、自分のPC(ローカル)で処理されます。</p>
+<p>このページでは、See-throughで絵を分けてPSDとして保存する方法と、続けて<a href="./">woora</a>で動くキャラクターまで作る方法を説明します。どちらも無料のオープンソース(MIT)です。</p>
+
+<h2>用意するもの</h2>
+<ul>
+  <li><b>ComfyUI。</b> すでにインストールしてあるものとします。</li>
+  <li><b>グラフィックボード。</b> See-throughの説明によれば、VRAMが12GB以上ならデフォルトの設定で動きます。8GBから12GBでは<a href="#vram">設定を下げる</a>必要があります。</li>
+  <li><b>キャラクターが1人描かれたアニメ調のイラスト。</b> See-throughはこのような絵を対象に作られています。</li>
+</ul>
+<p><b>絵は外に送られますか。</b> 初回の実行時にモデルをHuggingFaceから1度ダウンロードし、その後は自分のPCのグラフィックボードで動きます。ほかの人が描いた絵なら、このように加工してよいか、先に描いた人に確かめてください。</p>
+
+<h2>1. See-throughをインストールする</h2>
+<p>ComfyUIの<code>custom_nodes</code>フォルダーに入れ、必要なパッケージをComfyUIのPythonにインストールします。</p>
+<pre><code>cd ComfyUI/custom_nodes
+git clone https://github.com/jtydhr88/ComfyUI-See-through.git
+cd ComfyUI-See-through
+pip install -r requirements.txt</code></pre>
+<p>ComfyUIを再起動すると、<b>SeeThrough</b>のカテゴリーにノードが現れます。</p>
+
+<h2>2. レイヤーに分ける</h2>
+<ol>
+  <li>See-throughのフォルダーにある<code>workflows/seethrough-basic.json</code>を、ComfyUIのウィンドウにドラッグします。</li>
+  <li><b>Load Image</b>で絵を選び、実行します。初回はモデルのダウンロードに時間がかかります。</li>
+  <li><b>SeeThrough Save PSD</b>ノードの<b>Download PSD</b>ボタンを押すと、レイヤーに分かれたPSDを受け取れます。</li>
+</ol>
+<p>できるレイヤーは次のとおりです。</p>
+<ul>
+  <li><b>頭:</b> 前髪、後ろ髪、顔、瞳、白目、まつげ、眉、鼻、口、耳、帽子、眼鏡、イヤリング</li>
+  <li><b>体:</b> 首、トップス、ボトムス、手袋、靴下と靴、しっぽ、翼、小物</li>
+</ul>
+<p>目、耳、手袋は左右に分かれ、レイヤーごとに奥行きが推定されて、前後の順序が決まります。</p>
+
+<h2 id="vram">VRAMが足りないとき</h2>
+<p>See-throughの説明がすすめる順です。下へ行くほど遅くなります。</p>
+<div class="wide"><table>
+  <tr><th>設定</th><th>変える値</th><th>効果</th></tr>
+  <tr><td><code>resolution_depth</code></td><td>720</td><td>奥行きの推定だけを低い解像度で行います。品質はあまり落ちません</td></tr>
+  <tr><td><code>resolution</code></td><td>1280から1024へ</td><td>VRAMと計算量の両方が減ります</td></tr>
+  <tr><td><code>group_offload</code></td><td>オン</td><td>VRAMを最も節約できますが、2倍から3倍遅くなります。最後の手段です</td></tr>
+</table></div>
+<p>参考までに、See-throughの説明にある計測値は、RTX 5090、解像度1280、30ステップで1枚あたり138秒です。</p>
+
+<h2>3. 動くキャラクターまで一度に: wooraのノード</h2>
+<p>wooraのComfyUIノードは、See-throughが分けたパーツを受け取り、整理したPSDとして保存して、続けてリグと動画まで作ります。エージェントも.NETもいりません。動画を作るときだけ<code>ffmpeg</code>が必要です。</p>
+<ol>
+  <li>ComfyUI-Managerの<b>Install via Git URL</b>に<code>https://github.com/zaffre001/woora</code>を入れてインストールし、ComfyUIを再起動します。</li>
+  <li>wooraのフォルダーにある<code>comfyui/workflows/picture_to_rig.json</code>を、ComfyUIのウィンドウにドラッグします。</li>
+  <li><b>Load Image</b>で絵を選び、実行します。</li>
+</ol>
+<p>Appleシリコン搭載のMacでは、このワークフローに入っている<b>Woora Low Memory (Mac)</b>ノードがSee-throughの計算を分けて行い、メモリ不足を防ぎます。結果は同じです。</p>
+<p>結果は<code>output/woora/&lt;名前&gt;_001/</code>に保存されます。実行するたびに新しいフォルダーを作り、前のものはそのまま残します。</p>
+<div class="wide"><table>
+  <tr><th>ファイル</th><th>内容</th></tr>
+  <tr><td><code>&lt;名前&gt;.psd</code></td><td>名前の付いたレイヤー。最後のレイヤー<code>background</code>は、キャラクターを消して埋めた背景です</td></tr>
+  <tr><td><code>rig.json</code>、<code>layers/</code></td><td>wooraのリグ。Unity、Godot、ブラウザーで再生します</td></tr>
+  <tr><td><code>review.png</code>、<code>idle.mp4</code></td><td>すべてのコントロールを1枚に描いた確認用の画像と、待機モーションの動画</td></tr>
+</table></div>
+<p><b>Woora Save PSD</b>は、See-throughの結果をそのまま使わず、整えます。</p>
+<ul>
+  <li>目ごとに、まつげ、瞳、白目を順に並べ、まつげを上下に分けます。</li>
+  <li>See-throughがよく間違えるところを直します。体の後ろに誤って作られた長い髪、横顔の2つ目の目、裾の隙間などです。</li>
+  <li>見えている部分の色は、元の絵から取ります。</li>
+</ul>
+<p><b>Woora Auto Rig</b>が入れるのは、ボーン、髪の物理、まばたき、視線、頭の向き、呼吸、8秒の待機モーションです。このリグは完成品ではなく出発点です。クリップや衣装などの残りは、エージェントか手作業で加えます。</p>
+
+<h2>うまくいかないとき</h2>
+<ul>
+  <li><b>顔がばらばらになる、または服に穴があくとき:</b> <code>seed</code>の値を変えて、もう1度実行します。wooraのワークフローでは、2つの<code>seed</code>を同じ値にそろえて変えます。</li>
+  <li><b>一部だけ気に入らないとき:</b> PSDをペイントソフトで直接直します。レイヤー名をそのままにしておけば、wooraの<code>psd_to_rig.json</code>ワークフローで、直したPSDからもう1度リグを作れます。</li>
+  <li><b>隠れていた部分は、AIが描き足したものです。</b> 前髪の下の額や、髪の後ろの体は推測で描かれているので、元の絵の作者の意図とは違うことがあります。</li>
+</ul>
+
+<h2>分けたPSDでできること</h2>
+<ul>
+  <li><a href="psd-vtuber.html">PSDからVTuberモデルを作る</a>: 自分の顔に合わせて動く配信用モデル。話すときに口が開くようにするには、口の線、口の中、舌のレイヤーがさらに必要です。</li>
+  <li><a href="spine-alternative.html">Unityのゲームに入れる</a>: wooraのUnityパッケージで再生します。カードゲームMachinaは、イラスト40枚をこの方法で動かしています。</li>
+  <li>Live2Dなど、ほかのツールで手作業でリギングする。See-throughのPSDはそのまま使えます。</li>
+</ul>
+
+<h2>もっと詳しく</h2>
+<ul>
+  <li><a href="https://github.com/jtydhr88/ComfyUI-See-through" hreflang="en">ComfyUI-See-through</a>(英語): インストール、設定、モデルを手動で置く方法</li>
+  <li><a href="https://github.com/zaffre001/woora/blob/main/comfyui/README.md" hreflang="en">wooraのComfyUIノード</a>(英語): ノードの説明とレイヤー名の規則</li>
+</ul>
+<footer>See-throughはshitagaki-labの研究で、ComfyUI-See-throughはjtydhr88によるプラグインです。wooraはこれらとは別のプロジェクトです。See-throughについての内容は、2026年12月21日時点のそのリポジトリの説明によります。</footer>
+</main></html>

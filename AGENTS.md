@@ -17,7 +17,7 @@ woora rigs and animates layered 2D characters from a text file and plays them in
 | `godot/` | the Godot extension (`src/`, built with `build.sh` by NativeAOT), the addon and its test project |
 | `cli/` | the commands and the headless renderer. `Notes.cs` is `ask` and `notes`, `NotesPage.cs` the page of `ask`: one C# string, so no double quotes in it. `Source.cs` is a rig as text with the place of each value and who names whom, `Edit.cs` is `get` and `set` on top of it: a new key of the format that names a bone or a layer goes into the tables in `Source.cs` |
 | `tests/` | small rigs whose answers are known |
-| `comfyui/` | ComfyUI nodes: See-through's parts to a layered PSD (`parts.py`, `layers.py`, `psd.py`), a PSD to a rig by its layer names (`rigger.py`), and a video. Python; they run the `woora` of this clone, or fetch the release's build of it when nothing can build it |
+| `comfyui/` | ComfyUI nodes: See-through's parts to a layered PSD (`parts.py`, `layers.py`, `psd.py`), with less memory on a Mac (`lowmem.py`), a PSD to a rig by its layer names (`rigger.py`), and a video. Python; they run the `woora` of this clone, or fetch the release's build of it when nothing can build it |
 | `__init__.py`, `pyproject.toml`, `requirements.txt`, `.comfyignore` | the nodes as ComfyUI-Manager and the Comfy Registry install them: the whole repository in `custom_nodes`, less what `.comfyignore` leaves out |
 | `.github/workflows/release.yml` | on each release: builds `woora` for each system ahead of time (NativeAOT) and attaches it, then publishes the nodes to the Comfy Registry |
 | `danmu/`, `examples/` | example rigs |
@@ -30,7 +30,7 @@ woora rigs and animates layered 2D characters from a text file and plays them in
 2. `./woora check` finds no errors in `danmu/rig.json` and in the `rig.json` of `examples/bear`, `examples/walker`, `examples/robot`, `examples/claude`, `examples/snake` and `examples/closet`.
 3. If drawing or motion could have changed, compare the output of `view`, `sheet` and `shake` from the old and the new build. (`woora diff` compares two rigs, not two builds, and `woora match` a rig with its original picture.)
 4. If the core's API or anything in `godot/` changed, run `godot/build.sh` and `godot/test.sh`, also with `build.sh --vtuber` if the module changed. GitHub Actions does so on Linux, Windows and Intel Macs, but compares the pictures only on Linux.
-5. If the format, a command or the API changed, update both `SPEC.md` and `SPEC.ko.md`, and `skills/woora/SKILL.md` if it mentions it. For anything a VTuber model uses, also `skills/woora/vtuber.md` and both `docs/vtuber-model.md` and `docs/vtuber-model.ko.md`.
-6. If the page of `woora ask` changed, use it in a browser, with `?lang=en` and with `?lang=ko`: draw, save a note, change the rig, answer the note. No test opens it. Every text on it stands there in both languages, and it must never write to the rig.
+5. If the format, a command or the API changed, update `SPEC.md`, `SPEC.ko.md` and `SPEC.ja.md`, and `skills/woora/SKILL.md` if it mentions it. For anything a VTuber model uses, also `skills/woora/vtuber.md` and `docs/vtuber-model.md`, `docs/vtuber-model.ko.md` and `docs/vtuber-model.ja.md`.
+6. If the page of `woora ask` changed, use it in a browser, with `?lang=en`, `?lang=ko` and `?lang=ja`: draw, save a note, change the rig, answer the note. No test opens it. Every text on it stands there in all three languages, and it must never write to the rig.
 
 GitHub Actions runs 1 and 2 on Linux and Windows. The code is C# 9 with no packages, except Burst in the Unity player, and must also build with the .NET 6 inside Unity. Keep every `.meta` file next to its asset.
