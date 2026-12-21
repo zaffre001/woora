@@ -29,6 +29,7 @@ jobs:
           echo '{"sdk": {"version": "${{ matrix.dotnet }}.0.100", "rollForward": "latestFeature"}}' > global.json
           dotnet --version
       - run: ./woora test
+      - run: .github/version.sh --check
       - name: Check the examples
         run: for r in danmu examples/bear examples/walker examples/robot examples/claude examples/snake examples/closet; do ./woora check $r/rig.json; done
       - name: The VTuber module stays out of games
