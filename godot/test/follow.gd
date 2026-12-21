@@ -46,6 +46,14 @@ func run(t):
 	t.ok("a body with no face is still a picture, and the face is let go of", not f.following())
 	for i in 45: f.see({"yaw": 0.0}, 1.0 / 30); f.advance(1.0 / 30)
 	t.ok("and the face comes back on its own", f.following())
+	# a link that picks tells the game when it lands on another value: the switch of the smiling mouth goes on, and off again
+	var picks := []; f.picked.connect(func(name, value): picks.append("%s=%d" % [name, value]))
+	for i in 30: f.see({"yaw": 0.0, "mouthSmileLeft": 0.9, "mouthSmileRight": 0.9}, 1.0 / 30); f.advance(1.0 / 30)
+	for i in 30: f.see({"yaw": 0.0}, 1.0 / 30); f.advance(1.0 / 30)
+	t.ok("a switch going on and off is told by the signal picked: %s" % [picks], picks == ["smileMouth=1", "smileMouth=0"])
+	# and each finger rides in the dictionary by its own name
+	for i in 30: f.see({"yaw": 0.0, "shoulderLX": 0.6, "shoulderRX": 0.4, "handLSeen": 1, "indexL": 1.0, "thumbR": 0.5}, 1.0 / 30); f.advance(1.0 / 30)
+	t.ok("fingers go through by name", f.following())
 	f.unfollow(); f.advance(0.1); t.ok("unfollow gives the figure back", not f.following() and f.point("crown").origin.distance_to(rest.origin) < 0.5)
 	print("       the error below is meant to be there: nothing is followed")
 	f.see({}, 0.0); t.ok("a picture without following is a mistake, and the figure lives on", not f.following())

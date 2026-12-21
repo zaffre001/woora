@@ -11,13 +11,14 @@ namespace Woora.Web
         // one follower and one listener per figure, by its number. Unfollow lets both go
         static readonly Dictionary<int, Follower> followers = new Dictionary<int, Follower>();
         static readonly Dictionary<int, LipSync> listeners = new Dictionary<int, LipSync>();
+        static readonly List<string> picks = new List<string>();   // what a step picked, as names and values one after the other, handed back by StepFollower
 
         /// <summary>Makes a figure follow a face, with a follow file that is checked against its rig. Throws with every problem of the file. Takes the place of a follower that was there.</summary>
         [JSExport] internal static void Follow(int f, string map)
         {
             var rig = figures[f].Skel.Rig; var m = FollowMap.Load(map, rig); if (!m.Ok) throw new ArgumentException("the follow file has errors:\n" + string.Join("\n", m.Issues));
             if (followers.TryGetValue(f, out var old)) old.Release(figures[f].Skel); // so that the figure does not keep what the old one put on it
-            followers[f] = new Follower(m);
+            var o = followers[f] = new Follower(m); o.Picked += (name, value) => { picks.Add(name); picks.Add(value.ToString(System.Globalization.CultureInfo.InvariantCulture)); };
         }
         /// <summary>Lets the figure go, and stops listening to it. Called when the figure is no longer followed.</summary>
         [JSExport] internal static void Unfollow(int f)
@@ -51,8 +52,12 @@ namespace Woora.Web
         }
         /// <summary>What a voice says about the mouth: open from 0 shut to 1 wide, form from -1 round to 1 wide. Call it all the time while the voice is heard.</summary>
         [JSExport] internal static void Hear(int f, double open, double form) => FollowerOf(f).Hear((float)open, (float)form);
-        /// <summary>Puts the follow on the figure, dt seconds later. Called every frame that is drawn, before figure.frame.</summary>
-        [JSExport] internal static void StepFollower(int f, double dt) => FollowerOf(f).Step(figures[f].Skel, (float)dt);
+        /// <summary>Puts the follow on the figure, dt seconds later. Called every frame that is drawn, before figure.frame. Gives what links that pick landed on in it, as a name and its value after each other; mostly nothing.</summary>
+        [JSExport] internal static string[] StepFollower(int f, double dt)
+        {
+            picks.Clear(); FollowerOf(f).Step(figures[f].Skel, (float)dt); if (picks.Count == 0) return Array.Empty<string>();
+            var all = picks.ToArray(); picks.Clear(); return all;
+        }
         [JSExport] internal static void Recenter(int f) => FollowerOf(f).Recenter();
         [JSExport] internal static void SetMirror(int f, bool on) => FollowerOf(f).Mirror = on;
         [JSExport] internal static bool Mirror(int f) => FollowerOf(f).Mirror;

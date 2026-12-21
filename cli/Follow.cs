@@ -41,6 +41,8 @@ namespace Woora.Cli
             said.Add(("controls", trip.Tracks.Select(t => new { name = t.Name, range = new[] { t.Lo, t.Hi }, lowest = R(t.Least) + 0f, highest = R(t.Most) + 0f, atEnd = R(length > 0 ? (float)(t.AtEnd / length) : 0) })));
             // and which skin each link that wears one put on, and for how long. An option at 0 was never reached by this take
             if (trip.Skins.Count > 0) said.Add(("skins", trip.Skins.Select(d => new { name = d.Name, wore = d.Options.Select((o, i) => new { option = o, seconds = R((float)d.Seconds[i]) + 0f, share = R(length > 0 ? (float)(d.Seconds[i] / length) : 0) + 0f }) })));
+            // and when each link that picks landed on another value, as a host is told it: the gestures of the take, also of a switch that only opens others
+            if (trip.Picks.Count > 0) said.Add(("picks", trip.Picks.Select(p => new { at = R((float)p.at) + 0f, name = p.name, value = p.value })));
             said.Add(("issues", issues.Select(Show)));
             Out(new Fields { All = said }); return 0;
         }
@@ -66,12 +68,13 @@ namespace Woora.Cli
                 public void Add(string option, double dt) { int i = Options.IndexOf(option); if (i < 0) { Options.Add(option); Seconds.Add(0); i = Options.Count - 1; } Seconds[i] += dt; }
             }
 
-            readonly Follower f; readonly Skel s; readonly Take take; double at;
+            readonly Follower f; readonly Skel s; readonly Take take; double at, now;
             public readonly List<Track> Tracks = new List<Track>(); public readonly List<Dressed> Skins = new List<Dressed>(); public double? Ready;
+            public readonly List<(double at, string name, int value)> Picks = new List<(double, string, int)>();
 
             public Trip(Follower f, Skel s, Take take)
             {
-                this.f = f; this.s = s; this.take = take;
+                this.f = f; this.s = s; this.take = take; f.Picked += (n, v) => Picks.Add((now, n, v));
                 for (int i = 0; i < f.Map.Links.Count; i++)
                 {
                     var l = f.Map.Links[i];
@@ -90,7 +93,7 @@ namespace Woora.Cli
             {
                 while (at < t - 1e-9)
                 {
-                    double next = Math.Min(t, at + 1 / 60.0); take.Play(f, s, (float)at, (float)next); s.Update((float)(next - at)); Look(next, next - at); at = next;
+                    double next = Math.Min(t, at + 1 / 60.0); now = next; take.Play(f, s, (float)at, (float)next); s.Update((float)(next - at)); Look(next, next - at); at = next;
                 }
             }
 

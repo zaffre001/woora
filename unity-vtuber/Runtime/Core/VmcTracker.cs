@@ -131,14 +131,15 @@ namespace Woora.Vtuber
         // The bones from the hips out to each hand, parents before children, as a VRM humanoid names them. A bone that never comes stays as it was drawn, so a tracker
         // that sends fewer of them still gives an arm: without UpperChest, for one, the shoulder hangs off the chest.
         const int Hips = 0, SpineB = 1, ChestB = 2, UpperChestB = 3, ShoulderL = 4, UpperArmL = 5, LowerArmL = 6, HandBL = 7, ShoulderR = 8, UpperArmR = 9, LowerArmR = 10, HandBR = 11,
-            CurlL = 12, CurlR = 16, Bones = 20;   // then four fingers of each hand, whose bend alone is read
+            CurlL = 12, CurlR = 16, ThumbL = 20, ThumbR = 22, Bones = 24;   // then four fingers of each hand and the two outer joints of each thumb, whose bend alone is read
         static readonly string[] BoneNames =
         {
             "Hips", "Spine", "Chest", "UpperChest", "LeftShoulder", "LeftUpperArm", "LeftLowerArm", "LeftHand", "RightShoulder", "RightUpperArm", "RightLowerArm", "RightHand",
             "LeftIndexIntermediate", "LeftMiddleIntermediate", "LeftRingIntermediate", "LeftLittleIntermediate",
-            "RightIndexIntermediate", "RightMiddleIntermediate", "RightRingIntermediate", "RightLittleIntermediate"
+            "RightIndexIntermediate", "RightMiddleIntermediate", "RightRingIntermediate", "RightLittleIntermediate",
+            "LeftThumbIntermediate", "LeftThumbDistal", "RightThumbIntermediate", "RightThumbDistal"
         };
-        static readonly int[] Parent = { -1, Hips, SpineB, ChestB, UpperChestB, ShoulderL, UpperArmL, LowerArmL, UpperChestB, ShoulderR, UpperArmR, LowerArmR, -1, -1, -1, -1, -1, -1, -1, -1 };
+        static readonly int[] Parent = { -1, Hips, SpineB, ChestB, UpperChestB, ShoulderL, UpperArmL, LowerArmL, UpperChestB, ShoulderR, UpperArmR, LowerArmR, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1 };
         static readonly byte[][] boneKeys = Keys();
         static byte[][] Keys() { var k = new byte[BoneNames.Length][]; for (int i = 0; i < BoneNames.Length; i++) k[i] = Ascii(BoneNames[i]); return k; }
 
@@ -182,7 +183,18 @@ namespace Woora.Vtuber
             body.HandL = seen && came[HandBL]; body.HandR = seen && came[HandBR];
             body.WristLRot = Points(HandBL, -1); body.WristRRot = Points(HandBR, 1);
             body.GripL = Curl(CurlL); body.GripR = Curl(CurlR);
+            body.FingersL[Body.Thumb] = Thumb(ThumbL); body.FingersR[Body.Thumb] = Thumb(ThumbR);
+            for (int k = 0; k < 4; k++) { body.FingersL[Body.Index + k] = Bend(CurlL + k, 90); body.FingersR[Body.Index + k] = Bend(CurlR + k, 90); }
         }
+        /// <summary>How far one bone is bent from where it was drawn, 0 to 1 where full degrees is 1. 0 for a bone that never came.</summary>
+        float Bend(int bone, double full)
+        {
+            if (!came[bone]) return 0;
+            double w = Math.Abs(local[7 * bone + 6]); if (w > 1) w = 1;
+            return Clamp01((float)(2 * Math.Acos(w) * Deg / full));
+        }
+        /// <summary>A thumb folds at two joints, each less than a finger does, so the two together are read, and 120 degrees between them is curled into the palm.</summary>
+        float Thumb(int first) => Clamp01(Bend(first, 120) + Bend(first + 1, 120));
         /// <summary>Which way a hand points in the picture: the fingers lie along the arm, so the hand's own x axis turned by the whole chain and laid flat on the picture. Away: -1 for the left hand, whose fingers point along -x in a T pose, 1 for the right.</summary>
         float Points(int bone, double away)
         {

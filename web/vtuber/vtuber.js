@@ -6,12 +6,13 @@ const SHAPES = ['browDownLeft', 'browDownRight', 'browInnerUp', 'browOuterUpLeft
 const HEAD = ['yaw', 'pitch', 'roll', 'x', 'y'], INDEX = new Map(SHAPES.map((n, i) => [n, i])), NONE = new Float64Array(0)
 const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v)), DEG = 180 / Math.PI
 // the numbers of a body, in the order of the core's Body.Names
-const SPOTS = ['shoulderL', 'shoulderR', 'elbowL', 'elbowR', 'wristL', 'wristR']
-const LIMBS = [...SPOTS.flatMap(s => [s + 'X', s + 'Y', s + 'Z']), 'wristLRot', 'wristRRot', 'gripL', 'gripR', 'handLSeen', 'handRSeen']
+const SPOTS = ['shoulderL', 'shoulderR', 'elbowL', 'elbowR', 'wristL', 'wristR'], FINGERS = ['thumb', 'index', 'middle', 'ring', 'pinky']
+const LIMBS = [...SPOTS.flatMap(s => [s + 'X', s + 'Y', s + 'Z']), 'wristLRot', 'wristRRot', 'gripL', 'gripR', 'handLSeen', 'handRSeen', ...FINGERS.map(f => f + 'L'), ...FINGERS.map(f => f + 'R')]
 // MediaPipe's pose landmarks, by its own numbering. Its left and right are the person's own, as woora's are.
 const POSE = { shoulderL: 11, shoulderR: 12, elbowL: 13, elbowR: 14, wristL: 15, wristR: 16 }
-// its hand landmarks: the wrist, then the knuckle and the tip of each finger that curls
-const WRIST = 0, PALM = 9, CURL = [[5, 8], [9, 12], [13, 16], [17, 20]]
+// its hand landmarks: the wrist, then the knuckle and the tip of each finger that curls. And each finger as a chain of joints, thumb first, from where it starts to its tip
+const WRIST = 0, PALM = 9, CURL = [[5, 8], [9, 12], [13, 16], [17, 20]], CHAINS = [[1, 2, 3, 4], [0, 5, 6, 7, 8], [0, 9, 10, 11, 12], [0, 13, 14, 15, 16], [0, 17, 18, 19, 20]]
+const BENT = [120, 240, 240, 240, 240] // degrees of all its joints together at which a finger is curled into the palm: three joints of a finger, the two outer ones of a thumb
 
 /** How many numbers a face and a body are, for anything that hands them on and has to know a whole one from a piece. */
 export const COUNT = { face: HEAD.length + SHAPES.length, body: LIMBS.length }
@@ -38,26 +39,28 @@ export function readBody(pose, hands, aspect = 1) {
     v[3 * i] = m.x; v[3 * i + 1] = m.y * aspect; v[3 * i + 2] = -m.z   // MediaPipe counts depth away from the camera, woora toward it
   }
   // a hand of its own says more about the fingers than the arm does; without one the hand follows the forearm and stays open
-  const at = LIMBS.indexOf('wristLRot')
+  const at = LIMBS.indexOf('wristLRot'), tips = LIMBS.indexOf('thumbL')
   for (const left of [true, false]) {
-    const h = hand(hands, p, left, aspect), k = left ? 0 : 1
+    const i = hand(hands, p, left, aspect), h = i < 0 ? null : hands.landmarks[i], k = left ? 0 : 1
     const elbow = p[POSE[left ? 'elbowL' : 'elbowR']], wrist = p[POSE[left ? 'wristL' : 'wristR']]
     const to = h ? { x: h[PALM].x - h[WRIST].x, y: (h[PALM].y - h[WRIST].y) * aspect } : { x: wrist.x - elbow.x, y: (wrist.y - elbow.y) * aspect }
     v[at + k] = Math.atan2(to.x, -to.y) * DEG                          // 0 with the fingers up, clockwise positive, as the core reads it
     v[at + 2 + k] = h ? grip(h, aspect) : 0
     v[at + 4 + k] = h || (wrist.visibility === undefined || wrist.visibility > 0.5) ? 1 : 0
+    const world = hands?.worldLandmarks?.[i], f = !h ? null : world?.length === h.length ? fingers(world, 1) : fingers(h, aspect)
+    for (let j = 0; j < FINGERS.length; j++) v[tips + FINGERS.length * k + j] = f ? f[j] : 0
   }
   return v
 }
-// The hand of one side out of a HandLandmarkerResult: of the hands whose wrist lies nearer this side's wrist of the pose than the other one, the nearest.
-// MediaPipe's own Left and Right are not used. Its documents disagree on whether they hold for a mirrored picture or for one that is not, and it can
-// call both hands the same; the pose knows the person's sides, and a hand's wrist is where the pose's is.
+// Which hand of a HandLandmarkerResult is of one side, by its place in the result, or -1: of the hands whose wrist lies nearer this side's wrist of the pose than the
+// other one, the nearest. MediaPipe's own Left and Right are not used. Its documents disagree on whether they hold for a mirrored picture or for one that is not, and
+// it can call both hands the same; the pose knows the person's sides, and a hand's wrist is where the pose's is.
 function hand(hands, pose, left, aspect) {
-  const all = hands?.landmarks; if (!all?.length) return null
+  const all = hands?.landmarks; if (!all?.length) return -1
   const mine = pose[POSE[left ? 'wristL' : 'wristR']], other = pose[POSE[left ? 'wristR' : 'wristL']]
   const far = (h, w) => Math.hypot(h[WRIST].x - w.x, (h[WRIST].y - w.y) * aspect)
-  let best = null, near = Infinity
-  for (const h of all) { const d = far(h, mine); if (d < far(h, other) && d < near) { best = h; near = d } }
+  let best = -1, near = Infinity
+  all.forEach((h, i) => { const d = far(h, mine); if (d < far(h, other) && d < near) { best = i; near = d } })
   return best
 }
 // How far the fingers are curled, 0 an open hand to 1 a fist: how far each tip sits from its knuckle, against the palm, which makes it the same at any distance from the camera.
@@ -70,6 +73,14 @@ function grip(h, aspect = 1) {
   for (const [mcp, tip] of CURL) sum += clamp((1.1 - far(tip, mcp) / palm) / 0.7, 0, 1)
   return sum / CURL.length
 }
+// How far each finger is curled, thumb first, 0 straight to 1 curled into the palm: how far it bends at its joints, all together. An angle needs no length, so a short
+// finger reads as a long one does, and it is taken in depth, so a finger that curls toward the camera reads as one that curls across it. In MediaPipe's world landmarks,
+// which are in metres, or else in the picture's, with the height and the depth on the scale of the width, as MediaPipe gives the depth of a hand.
+function fingers(h, aspect) {
+  const at = i => [h[i].x, h[i].y * aspect, h[i].z ?? 0], along = (a, b) => { const p = at(a), q = at(b); return [q[0] - p[0], q[1] - p[1], q[2] - p[2]] }
+  const turn = (u, v) => { const n = Math.hypot(...u) * Math.hypot(...v); return n > 0 ? Math.acos(clamp((u[0] * v[0] + u[1] * v[1] + u[2] * v[2]) / n, -1, 1)) * DEG : 0 }
+  return CHAINS.map((c, f) => { let sum = 0; for (let j = 2; j < c.length; j++) sum += turn(along(c[j - 2], c[j - 1]), along(c[j - 1], c[j])); return clamp(sum / BENT[f], 0, 1) })
+}
 
 /** A figure that follows a face and a voice. mapText: the follow file, such as examples/claude/follow.json. Free it before its figure. */
 export class Follower {
@@ -80,8 +91,13 @@ export class Follower {
   }
   /** values: from read() (or any array of its 57 numbers), or null when no face is seen. dt: seconds since the picture before. body: from readBody(), or null when no body is tracked; a face and a body come and go on their own. */
   see(values, dt, body = null) { this.core.See(this.id, values ? new Float64Array(values) : NONE, body ? new Float64Array(body) : NONE, dt) }
-  /** Puts the follow on the figure, dt seconds later. Called every frame that is drawn, before figure.frame(dt). */
-  step(dt) { this.core.StepFollower(this.id, dt) }
+  /** Puts the follow on the figure, dt seconds later. Called every frame that is drawn, before figure.frame(dt). Then calls onpick for each link that picks and landed on another value. */
+  step(dt) {
+    const p = this.core.StepFollower(this.id, dt)
+    for (let i = 0; i + 1 < p.length; i += 2) this.onpick?.(p[i], Number(p[i + 1]))
+  }
+  /** Set it to a function(name, value): a switch of the follow file went on (1) or off (0), a toggle changed over, steps went to another band. To act on a gesture, as with a sound or another scene in OBS. */
+  onpick = null
   /** Takes how the person sits from now on as looking straight ahead. */
   recenter() { this.core.Recenter(this.id) }
   get mirror() { return this.core.Mirror(this.id) }

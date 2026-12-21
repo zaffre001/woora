@@ -1,6 +1,7 @@
 // Makes a SkelPlayer's figure follow a face: from a VMC tracker on this computer or the network, or from See for a tracker of one's own. The follow file says which control follows what.
 using System;
 using UnityEngine;
+using UnityEngine.Events;
 
 namespace Woora.Vtuber
 {
@@ -16,6 +17,10 @@ namespace Woora.Vtuber
         [Tooltip("Where the face comes from. Vmc: a VMC tracker sends it to the port below. None: only See gives it.")] public Source source = Source.Vmc;
         [Tooltip("The UDP port the VMC protocol comes in on. The tracker must send to the same port.")] public int port = VmcTracker.UsualPort;
         [Tooltip("Lets other computers and phones on the network send the face to this one. Off: only this computer can, so nobody else on the network can move the figure.")] public bool otherComputers;
+        [Tooltip("Called with the name and the new value of a link of the follow file that picks: a switch that went on (1) or off (0), a toggle that changed over, steps that went to another band. For a sound or anything else a gesture should set off.")]
+        public UnityEvent<string, int> onPick = new UnityEvent<string, int>();
+        /// <summary>The same as onPick, for code.</summary>
+        public event Action<string, int> Picked;
 
         SkelPlayer player; VmcTracker tracker; Skel last; float since; bool dirty; readonly Face picture = new Face(); readonly Body limbs = new Body();
         TextAsset usedFollow; int usedPort; Source usedSource; bool usedOther;   // what the tracker was opened with, so a change of these reopens it
@@ -45,7 +50,7 @@ namespace Woora.Vtuber
             var map = FollowMap.Load(follow.text, last.Rig);
             if (!map.Ok) { Debug.LogError($"{name}: the follow file {follow.name} has errors:\n{string.Join("\n", map.Issues)}", this); enabled = false; return; }
             if (map.Issues.Count > 0) Debug.LogWarning($"{name}: the follow file {follow.name}:\n{string.Join("\n", map.Issues)}", this);
-            Follower = new Follower(map); Tune();
+            Follower = new Follower(map); Follower.Picked += (n, v) => { Picked?.Invoke(n, v); onPick?.Invoke(n, v); }; Tune();
             OpenTracker();
         }
         void Tune() { var map = Follower.Map; Follower.Mirror = map.Mirror != otherWay; Follower.Strength = map.Strength * strength; }

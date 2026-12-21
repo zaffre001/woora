@@ -106,7 +106,7 @@
 
   // Draws a model in the place of the one before. If it has errors, the one before stays
   async function show(model) {
-    const next = await open($('#stage'), model); if (!$('#teach').hidden) quit(); shown?.close(); shown = next; figure = window.figure = next.figure; follow = next.follow; until = 0; if (audio) { follow.listen(audio.ctx.sampleRate); recall() }
+    const next = await open($('#stage'), model); if (!$('#teach').hidden) quit(); shown?.close(); shown = next; figure = window.figure = next.figure; follow = next.follow; follow.onpick = (name, value) => sender.pick(name, value); until = 0; if (audio) { follow.listen(audio.ctx.sampleRate); recall() }
     for (const id of ['#gestures', '#faces', '#outfits']) $(id).replaceChildren(); let view = null; try { const k = JSON.parse(localStorage.getItem(VIEW)); if (k?.id === model.id) view = k } catch { /* nothing kept */ }
     const base = ground(model), clips = Object.keys(model.clips).filter(c => c !== base), all = clips.map(c => add('#gestures', t.names[c] ?? c)); clips.forEach((c, i) => {
       press(all[i], false); all[i].onclick = () => { const on = sender.state.gesture !== c; choose({ gesture: on ? c : '' }); all.forEach((b, k) => press(b, on && k === i)); until = on && !model.clips[c].loop ? performance.now() + 1000 * model.clips[c].length : 0; release = all[i] } })

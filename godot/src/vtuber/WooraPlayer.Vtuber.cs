@@ -11,6 +11,9 @@ namespace Woora.Godot
         Follower follower; VmcTracker tracker; Rig followRig; string followPath, followText; // the follow file as it was read, and for which figure
         readonly Woora.Vtuber.Face pending = new Woora.Vtuber.Face(); readonly Woora.Vtuber.Body pendingBody = new Woora.Vtuber.Body(); float sincePicture; // what the tracker last gave, and how long ago that was
         LipSync lip; long lipRate; Voice voice; int learning = -1; // made when the first voice comes, and again when the rate changes
+        readonly List<(string name, int value)> picks = new List<(string, int)>(); // what links that pick landed on in a step, told as the signal picked once it is over
+
+        static partial void MoreSignals(List<(string name, (string name, VT type)[] args)> all) => all.Add(("picked", new[] { ("name", VT.String), ("value", VT.Int) }));
 
         static partial void More(List<Method> all)
         {
@@ -41,7 +44,7 @@ namespace Woora.Godot
                 if (!map.Ok) return false;
                 Unfollow(); // the one before lets go of the port first, so that the same port can be taken again
                 tracker = port > 0 ? new VmcTracker(port) : null; // only on this computer; throws when another program has the port
-                followPath = path; followText = text; followRig = r; follower = new Follower(map); return true;
+                followPath = path; followText = text; followRig = r; follower = new Follower(map); follower.Picked += (n, v) => picks.Add((n, v)); return true;
             }
             catch (Exception x) { Gd.Error($"{path}: {x.Message}"); return false; }
         }
@@ -50,7 +53,7 @@ namespace Woora.Godot
         void Unfollow()
         {
             if (follower != null && skel != null) follower.Release(skel);
-            follower = null; tracker?.Dispose(); tracker = null; followRig = null; followPath = followText = null;
+            follower = null; tracker?.Dispose(); tracker = null; followRig = null; followPath = followText = null; picks.Clear();
         }
 
         partial void Leave() { tracker?.Dispose(); tracker = null; follower = null; } // the node goes away: its socket with it
@@ -75,6 +78,9 @@ namespace Woora.Godot
                 follower.Step(skel, seconds);
             }
             catch (Exception x) { Gd.Error($"{followPath}: {x.Message}"); Unfollow(); }
+            if (picks.Count == 0) return;
+            var all = picks.ToArray(); picks.Clear(); // a script that acts on one may follow another file
+            foreach (var (name, value) in all) Gd.Do(Self, "emit_signal", "picked", name, value);
         }
 
         /// <summary>One picture from a script: its values by the names of Face.Set and of Body.Set, in the one Dictionary. An empty Dictionary is a picture with nobody in it; a face and a body are each seen only when a name of theirs is given.</summary>

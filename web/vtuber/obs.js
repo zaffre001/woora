@@ -78,6 +78,16 @@ export class Sender {
   /** state: anything that JSON can hold, such as { wear: 'navy' }. Change it with set. Its `model` is the id of the model from model.js, or '' for the page's own figure. */
   constructor(state = {}) { this.state = { model: '', ...state }; this.obs = null; this.told = -1e9; this.turn = 0; this.recenter() }
   set(state) { Object.assign(this.state, state); this.told = -1e9 }
+  /**
+   * Tells OBS that a link of the follow file picked, as the follower's onpick gives it: follower.onpick = (name, value) => sender.pick(name, value).
+   * Every program connected to the WebSocket server of OBS gets it as a CustomEvent, { woora: 'pick', name, value }, and the Advanced Scene Switcher plugin, where it
+   * is there, as the message "woora name value", which a macro can wait for to change the scene or play a sound. Nothing goes while OBS is not connected.
+   */
+  pick(name, value) {
+    const obs = this.obs; if (!obs) return
+    obs.ask('BroadcastCustomEvent', { eventData: { woora: 'pick', name, value } })   // answers are not waited for: a plugin that is not there says so, and that is all
+    obs.ask('CallVendorRequest', { vendorName: 'AdvancedSceneSwitcher', requestType: 'AdvancedSceneSwitcherMessage', requestData: { message: `woora ${name} ${value}` } })
+  }
   /** To be called when the follower of this page is recentered. How the person sits is told to the figure in OBS, which may be opened at any moment, with the head turned. */
   recenter() { this.rest = null; this.seen = 0; this.rows = []; this.told = -1e9 }
   /** One picture of the camera: values from read(), or null when no face is seen. dt: seconds since the one before. voice: [open, form], or null when no voice is listened to. body: from readBody(), or null when the body is not tracked. Call it all the time, also without a camera: the state goes this way too. */

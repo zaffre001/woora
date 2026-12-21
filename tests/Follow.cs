@@ -46,7 +46,7 @@ namespace Woora.Tests
         static partial void FollowTests()
         {
             PackTests(); PosesTake();
-            FollowParity(); FollowCover(); FollowHides(); FollowLost(); FollowAway(); FollowBands(); FollowEither(); FollowWears(); FollowBodySignals(); FollowFive(); FollowGateLost(); FollowGestures(); FollowBodyTake(); FollowRelease(); FollowMessages(); FollowTakes(); FollowHear(); FollowBoth(); FollowSteps();
+            FollowParity(); FollowCover(); FollowHides(); FollowLost(); FollowAway(); FollowBands(); FollowEither(); FollowWears(); FollowBodySignals(); FollowFive(); FollowGateLost(); FollowGestures(); FollowFingers(); FollowFlatTurn(); FollowPicks(); FollowBodyTake(); FollowRelease(); FollowMessages(); FollowTakes(); FollowHear(); FollowBoth(); FollowSteps();
         }
 
         // The old JavaScript and this port, picture by picture. From half a second on, Step has taken over fully, so the values are the targets themselves.
@@ -414,6 +414,98 @@ namespace Woora.Tests
             Near("with both out it is on", FollowStood(both, w, null, Arms(true, true), 1, "happy"), 1, 1e-3f);
         }
 
+        // Each finger is a signal of its own, of its own hand, with the mirror in it, so that a V can be told from a fist and from an open hand.
+        static void FollowFingers()
+        {
+            var rig = FollowFigure().Rig;
+            Body Hand(params float[] left) { var b = FollowBodyAt(); for (int k = 0; k < Body.Fingers; k++) b.FingersL[k] = left[k]; b.GripL = (left[1] + left[2] + left[3] + left[4]) / 4; return b; }
+            var map = FollowMap.Load(FollowJ("{'wooraFollow':1,'mirror':false,'controls':{'lookX':'thumbL','lookY':'indexL','happy':'pinkyL','talk':'middleR'}}"), rig);
+            Ok("a follow file may go by each finger", map.Ok, string.Join(" | ", map.Issues));
+            var f = new Follower(map); var s = FollowFigure();
+            FollowStood(f, s, null, Hand(1, 0, 0.5f, 0, 1), 1, "lookX");
+            Near("the thumb", FollowRead(s, "lookX"), 1, 1e-3f); Near("the index finger", FollowRead(s, "lookY"), 0, 1e-3f); Near("the little finger", FollowRead(s, "happy"), 1, 1e-3f);
+            Near("and the other hand's are its own", FollowRead(s, "talk"), 0, 1e-3f);
+            FollowStood(f, s, null, FollowBodyAt(handL: false), 2, "lookX");
+            Near("a finger goes with its hand when it leaves the picture", FollowRead(s, "lookX"), 0, 1e-3f);
+
+            var mir = new Follower(FollowMap.Load(FollowJ("{'wooraFollow':1,'controls':{'lookX':'thumbL','lookY':'thumbR'}}"), rig)); var m = FollowFigure();
+            FollowStood(mir, m, null, Hand(1, 0, 0, 0, 0), 1, "lookX");
+            Near("mirrored, the person's left thumb is the figure's right", FollowRead(m, "lookY"), 1, 1e-3f); Near("and not its left", FollowRead(m, "lookX"), 0, 1e-3f);
+
+            // a V: the index and the middle finger up and the ring finger down. Turned round, a straight finger rises, so a switch can wait for it
+            var v = new Follower(FollowMap.Load(FollowJ("{'wooraFollow':1,'mirror':false,'controls':{'ringIn':{'from':'ringL','above':0.6,'below':0.4},'indexUp':{'from':'-indexL','above':-0.3,'below':-0.5,'with':'ringIn'}," +
+                "'happy':{'from':'-middleL','above':-0.3,'below':-0.5,'with':['ringIn','indexUp']}}}"), rig)); var t = FollowFigure();
+            Near("an open hand is no V", FollowStood(v, t, null, Hand(0, 0, 0, 0, 0), 1, "happy"), 0, 1e-3f);
+            Near("nor is a fist", FollowStood(v, t, null, Hand(1, 1, 1, 1, 1), 1, "happy"), 0, 1e-3f);
+            Near("nor a finger pointing", FollowStood(v, t, null, Hand(1, 0, 1, 1, 1), 1, "happy"), 0, 1e-3f);
+            Near("a V is", FollowStood(v, t, null, Hand(1, 0, 0, 1, 1), 1, "happy"), 1, 1e-3f);
+
+            // a take written before the fingers were still reads, and has them straight
+            var old = Take.Load(FollowJ("{'wooraTake':1,'names':['shoulderLX','gripL','handLSeen'],'frames':[[0,0.6,1,1]]}"));
+            Ok("a take without fingers reads", old.Ok, string.Join(" | ", old.Issues)); Ok("and its fingers are straight", old.Frames[0].body.FingersL.All(x => x == 0));
+            var b = new Body(); Ok("a finger is set by its name", b.Set("ringR", 0.7f) && Math.Abs(b.FingersR[Body.Ring] - 0.7f) < 1e-6 && Math.Abs(b.Get("ringR") - 0.7f) < 1e-6);
+            Ok("and the fingers come last in a take", Body.Names.Skip(Body.Names.Length - 10).SequenceEqual(new[] { "thumbL", "indexL", "middleL", "ringL", "pinkyL", "thumbR", "indexR", "middleR", "ringR", "pinkyR" }));
+        }
+
+        // A tracker without depth leaves Z at 0. How far the body is turned is then read from how narrow the shoulders are against the width they stood at, and which way
+        // from the head. A little narrower, as from leaning back, is still square.
+        static void FollowFlatTurn()
+        {
+            Body Flat(float yaw = 0, float scale = 1) { var b = FollowBodyAt(yaw: yaw, scale: scale); for (int i = 0; i < Body.Spots; i++) b.Put(i, b.X(i), b.Y(i), 0); return b; }
+            float Want(double yaw) => (float)(Math.Acos(Math.Min(1, Math.Cos(yaw * Math.PI / 180) / 0.95)) * 180 / Math.PI);
+            var f = new Follower(FollowMap.Load(FollowBodyMap)); var s = FollowFigure();
+            Near("square on, no turn", FollowStood(f, s, new Face(), Flat(), 1, "turn"), 0, 0.5f);
+            Near("turned with the head, it turns that way", FollowStood(f, s, new Face { Yaw = 20 }, Flat(40), 2, "turn"), Want(40), 1f);
+            Near("as far as the shoulders say, and not as far as the head", FollowStood(f, s, new Face { Yaw = 20 }, Flat(60), 2, "turn"), Want(60), 1f);
+            Near("back to square", FollowStood(f, s, new Face(), Flat(), 2, "turn"), 0, 0.5f);
+            Near("and to the other side with the head", FollowStood(f, s, new Face { Yaw = -20 }, Flat(-40), 2, "turn"), -Want(40), 1f);
+            Near("the side is kept while the face is away", FollowStood(f, s, null, Flat(-60), 2, "turn"), -Want(60), 1f);
+            FollowStood(f, s, new Face(), Flat(), 2, "turn");
+            Near("leaning back a little turns nothing", FollowStood(f, s, new Face(), Flat(scale: 0.97f), 2, "turn"), 0, 0.5f);
+            Near("and a turn the head does not show waits for it", FollowStood(f, s, new Face { Yaw = 2 }, Flat(40), 2, "turn"), 0, 0.5f);
+            Ok("which Want gives a little less of than it is, near square", Want(40) < 40 && Want(40) > 35, $"{Want(40)}");
+        }
+
+        // What a host is told: each link that picks, when it lands on another value, and nothing in between.
+        static void FollowPicks()
+        {
+            var rig = FollowFigure().Rig; var said = new List<string>();
+            Follower Told(string controls) { var m = FollowMap.Load(FollowJ("{'wooraFollow':1,'mirror':false,'controls':{" + controls + "}}"), rig); Ok("reads: " + controls, m.Ok, string.Join(" | ", m.Issues)); var o = new Follower(m); o.Picked += (n, v) => said.Add(n + "=" + v); return o; }
+            string Heard() { var a = string.Join(" ", said); said.Clear(); return a; }
+            Body Down(float gripL = 0, bool handL = true) { var b = FollowBodyAt(handL: handL); b.GripL = gripL; return b; }
+            Body Out(float gripL = 0) { var b = FollowBodyAt(); FollowReach(b, true, 0.8f, 0); b.GripL = gripL; return b; }
+
+            var f = Told("'happy':{'from':'gripL','above':0.7,'below':0.4},'lookX':{'from':'handLX','full':1,'most':1}"); var s = FollowFigure();
+            FollowStood(f, s, null, Down(), 1, "happy"); Ok("nothing at rest", Heard() == "", string.Join(" ", said));
+            FollowStood(f, s, null, Down(1), 1, "happy"); Ok("a switch going on is told once", Heard() == "happy=1", string.Join(" ", said));
+            FollowStood(f, s, null, Out(1), 1, "happy"); Ok("a link that moves is never told", Heard() == "");
+            FollowStood(f, s, null, Down(0), 1, "happy"); Ok("and going off", Heard() == "happy=0");
+            FollowStood(f, s, null, Down(1), 1, "happy"); Heard(); FollowStood(f, s, null, Down(1, handL: false), 2, "happy");
+            Ok("a hand that leaves takes its switch back to 0, and says so", Heard() == "happy=0");
+
+            var tog = Told("'gate':{'from':'handLX','above':0.5,'below':0.3},'happy':{'from':'gripL','above':0.7,'below':0.4,'hold':0.3,'toggle':true,'with':'gate'}"); var t = FollowFigure();
+            FollowStood(tog, t, null, Down(), 1, "happy"); FollowStood(tog, t, null, Out(), 1, "happy");
+            Ok("a switch that only opens others is told too", Heard() == "gate=1");
+            FollowStood(tog, t, null, Out(1), 0.2, "happy"); Ok("not before its hold", Heard() == "");
+            FollowStood(tog, t, null, Out(1), 0.5, "happy"); Ok("a toggle when it changes over", Heard() == "happy=1");
+            FollowStood(tog, t, null, Out(), 1, "happy"); Ok("and not when the hand opens", Heard() == "");
+            FollowStood(tog, t, null, Down(), 1, "happy"); Ok("the gate going off is told, and the toggle keeps where it is", Heard() == "gate=0");
+            FollowStood(tog, t, null, Out(), 1, "happy"); FollowStood(tog, t, null, Out(1), 1, "happy"); Ok("a second press puts it off", Heard() == "gate=1 happy=0");
+
+            var steps = Told("'turn':{'from':'yaw','steps':[-60,-25,25,60],'slack':5}"); var w = FollowFigure();
+            FollowStood(steps, w, new Face(), null, 1, "turn"); FollowStood(steps, w, new Face { Yaw = 40 }, null, 1, "turn"); FollowStood(steps, w, new Face { Yaw = 70 }, null, 1, "turn");
+            Ok("steps say each band they land on", Heard() == "turn=1 turn=2", string.Join(" ", said));
+            FollowStood(steps, w, new Face { Yaw = -40 }, null, 1, "turn");
+            Ok("also below the band of 0", said.LastOrDefault() == "turn=-1", string.Join(" ", said)); said.Clear();
+
+            // told when the figure is set, so a host may act on it at once; and Release says nothing
+            var again = Told("'happy':{'from':'gripL','above':0.7,'below':0.4}"); var a = FollowFigure(); float seen = -1;
+            again.Picked += (n, v) => { seen = again.Given(0); again.Step(a, 0); };
+            FollowStood(again, a, null, Down(), 1, "happy"); FollowStood(again, a, null, Down(1), 1, "happy");
+            Ok("it is told once the link gives it", seen == 1 && Heard() == "happy=1", $"{seen}");
+            again.Release(a); Ok("Release says nothing", Heard() == "");
+        }
+
         // A take says who was there in each frame, since a tracker loses a face and a body on their own.
         static void FollowBodyTake()
         {
@@ -530,7 +622,12 @@ namespace Woora.Tests
             Bad("a list of no switches", FollowJ("{'wooraFollow':1,'controls':{'happy':{'from':'gripL','above':0.5,'with':[]}}}"), "names no switch", "must all be on");
             Bad("one of the list is no switch", FollowJ("{'wooraFollow':1,'controls':{'happy':{'from':'gripL','above':0.5,'with':['turn']},'turn':'yaw'}}"), "\"turn\" is no switch", null);
             Bad("a signal turned round that does not exist", FollowJ("{'wooraFollow':1,'controls':{'turn':'-yew'}}"), "no signal named \"yew\"", "yaw");
-            Bad("a switch named nowhere in the rig that opens nothing", FollowJ("{'wooraFollow':1,'controls':{'armL':{'from':'handLX','above':0.5}}}"), "no control or channel named \"armL\"", null, FollowFigure().Rig);
+            var told = FollowMap.Load(FollowJ("{'wooraFollow':1,'controls':{'armL':{'from':'handLX','above':0.5},'sceneB':{'from':'yaw','steps':[30]},'tun':{'from':'yaw','above':20}}}"), FollowFigure().Rig);
+            string Of(string name) => string.Join(" | ", told.Issues.Where(i => i.Message.Contains("\"" + name + "\"")).Select(i => i.Level + ": " + i.Message + " / " + i.Hint));
+            Ok("a switch named nowhere in the rig that opens nothing is only told, and that is a warning", told.Ok && Of("armL").StartsWith("warning:") && Of("armL").Contains("only told to the host"), Of("armL"));
+            Ok("so are steps", Of("sceneB").StartsWith("warning:") && Of("sceneB").Contains("as a gesture for OBS"), Of("sceneB"));
+            Ok("one that looks misspelled says what it may have meant", Of("tun").StartsWith("warning:") && Of("tun").Contains("turn"), Of("tun"));
+            Bad("a link that moves, named nowhere in the rig", FollowJ("{'wooraFollow':1,'controls':{'blink':{'from':'lidL','range':[0,1],'to':[0,1]}}}"), "no control or channel named \"blink\"", null, FollowFigure().Rig);
             Bad("a ramp that begins below 0 while reading either way", FollowJ("{'wooraFollow':1,'controls':{'turn':{'from':'yaw','range':[-30,30],'to':[-1,1],'either':true}}}"), "-30 is below 0", "ever reached");
             Bad("a threshold below 0 while reading either way", FollowJ("{'wooraFollow':1,'controls':{'turn':{'from':'yaw','above':-5,'either':true}}}"), "-5 is below 0", "ever reached");
             var views = Make(FollowViewRig).Rig;
