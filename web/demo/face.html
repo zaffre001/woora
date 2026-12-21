@@ -27,6 +27,8 @@
     <div class="row"><button id="center" data-t="center"></button><button id="stop" data-t="stop"></button></div>
     <label style="margin-top:12px"><input type="checkbox" id="mirror" checked><span data-t="mirror"></span></label>
     <label><input type="checkbox" id="show" checked><span data-t="show"></span></label>
+    <label><input type="checkbox" id="body"><span data-t="body"></span></label>
+    <label><input type="checkbox" id="hands"><span data-t="hands"></span></label>
     <label><span data-t="strength"></span><input type="range" id="strength" min="0.5" max="2" step="0.05" value="1"></label>
     <div class="row" style="margin-top:4px"><button id="record" data-t="record"></button></div><p class="soft" data-t="takeNote"></p>
   </div>
@@ -44,13 +46,15 @@
   <p class="soft" data-t="privacy"></p><p class="soft" id="stats"></p><p class="soft"><a href="./" data-t="back"></a></p>
 </aside>
 <script type="module">
-  import { read, Follower, Recorder } from '../vtuber.js'
+  import { read, readBody, Follower, Recorder } from '../vtuber.js'
   import { Obs, Sender } from '../obs.js'
   import { readModel, shelf } from '../model.js'
   import { WIDE, demo, dress, ground, open } from './figure.js'
   const CDN = 'https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@1.4.0', MODEL = 'https://storage.googleapis.com/mediapipe-models/face_landmarker/face_landmarker/float16/1/face_landmarker.task'
+  const POSE_MODEL = 'https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_lite/float16/1/pose_landmarker_lite.task'
+  const HAND_MODEL = 'https://storage.googleapis.com/mediapipe-models/hand_landmarker/hand_landmarker/float16/1/hand_landmarker.task'
   const T = {
-    en: { title: 'She follows your face', start: 'Turn on the camera', center: 'Set this as straight ahead', stop: 'Stop', mirror: 'Mirror', show: 'Show the camera', strength: 'Movement strength', back: 'Clips and controls', privacy: 'The video and sound are processed inside this page and are never sent or saved. With OBS connected, numbers describing your movement go to OBS on this computer. The face tracker (MediaPipe) is downloaded from jsDelivr and Google when you start.',
+    en: { title: 'She follows your face', start: 'Turn on the camera', center: 'Set this as straight ahead', stop: 'Stop', mirror: 'Mirror', show: 'Show the camera', body: 'Follow my body too', hands: 'Follow my hands too', strength: 'Movement strength', back: 'Clips and controls', privacy: 'The video and sound are processed inside this page and are never sent or saved. With OBS connected, numbers describing your movement go to OBS on this computer. The trackers (MediaPipe) are downloaded from jsDelivr and Google when you start; the body and the hands each need one of their own.',
       mic: 'Lip sync from the microphone', micDenied: 'The microphone is blocked. Allow it for this page in the browser settings, then switch it on again.', record: 'Record a take', recEnd: 'Stop and save the take', takeNote: 'A take contains only numbers, no picture of you.',
       tune: 'Calibrate to my voice', untune: 'Reset voice calibration', quit: 'Cancel', vowels: ['ah', 'ee', 'oo', 'eh', 'oh'], tuneNote: 'Say five vowels once each, and the mouth shapes will match them better. Only numbers describing your vowels are saved, in this browser.', hold: v => `Say “${v}” and hold it`, rest: 'Good. Pause for a moment', faint: 'I can hardly hear you. Speak a little louder, or move closer to the microphone.',
       tunedOk: 'Calibrated to your voice. The calibration is saved in this browser.', tunedAlike: v => `Calibrated, but ${v} sounded like another vowel. If the mouth looks wrong, try again and say the vowels more clearly.`,
@@ -62,8 +66,8 @@
       obs: 'Show in OBS', password: 'Password', port: 'Port', keep: 'Remember the password in this browser', join: 'Connect to OBS', place: 'Add to the current scene', part: 'Disconnect', obsNote: 'In OBS on this computer: Tools > WebSocket Server Settings. Switch the server on, and copy the password from Show Connect Info. It gives full control of OBS, so it is used only for this connection.',
       joining: 'Connecting. If the browser asks whether this page may reach this computer, allow it.', joined: 'Connected. Leave this page open while you stream. It is fine if other windows cover it.', placed: 'The character is now in the scene. Move and resize it in OBS as you like.', there: 'The character is already in this scene.', again: 'Lost the connection to OBS. Reconnecting…',
       obsWhy: { password: 'OBS rejected the password. Copy it again from Show Connect Info.', blocked: 'The browser is blocking this page from reaching OBS. Allow access to this computer for this page in the browser settings, then connect again.', absent: 'OBS is not responding. Check that it is running, that its WebSocket server is on and that the port matches.' },
-      hello: 'Turn your head, blink, wink, smile and talk, and she will copy you.', tracker: 'Downloading the face tracker…', ask: 'Allow the camera when your browser asks.', look: 'Look straight ahead for a moment.', on: 'Following you.', lost: 'Cannot see a face. Move closer, or turn on a light.', denied: 'The camera is blocked. Allow it for this page in the browser settings, then try again.', none: 'No camera found. Connect one and try again.', insecure: 'Browsers only allow the camera on https pages. Open this page through web/serve.py, or as localhost on the computer that serves it.', busy: 'The camera cannot be opened. Another program may be using it.', fail: 'Could not start: ', stats: (f, t) => `${f} frames per second, ${t} ms for face tracking` },
-    ko: { title: '내 얼굴을 따라 움직여요', start: '카메라 켜기', center: '현재 자세를 정면으로 설정', stop: '정지', mirror: '거울 모드', show: '카메라 화면 보기', strength: '움직임 크기', back: '동작·컨트롤 데모', privacy: '영상과 소리는 이 페이지 안에서만 처리하고, 전송하거나 저장하지 않아요. OBS에 연결하면 움직임을 나타내는 숫자만 이 컴퓨터의 OBS로 보내요. 얼굴 인식 도구(MediaPipe)는 시작할 때 jsDelivr와 Google에서 내려받아요.',
+      hello: 'Turn your head, blink, wink, smile and talk, and she will copy you.', tracker: 'Downloading the face tracker…', limbs: 'Downloading the tracker…', ask: 'Allow the camera when your browser asks.', look: 'Look straight ahead for a moment.', on: 'Following you.', lost: 'Cannot see a face. Move closer, or turn on a light.', denied: 'The camera is blocked. Allow it for this page in the browser settings, then try again.', none: 'No camera found. Connect one and try again.', insecure: 'Browsers only allow the camera on https pages. Open this page through web/serve.py, or as localhost on the computer that serves it.', busy: 'The camera cannot be opened. Another program may be using it.', fail: 'Could not start: ', stats: (f, t) => `${f} frames per second, ${t} ms for tracking` },
+    ko: { title: '내 얼굴을 따라 움직여요', start: '카메라 켜기', center: '현재 자세를 정면으로 설정', stop: '정지', mirror: '거울 모드', show: '카메라 화면 보기', body: '몸도 따라 하기', hands: '손도 따라 하기', strength: '움직임 크기', back: '동작·컨트롤 데모', privacy: '영상과 소리는 이 페이지 안에서만 처리하고, 전송하거나 저장하지 않아요. OBS에 연결하면 움직임을 나타내는 숫자만 이 컴퓨터의 OBS로 보내요. 인식 도구(MediaPipe)는 시작할 때 jsDelivr와 Google에서 내려받고, 몸과 손은 각각 도구가 따로 필요해요.',
       mic: '마이크 소리로 입 모양 맞추기', micDenied: '마이크 사용이 차단되어 있어요. 브라우저 설정에서 이 페이지에 마이크를 허용한 뒤 다시 켜 주세요.', record: '동작 기록하기', recEnd: '기록 끝내고 저장하기', takeNote: '기록에는 숫자만 들어가요. 얼굴 사진은 들어 있지 않아요.',
       tune: '내 목소리에 맞추기', untune: '맞춘 목소리 지우기', quit: '취소', vowels: ['아', '이', '우', '에', '오'], tuneNote: '모음 다섯 개를 한 번씩 소리 내면 입 모양이 더 정확해져요. 모음의 특징을 나타내는 숫자만 이 브라우저에 저장해요.', hold: v => `“${v}” 하고 길게 소리 내 주세요`, rest: '좋아요. 잠깐 멈춰 주세요', faint: '소리가 잘 안 들려요. 조금 더 크게, 또는 마이크에 더 가까이 대고 말해 주세요.',
       tunedOk: '내 목소리에 맞췄어요. 이 브라우저에 저장했어요.', tunedAlike: v => `맞췄지만 “${v}” 소리가 다른 모음과 비슷하게 들렸어요. 입 모양이 어색하면 또박또박 다시 해 보세요.`,
@@ -75,8 +79,8 @@
       obs: 'OBS에 띄우기', password: '비밀번호', port: '포트', keep: '이 브라우저에 비밀번호 기억하기', join: 'OBS에 연결', place: '현재 장면에 캐릭터 추가', part: '연결 끊기', obsNote: '이 컴퓨터의 OBS에서 도구 → WebSocket 서버 설정을 열어 서버를 켜고, 연결 정보 보기에서 비밀번호를 복사해 주세요. OBS 전체를 조작할 수 있는 비밀번호라서 이 연결에만 써요.',
       joining: '연결하고 있어요. 이 컴퓨터에 접근해도 되는지 브라우저가 물으면 허용해 주세요.', joined: '연결됐어요. 방송하는 동안 이 페이지를 닫지 마세요. 다른 창에 가려져도 괜찮아요.', placed: '장면에 캐릭터를 추가했어요. 위치와 크기는 OBS에서 바꾸면 돼요.', there: '이 장면에 이미 캐릭터가 있어요.', again: 'OBS와 연결이 끊겼어요. 다시 연결하고 있어요…',
       obsWhy: { password: '비밀번호가 맞지 않아요. 연결 정보 보기에서 다시 복사해 주세요.', blocked: '브라우저가 OBS 연결을 막고 있어요. 브라우저 설정에서 이 페이지가 이 컴퓨터에 접근하도록 허용한 뒤 다시 연결해 주세요.', absent: 'OBS가 응답하지 않아요. OBS가 켜져 있는지, WebSocket 서버를 켰는지, 포트가 같은지 확인해 주세요.' },
-      hello: '고개를 돌리고, 눈을 깜빡이고, 웃고, 말해 보세요. 캐릭터가 따라 해요.', tracker: '얼굴 인식 도구를 내려받고 있어요…', ask: '브라우저가 띄운 창에서 카메라를 허용해 주세요.', look: '잠깐 정면을 봐 주세요.', on: '따라 하고 있어요.', lost: '얼굴이 보이지 않아요. 가까이 오거나 불을 켜 보세요.', denied: '카메라 사용이 차단되어 있어요. 브라우저 설정에서 이 페이지에 카메라를 허용한 뒤 다시 눌러 주세요.', none: '카메라를 찾지 못했어요. 연결한 뒤 다시 눌러 주세요.', insecure: '브라우저는 https 페이지에만 카메라를 허용해요. web/serve.py로 열거나, 서버가 있는 컴퓨터에서 localhost로 열어 주세요.', busy: '카메라를 열 수 없어요. 다른 프로그램이 쓰고 있을 수 있어요.', fail: '시작하지 못했어요: ', stats: (f, t) => `초당 ${f}프레임, 얼굴 인식 ${t}ms` },
-    ja: { title: '顔に合わせて動きます', start: 'カメラをオンにする', center: '今の向きを正面にする', stop: '停止', mirror: 'ミラー', show: 'カメラの映像を表示', strength: '動きの大きさ', back: 'クリップとコントロールのデモ', privacy: '映像と音声はこのページの中だけで処理し、送信も保存もしません。OBSに接続すると、動きを表す数値だけをこのコンピューターのOBSに送ります。顔認識ツール(MediaPipe)は、開始するときにjsDelivrとGoogleからダウンロードします。',
+      hello: '고개를 돌리고, 눈을 깜빡이고, 웃고, 말해 보세요. 캐릭터가 따라 해요.', tracker: '얼굴 인식 도구를 내려받고 있어요…', limbs: '인식 도구를 내려받고 있어요…', ask: '브라우저가 띄운 창에서 카메라를 허용해 주세요.', look: '잠깐 정면을 봐 주세요.', on: '따라 하고 있어요.', lost: '얼굴이 보이지 않아요. 가까이 오거나 불을 켜 보세요.', denied: '카메라 사용이 차단되어 있어요. 브라우저 설정에서 이 페이지에 카메라를 허용한 뒤 다시 눌러 주세요.', none: '카메라를 찾지 못했어요. 연결한 뒤 다시 눌러 주세요.', insecure: '브라우저는 https 페이지에만 카메라를 허용해요. web/serve.py로 열거나, 서버가 있는 컴퓨터에서 localhost로 열어 주세요.', busy: '카메라를 열 수 없어요. 다른 프로그램이 쓰고 있을 수 있어요.', fail: '시작하지 못했어요: ', stats: (f, t) => `초당 ${f}프레임, 인식 ${t}ms` },
+    ja: { title: '顔に合わせて動きます', start: 'カメラをオンにする', center: '今の向きを正面にする', stop: '停止', mirror: 'ミラー', show: 'カメラの映像を表示', body: '体も動かす', hands: '手も動かす', strength: '動きの大きさ', back: 'クリップとコントロールのデモ', privacy: '映像と音声はこのページの中だけで処理し、送信も保存もしません。OBSに接続すると、動きを表す数値だけをこのコンピューターのOBSに送ります。認識ツール(MediaPipe)は開始するときにjsDelivrとGoogleからダウンロードし、体と手にはそれぞれ別のツールが必要です。',
       mic: 'マイクの音で口を動かす', micDenied: 'マイクがブロックされています。ブラウザーの設定でこのページにマイクを許可してから、もう一度オンにしてください。', record: '動きを記録する', recEnd: '記録を終えて保存する', takeNote: '記録に入るのは数値だけです。あなたの映像は入りません。',
       tune: '自分の声に合わせる', untune: '声の調整をリセット', quit: 'キャンセル', vowels: ['あ', 'い', 'う', 'え', 'お'], tuneNote: '5つの母音を1回ずつ発音すると、口の形がより正確になります。母音の特徴を表す数値だけを、このブラウザーに保存します。', hold: v => `「${v}」と長く伸ばして発音してください`, rest: 'いいですね。少し止めてください', faint: '声がほとんど聞こえません。もう少し大きな声で話すか、マイクに近づいてください。',
       tunedOk: 'あなたの声に合わせました。調整はこのブラウザーに保存しました。', tunedAlike: v => `合わせましたが、「${v}」がほかの母音と似て聞こえました。口の形がおかしければ、もう一度はっきりと発音してみてください。`,
@@ -88,14 +92,14 @@
       obs: 'OBSに表示', password: 'パスワード', port: 'ポート', keep: 'このブラウザーにパスワードを保存する', join: 'OBSに接続', place: '現在のシーンに追加', part: '切断', obsNote: 'このコンピューターのOBSで、ツール > WebSocketサーバー設定を開いてサーバーを有効にし、「接続情報を表示」からパスワードをコピーしてください。OBS全体を操作できるパスワードなので、この接続にだけ使います。',
       joining: '接続しています。このページがこのコンピューターにアクセスしてよいかブラウザーに聞かれたら、許可してください。', joined: '接続しました。配信中はこのページを開いたままにしてください。ほかのウィンドウに隠れていてもかまいません。', placed: 'シーンにキャラクターを追加しました。位置と大きさはOBSで自由に変えられます。', there: 'このシーンにはすでにキャラクターがいます。', again: 'OBSとの接続が切れました。再接続しています…',
       obsWhy: { password: 'パスワードが違います。「接続情報を表示」からもう一度コピーしてください。', blocked: 'ブラウザーがOBSへの接続をブロックしています。ブラウザーの設定でこのページにこのコンピューターへのアクセスを許可してから、もう一度接続してください。', absent: 'OBSが応答しません。OBSが起動しているか、WebSocketサーバーが有効か、ポートが合っているかを確認してください。' },
-      hello: '顔の向きを変えたり、まばたきやウインクをしたり、笑ったり、話したりしてみてください。キャラクターがまねをします。', tracker: '顔認識ツールをダウンロードしています…', ask: 'ブラウザーに聞かれたら、カメラを許可してください。', look: '少しの間、正面を見てください。', on: 'あなたに合わせて動いています。', lost: '顔が見えません。近づくか、明かりをつけてください。', denied: 'カメラがブロックされています。ブラウザーの設定でこのページにカメラを許可してから、もう一度押してください。', none: 'カメラが見つかりません。接続してから、もう一度押してください。', insecure: 'ブラウザーがカメラを許可するのはhttpsのページだけです。web/serve.pyで開くか、サーバーのあるコンピューターでlocalhostとして開いてください。', busy: 'カメラを開けません。ほかのプログラムが使っているかもしれません。', fail: '開始できませんでした: ', stats: (f, t) => `毎秒${f}フレーム、顔認識${t}ms` }
+      hello: '顔の向きを変えたり、まばたきやウインクをしたり、笑ったり、話したりしてみてください。キャラクターがまねをします。', tracker: '顔認識ツールをダウンロードしています…', limbs: '認識ツールをダウンロードしています…', ask: 'ブラウザーに聞かれたら、カメラを許可してください。', look: '少しの間、正面を見てください。', on: 'あなたに合わせて動いています。', lost: '顔が見えません。近づくか、明かりをつけてください。', denied: 'カメラがブロックされています。ブラウザーの設定でこのページにカメラを許可してから、もう一度押してください。', none: 'カメラが見つかりません。接続してから、もう一度押してください。', insecure: 'ブラウザーがカメラを許可するのはhttpsのページだけです。web/serve.pyで開くか、サーバーのあるコンピューターでlocalhostとして開いてください。', busy: 'カメラを開けません。ほかのプログラムが使っているかもしれません。', fail: '開始できませんでした: ', stats: (f, t) => `毎秒${f}フレーム、認識${t}ms` }
   }, lang = ['ko', 'ja'].find(l => navigator.language.startsWith(l)) || 'en', t = T[lang], $ = q => document.querySelector(q), video = $('video'), say = s => { if ($('#say').textContent !== s) $('#say').textContent = s }
   const gap = v => v > 0 && v < 1 ? v : 1 / 30 // seconds between two pictures of the camera, or a guess after a pause
   const picture = () => video.getVideoPlaybackQuality?.().totalVideoFrames || video.currentTime // changes with each picture of the camera. The time alone runs on between two pictures in Chrome
   document.documentElement.lang = lang; document.title = t.title + ' · woora'; for (const e of document.querySelectorAll('[data-t]')) e.textContent = t[e.dataset.t]; if (lang !== 'en') $('#how').href = $('#how').href.replace('.md', '.' + lang + '.md'); say(t.hello)
 
   let stage = document.documentElement.classList.contains('stream') // ?stream: only the figure, and the camera starts by itself
-  let figure, follow, tracker, stream = null, audio = null, rec = null, voice = [-1, 0], seen = -1, taken = 0, last = 0, lost = 0, n = 0, spent = 0, finds = 0, since = performance.now()
+  let figure, follow, tracker, poser = null, hander = null, stream = null, audio = null, rec = null, voice = [-1, 0], seen = -1, taken = 0, last = 0, lost = 0, n = 0, spent = 0, finds = 0, since = performance.now()
   const sender = new Sender({ wear: {}, face: {}, gesture: '', mirror: true, strength: 1 }), choose = state => { sender.set(state); dress(shown, sender.state) }
   const press = (b, on) => b.setAttribute('aria-pressed', on), add = (to, text) => { const b = document.createElement('button'); b.textContent = text; $(to).append(b); return b }
   let shown = null, release = null, until = 0 // the model that is drawn, and when a gesture that is done once is over
@@ -147,10 +151,12 @@
   function watch() {
     if (until && performance.now() > until) { until = 0; press(release, false); choose({ gesture: '' }) }
     if (tracker && stream && video.readyState >= 2 && picture() !== seen) {
-      const a = performance.now(), step = seen < 0 ? 0 : gap((a - taken) / 1000); seen = picture(); taken = a; let values = null
+      const a = performance.now(), step = seen < 0 ? 0 : gap((a - taken) / 1000); seen = picture(); taken = a; let values = null, limbs = null
       try { values = read(tracker.detectForVideo(video, a)) } catch (e) { console.error(e) }
+      // the body and the hands are each their own tracker, each on the same picture. A hand without a body says nothing: an arm is read from its shoulder
+      try { if (poser) limbs = readBody(poser.detectForVideo(video, a), hander?.detectForVideo(video, a), video.videoHeight / video.videoWidth || 1) } catch (e) { console.error(e) }
       spent += performance.now() - a; finds++
-      follow.see(values, step); rec?.add(values, step, ...voice); sender.send(values, step, voice); sent = performance.now()
+      follow.see(values, step, limbs); rec?.add(values, step, ...voice, limbs); sender.send(values, step, voice, limbs); sent = performance.now()
       lost = values ? 0 : lost + (step || 1 / 30)
       if (values) say(follow.state === 2 ? t.on : t.look)
     }
@@ -175,10 +181,32 @@
         const options = delegate => ({ baseOptions: { modelAssetPath: MODEL, delegate }, runningMode: 'VIDEO', numFaces: 1, outputFaceBlendshapes: true, outputFacialTransformationMatrixes: true })
         try { tracker = await FaceLandmarker.createFromOptions(files, options('GPU')) } catch { tracker = await FaceLandmarker.createFromOptions(files, options('CPU')) } }
       if (!stream) return $('#go').disabled = false // stopped while it was loading
+      await limbTrackers()
       seen = -1; lost = 0; center(); say(t.look)
     } catch (e) { stop(); console.error(e); say({ NotAllowedError: t.denied, NotFoundError: t.none, NotReadableError: t.busy, InsecureError: t.insecure }[e.name] ?? t.fail + e.message) }
     $('#go').disabled = false
   }
+  // The body and the hands are each another model to download, so each comes only when it is asked for, and is closed again when its switch goes off. Stopping the camera leaves them, so turning it back on costs nothing.
+  let limbing = null
+  // a landmarker holds its model in wasm memory, which letting go of the object does not give back: close it, or turning the switch on and off piles them up
+  const drop = it => { try { it?.close() } catch (e) { console.error(e) } return null }
+  function limbTrackers() {
+    const want = { body: $('#body').checked, hands: $('#hands').checked }
+    if (!stream || (want.body === !!poser && want.hands === !!hander)) { if (!want.body) poser = drop(poser); if (!want.hands) hander = drop(hander); return Promise.resolve() }
+    return limbing ??= (async () => {
+      try {
+        const { PoseLandmarker, HandLandmarker, FilesetResolver } = await import(CDN + '/vision_bundle.mjs'), files = await FilesetResolver.forVisionTasks(CDN + '/wasm')
+        const make = async (Kind, model, more) => {
+          const options = delegate => ({ baseOptions: { modelAssetPath: model, delegate }, runningMode: 'VIDEO', ...more })
+          try { return await Kind.createFromOptions(files, options('GPU')) } catch { return await Kind.createFromOptions(files, options('CPU')) }
+        }
+        if (want.body && !poser) { say(t.limbs); poser = await make(PoseLandmarker, POSE_MODEL, { numPoses: 1 }) }
+        if (want.hands && !hander) { say(t.limbs); hander = await make(HandLandmarker, HAND_MODEL, { numHands: 2 }) }
+      } catch (e) { console.error(e); say(t.fail + e.message); $('#body').checked = !!poser; $('#hands').checked = !!hander }
+      finally { limbing = null; if (!$('#body').checked) poser = drop(poser); if (!$('#hands').checked) hander = drop(hander); if (stream) say(t.look) }
+    })()
+  }
+
   // Stop turns off the camera and the microphone, and ends a take that is being recorded
   function stop() {
     stream?.getTracks().forEach(x => x.stop()); stream = null; video.srcObject = null; $('#go').hidden = false; $('#live').hidden = true; view()
@@ -248,12 +276,14 @@
     const url = URL.createObjectURL(new Blob([text], { type: 'application/json' })), a = Object.assign(document.createElement('a'), { href: url, download: 'woora-take.json' })
     a.click(); setTimeout(() => URL.revokeObjectURL(url), 10000)
   }
-  $('#go').onclick = start; $('#stop').onclick = stop; $('#center').onclick = center; $('#mirror').onchange = e => { choose({ mirror: e.target.checked }); view() }; $('#show').onchange = view; $('#strength').oninput = e => { choose({ strength: +e.target.value }) }
+  $('#go').onclick = start; $('#stop').onclick = stop; $('#center').onclick = center; $('#mirror').onchange = e => { choose({ mirror: e.target.checked }); view() }; $('#show').onchange = view; $('#body').onchange = () => { if (!$('#body').checked) $('#hands').checked = false; limbTrackers() }; $('#hands').onchange = () => { if ($('#hands').checked) $('#body').checked = true; limbTrackers() }; $('#strength').oninput = e => { choose({ strength: +e.target.value }) }
   $('#mic').onchange = e => listen(e.target.checked)
   $('#record').onclick = () => { if (rec) return finish(); rec = new Recorder(); $('#record').textContent = t.recEnd }
   addEventListener('keydown', e => { if (e.key === 'Escape' && stage) { stage = false; history.replaceState(null, '', location.pathname + location.hash); document.documentElement.classList.remove('stream'); view() } }) // the panel comes back
-  view(); let first = null; try { const kept = await shelf.get(); if (kept) first = await readModel(kept) } catch (e) { console.error(e) } sayModel(t.modelNote)
+  // ?model=mine.woora: a model this server has. A phone or another device then needs no file of its own, and what this browser kept is left alone
+  const asked = new URLSearchParams(location.search).get('model')
+  view(); let first = null; try { const kept = asked ? null : await shelf.get(); if (kept) first = await readModel(kept) } catch (e) { console.error(e) } sayModel(t.modelNote)
   try { if (first) { await show(first); sayModel(t.modelOn(first.name) + (first.follow ? '' : ' ' + t.noFollow)) } } catch (e) { console.error(e); first = null; sayModel(t.modelBad + e.message) }
-  try { if (!first) await show(await demo()) } catch (e) { say(t.fail + e.message); throw e }
+  try { if (!first) await show(await demo(asked || undefined)) } catch (e) { say(t.fail + e.message); throw e }
   $('#go').disabled = false; requestAnimationFrame(tick); if (stage) start()
 </script></html>

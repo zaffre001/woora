@@ -46,7 +46,7 @@ namespace Woora.Tests
         static partial void FollowTests()
         {
             PackTests(); PosesTake();
-            FollowParity(); FollowCover(); FollowHides(); FollowLost(); FollowRelease(); FollowMessages(); FollowTakes(); FollowHear(); FollowBoth(); FollowSteps();
+            FollowParity(); FollowCover(); FollowHides(); FollowLost(); FollowAway(); FollowBands(); FollowEither(); FollowWears(); FollowBodySignals(); FollowFive(); FollowBodyTake(); FollowRelease(); FollowMessages(); FollowTakes(); FollowHear(); FollowBoth(); FollowSteps();
         }
 
         // The old JavaScript and this port, picture by picture. From half a second on, Step has taken over fully, so the values are the targets themselves.
@@ -141,6 +141,261 @@ namespace Woora.Tests
             float fastest = 1 - MathF.Exp(-(1 / 60f) / 0.15f); Ok("no jump as the clip comes back", most <= fastest + 1e-4f, $"largest step {most}, allowed {fastest}");
         }
 
+        // Holds the yaw at one angle until the figure has caught up, and gives what the figure shows.
+        static float FollowAt(Follower f, Skel s, float yaw, double seconds)
+        {
+            for (int i = 0; i < (int)Math.Round(seconds * 30); i++) FollowPicture(f, s, new Face { Yaw = yaw }, 1f / 30);
+            return FollowRead(s, "turn");
+        }
+        static float FollowBlind(Follower f, Skel s, double seconds)
+        {
+            for (int i = 0; i < (int)Math.Round(seconds * 30); i++) FollowPicture(f, s, null, 1f / 30);
+            return FollowRead(s, "turn");
+        }
+
+        // A face turned away is lost by every tracker. Lost from far round, the figure stays where it stands for Hold seconds; lost near the front, it is let go after Forget as before.
+        static void FollowAway()
+        {
+            string map = FollowJ("{'wooraFollow':1,'mirror':false,'controls':{'turn':{'from':'yaw','full':26,'most':14}}}");
+            var f = new Follower(FollowMap.Load(map)); var s = FollowFigure();
+            FollowAt(f, s, 0, 1); float far = FollowAt(f, s, 45, 2);
+            Ok("turned far round", far > 12, $"turn {far}"); Ok("and counted as turned away", f.Away);
+            float held = FollowBlind(f, s, 1.5); // past Forget, well inside Hold
+            Ok("a face lost from far round is held", f.Following); Near("and the figure stays turned", held, far, 1e-3f);
+            FollowBlind(f, s, 2); Ok("and let go after Hold", !f.Following);
+            Near("then the figure comes back to rest", FollowBlind(f, s, 1), 0, 1e-2f);
+
+            f = new Follower(FollowMap.Load(map)); s = FollowFigure();
+            FollowAt(f, s, 0, 1); FollowAt(f, s, 10, 2); Ok("a face near the front is not turned away", !f.Away);
+            FollowBlind(f, s, 0.8); Ok("and losing it lets the figure go as before", !f.Following);
+        }
+
+        // Steps cut a signal into bands and give a whole number, counted from the band that holds 0, so that one link picks a drawing on both sides of the front.
+        static void FollowBands()
+        {
+            var map = FollowMap.Load(FollowJ("{'wooraFollow':1,'mirror':false,'controls':{'turn':{'from':'yaw','steps':[-60,-25,25,60],'slack':5}}}"));
+            Ok("a steps link reads", map.Ok, string.Join(" | ", map.Issues));
+            Ok("its reach is the bands on both sides of the front", map.Links[0].Reach() == (-2f, 2f), $"{map.Links[0].Reach()}");
+            var f = new Follower(map); var s = FollowFigure();
+            Near("at rest it is the front", FollowAt(f, s, 0, 1), 0, 1e-4f);
+            Near("far to one side is the last band", FollowAt(f, s, 70, 2), 2, 1e-4f);
+            Near("part way is the one between", FollowAt(f, s, 40, 2), 1, 1e-4f);
+            Near("and far to the other side", FollowAt(f, s, -70, 3), -2, 1e-4f);
+            Near("a band is whole as it is picked, never half way", FollowAt(f, s, -40, 2), -1, 1e-4f);
+            // slack: 28 is within 5 of the step at 25, so it keeps the band it came from, whichever side that was
+            var back = new Follower(FollowMap.Load(FollowJ("{'wooraFollow':1,'mirror':false,'controls':{'turn':{'from':'yaw','steps':[-60,-25,25,60],'slack':5}}}"))); var t = FollowFigure();
+            FollowAt(back, t, 0, 1); FollowAt(back, t, 70, 2);
+            Near("coming back, slack holds the band", FollowAt(back, t, 28, 2), 1, 1e-4f);
+            Near("and lets it go further in", FollowAt(back, t, 18, 2), 0, 1e-4f);
+            Near("back at the front", FollowAt(f, s, 0, 2), 0, 1e-4f);
+            Near("and going out, slack holds the front", FollowAt(f, s, 28, 2), 0, 1e-4f);
+        }
+
+        // A figure whose other side is the same drawing mirrored only wants to know how far the head is turned, not which way.
+        static void FollowEither()
+        {
+            var map = FollowMap.Load(FollowJ("{'wooraFollow':1,'mirror':false,'controls':{'turn':{'from':'yaw','steps':[25,60],'slack':5,'either':true}}}"));
+            Ok("a steps link may read either way", map.Ok, string.Join(" | ", map.Issues));
+            Ok("and then its bands have no side", map.Links[0].Reach() == (0f, 2f), $"{map.Links[0].Reach()}");
+            var f = new Follower(map); var s = FollowFigure();
+            Near("at rest it is the front", FollowAt(f, s, 0, 1), 0, 1e-4f);
+            Near("far to one side is the last band", FollowAt(f, s, 70, 2), 2, 1e-4f);
+            Near("as far to the other side is the same", FollowAt(f, s, -70, 2), 2, 1e-4f);
+            Near("and part way, either way", FollowAt(f, s, -40, 2), 1, 1e-4f);
+            Near("back at the front", FollowAt(f, s, 0, 2), 0, 1e-4f);
+            Near("slack holds the front on the way out, on that side too", FollowAt(f, s, -28, 2), 0, 1e-4f);
+            FollowAt(f, s, -70, 2);
+            Near("and holds the band on the way back", FollowAt(f, s, -28, 2), 1, 1e-4f);
+
+            var bend = FollowMap.Load(FollowJ("{'wooraFollow':1,'mirror':false,'controls':{'turn':{'from':'yaw','full':30,'most':10,'either':true}}}"));
+            Ok("a bend may read either way as well", bend.Ok, string.Join(" | ", bend.Issues));
+            Ok("and then never goes below rest", bend.Links[0].Reach() == (0f, 10f), $"{bend.Links[0].Reach()}");
+            var g = new Follower(bend); var r = FollowFigure(); FollowAt(g, r, 0, 1);
+            float one = FollowAt(g, r, 30, 2), other = FollowAt(g, r, -30, 2);
+            Near("both sides give the same", one, other, 1e-4f); Ok("and it is not nothing", one > 1, $"{one}");
+        }
+
+        // A body standing square to the camera: the shoulders a fifth of the picture apart, each arm hanging straight down in two equal pieces.
+        // yaw turns it about the upright, roll tilts the shoulder line clockwise, and scale is how near the person sits. The person's own left lies at the larger picture x.
+        static Body FollowBodyAt(float yaw = 0, float roll = 0, float scale = 1, float x = 0.5f, float y = 0.4f, bool handL = true, bool handR = true)
+        {
+            var b = new Body { HandL = handL, HandR = handR };
+            double ry = yaw * Math.PI / 180, rr = roll * Math.PI / 180;
+            float w = 0.1f * scale, arm = 0.12f * scale;
+            double cx = Math.Cos(rr) * Math.Cos(ry), cy = Math.Sin(rr), cz = Math.Sin(ry);
+            void Limb(int s, int e, int wrist, float side)
+            {
+                float sx = (float)(x + side * w * cx), sy = (float)(y + side * w * cy), sz = (float)(-side * w * cz);   // turned to the picture's right, the right shoulder comes toward the camera
+                b.Put(s, sx, sy, sz); b.Put(e, sx, sy + arm, sz); b.Put(wrist, sx, sy + 2 * arm, sz);
+            }
+            Limb(Body.ShoulderL, Body.ElbowL, Body.WristL, 1); Limb(Body.ShoulderR, Body.ElbowR, Body.WristR, -1);
+            return b;
+        }
+        // Bends one arm so its wrist lands ax, ay from its shoulder, measured in arm lengths, with both pieces of the arm the length they were drawn. The elbow bends to the side it has to.
+        static void FollowReach(Body b, bool left, float ax, float ay)
+        {
+            int s = left ? Body.ShoulderL : Body.ShoulderR, e = left ? Body.ElbowL : Body.ElbowR, w = left ? Body.WristL : Body.WristR;
+            float sx = b.X(s), sy = b.Y(s), z = b.Z(s);
+            double piece = Math.Sqrt(FollowSq(b.X(e) - sx) + FollowSq(b.Y(e) - sy)), arm = 2 * piece;
+            double dx = ax * arm, dy = ay * arm, d = Math.Sqrt(dx * dx + dy * dy);
+            double outward = Math.Sqrt(Math.Max(0, piece * piece - d * d / 4)), ux = d < 1e-9 ? 1 : dx / d, uy = d < 1e-9 ? 0 : dy / d;
+            b.Put(w, (float)(sx + dx), (float)(sy + dy), z);
+            b.Put(e, (float)(sx + dx / 2 - uy * outward), (float)(sy + dy / 2 + ux * outward), z);
+        }
+        static double FollowSq(double v) => v * v;
+
+        // One picture of a tracker that sees a body as well, then two frames, as FollowPicture does.
+        static void FollowSeen(Follower f, Skel s, Face face, Body body, float dt) { f.See(face, body, dt); f.Step(s, 1f / 60); s.Update(1f / 60); f.Step(s, 1f / 60); s.Update(1f / 60); }
+        static float FollowStood(Follower f, Skel s, Face face, Body body, double seconds, string probe)
+        {
+            for (int i = 0; i < (int)Math.Round(seconds * 30); i++) FollowSeen(f, s, face, body, 1f / 30);
+            return FollowRead(s, probe);
+        }
+
+        static string FollowBodyMap = FollowJ("{'wooraFollow':1,'mirror':false,'controls':{'turn':'bodyYaw','tilt':'bodyRoll','nod':'bodyX'," +
+            "'lookX':'handLX','lookY':'handLY','happy':'handRX','smileMouth':'handRY','talk':'gripL','purse':'gripR','mouthForm':'handLRot'}}");
+
+        // A body is measured in shoulder widths and arm lengths, so how near the person sits changes nothing, and which way it is turned comes from the depth of the two shoulders.
+        static void FollowBodySignals()
+        {
+            var map = FollowMap.Load(FollowBodyMap, FollowFigure().Rig);
+            Ok("a follow file may go by the body", map.Ok, string.Join(" | ", map.Issues));
+            var f = new Follower(map); var s = FollowFigure();
+            var square = FollowBodyAt();
+            Near("square on, no turn", FollowStood(f, s, null, square, 1, "turn"), 0, 0.5f);
+            Near("and no tilt", FollowRead(s, "tilt"), 0, 0.5f);
+            Near("an arm hanging down is one arm length below the shoulder", FollowRead(s, "lookY"), 1, 0.02f);
+            Near("and none of it to the side", FollowRead(s, "lookX"), 0, 0.02f);
+
+            Near("turned to the right of the picture", FollowStood(f, s, null, FollowBodyAt(yaw: 30), 2, "turn"), 30, 1f);
+            Near("and to the left", FollowStood(f, s, null, FollowBodyAt(yaw: -30), 2, "turn"), -30, 1f);
+            Near("shoulders tilted clockwise", FollowStood(f, s, null, FollowBodyAt(roll: 20), 2, "tilt"), 20, 1f);
+
+            // sitting twice as near doubles every number the tracker gives, and must change none of ours
+            var near2 = new Follower(FollowMap.Load(FollowBodyMap)); var q = FollowFigure();
+            Near("sitting nearer does not move the hand", FollowStood(near2, q, null, FollowBodyAt(scale: 2), 1, "lookY"), 1, 0.02f);
+            Near("nor does it turn the body", FollowStood(near2, q, null, FollowBodyAt(yaw: 30, scale: 2), 2, "turn"), 30, 1f);
+
+            // a hand away from the shoulder, half an arm to the person's left and half an arm up
+            var reach = FollowBodyAt(); FollowReach(reach, true, 0.5f, -0.5f);
+            var f3 = new Follower(FollowMap.Load(FollowBodyMap)); var s3 = FollowFigure();
+            Near("a hand reached out to the side", FollowStood(f3, s3, null, reach, 1, "lookX"), 0.5f, 0.02f);
+            Near("and lifted above the shoulder", FollowRead(s3, "lookY"), -0.5f, 0.02f);
+
+            // the mirror swaps the figure's hands and turns them round, as it does the brows and the lids
+            var mir = new Follower(FollowMap.Load(FollowBodyMap.Replace("\"mirror\":false", "\"mirror\":true"))); var s4 = FollowFigure();
+            var one = FollowBodyAt(); FollowReach(one, true, 0.5f, 0); one.GripL = 1; one.GripR = 0;
+            FollowStood(mir, s4, null, one, 1, "lookX");
+            Near("mirrored, the person's left hand is the figure's right", FollowRead(s4, "happy"), -0.5f, 0.02f);
+            Near("and the figure's left is where the person's right is", FollowRead(s4, "lookX"), 0, 0.02f);
+            Near("a fist swaps sides too", FollowRead(s4, "purse"), 1, 0.02f); Near("and the other hand is open", FollowRead(s4, "talk"), 0, 0.02f);
+
+            // A turn foreshortens the line between the shoulders: at 50 degrees it is two thirds as wide. Measured against that, a body that stood
+            // still would slide further the further it turned, so it is measured against the width it stood at while it was being centred.
+            var still = new Follower(FollowMap.Load(FollowBodyMap)); var s5 = FollowFigure();
+            Near("standing square, the body is where it stood", FollowStood(still, s5, null, FollowBodyAt(), 1, "nod"), 0, 0.5f);
+            Near("turning on the spot does not take it sideways", FollowStood(still, s5, null, FollowBodyAt(yaw: 50), 2, "nod"), 0, 1f);
+            Near("nor up or down", FollowStood(still, s5, null, FollowBodyAt(roll: 25), 2, "nod"), 0, 1f);
+            Near("but a step of a quarter of its width does", FollowStood(still, s5, null, FollowBodyAt(x: 0.55f), 2, "nod"), 25, 1f);
+        }
+
+        // Face, voice, body, left hand and right hand are let go of one at a time, so losing a hand takes back its own arm and nothing else.
+        static void FollowFive()
+        {
+            var map = FollowMap.Load(FollowJ("{'wooraFollow':1,'mirror':false,'controls':{'turn':{'from':'yaw','full':26,'most':14},'nod':'bodyYaw','lookX':'handLX','happy':'handRX'}}"), FollowFigure().Rig);
+            Ok("a file may mix a face, a body and the hands", map.Ok, string.Join(" | ", map.Issues));
+            var f = new Follower(map); var s = FollowFigure();
+            var body = FollowBodyAt(); FollowReach(body, true, 0.5f, 0); FollowReach(body, false, -0.5f, 0);
+            FollowStood(f, s, new Face { Yaw = 0 }, body, 1, "turn");
+            var turned = FollowBodyAt(yaw: 20); FollowReach(turned, true, 0.5f, 0); FollowReach(turned, false, -0.5f, 0);
+            FollowStood(f, s, new Face { Yaw = 20 }, turned, 2, "turn");
+            Ok("the face is followed", f.Following); Ok("and so is the body", f.Watching); Ok("with both hands", f.HandL && f.HandR);
+            float face = FollowRead(s, "turn"), left = FollowRead(s, "lookX"), right = FollowRead(s, "happy");
+            Ok("the face moves the figure", face > 1, $"{face}"); Ok("the left hand too", left > 0.1f, $"{left}"); Ok("and the right", right < -0.1f, $"{right}");
+
+            // the left hand leaves the picture; the face, the body and the other arm carry on
+            var gone = FollowBodyAt(yaw: 20, handL: false); FollowReach(gone, false, -0.5f, 0);
+            FollowStood(f, s, new Face { Yaw = 20 }, gone, 2, "turn");
+            Ok("the lost hand is let go", !f.HandL); Ok("the other one is not", f.HandR);
+            Ok("the face is still followed", f.Following); Ok("and the body", f.Watching);
+            Near("the arm that lost its hand goes back to the clips", FollowRead(s, "lookX"), 0, 1e-3f);
+            Near("the other arm stays where it was", FollowRead(s, "happy"), right, 0.05f);
+            Ok("and the face keeps the figure turned", Math.Abs(FollowRead(s, "turn") - face) < 0.05f, $"{FollowRead(s, "turn")} was {face}");
+
+            // now the face goes but the body stays: a tracker loses the two on their own
+            FollowStood(f, s, null, FollowBodyAt(yaw: 20, handL: false), 2, "turn");
+            Ok("the face is let go", !f.Following); Ok("while the body is still watched", f.Watching);
+            Near("so the head goes back to the clips", FollowRead(s, "turn"), 0, 1e-3f);
+            Ok("and the body is still turned", Math.Abs(FollowRead(s, "nod")) > 10, $"{FollowRead(s, "nod")}");
+
+            // and the body goes while the face comes back
+            FollowStood(f, s, new Face { Yaw = 20 }, null, 2, "turn");
+            Ok("the body is let go", !f.Watching); Ok("with both its hands", !f.HandL && !f.HandR); Ok("and the face is back", f.Following);
+            Near("the body goes back to the clips", FollowRead(s, "nod"), 0, 1e-3f);
+        }
+
+        // A take says who was there in each frame, since a tracker loses a face and a body on their own.
+        static void FollowBodyTake()
+        {
+            var t = Take.Load(FollowJ("{'wooraTake':1,'names':['yaw','faceSeen','bodySeen','shoulderLX','shoulderLY','shoulderRX','shoulderRY','handLSeen']," +
+                "'frames':[[0,10,1,1,0.6,0.4,0.4,0.4,1],[0.033,0,0,1,0.6,0.4,0.4,0.4,1],[0.066,10,1,0,0,0,0,0,0],[0.1]]}"));
+            Ok("a take may hold a body", t.Ok, string.Join(" | ", t.Issues));
+            Ok("both at once", t.Frames[0].face.Seen && t.Frames[0].body.Seen);
+            Ok("a body while the face is gone", !t.Frames[1].face.Seen && t.Frames[1].body.Seen);
+            Ok("a face while the body is gone", t.Frames[2].face.Seen && !t.Frames[2].body.Seen);
+            Ok("and a time alone is neither", !t.Frames[3].face.Seen && !t.Frames[3].body.Seen);
+            Near("the body's numbers are kept", t.Frames[0].body.X(Body.ShoulderL), 0.6f, 1e-5f);
+            Ok("and which hands were in the picture", t.Frames[0].body.HandL && !t.Frames[2].body.HandL);
+            var old = Take.Load(FollowJ("{'wooraTake':1,'names':['yaw'],'frames':[[0,10],[0.033]]}"));
+            Ok("a take from before, with no body in it, still reads", old.Ok && old.Frames[0].face.Seen && !old.Frames[0].body.Seen, string.Join(" | ", old.Issues));
+
+            // what is written while somebody is tracked reads back the same, body and all
+            var w = new Take.Writer(); var b = FollowBodyAt(yaw: 15); b.GripR = 0.5f;
+            w.Add(new Face { Yaw = 12 }, b, 0); w.Add(null, b, 1f / 30); w.Add(new Face { Yaw = 12 }, null, 1f / 30); w.Add(null, null, 1f / 30);
+            var back = Take.Load(w.ToString());
+            Ok("a written take reads back", back.Ok, string.Join(" | ", back.Issues));
+            Ok("with the body where the face was missing", !back.Frames[1].face.Seen && back.Frames[1].body.Seen);
+            Ok("and the face where the body was", back.Frames[2].face.Seen && !back.Frames[2].body.Seen);
+            Near("every shoulder to the fourth decimal", back.Frames[0].body.X(Body.ShoulderR), b.X(Body.ShoulderR), 1e-4f);
+            Near("the depth too", back.Frames[0].body.Z(Body.ShoulderL), b.Z(Body.ShoulderL), 1e-4f);
+            Near("and the grip", back.Frames[0].body.GripR, 0.5f, 1e-4f);
+            Ok("a frame with nobody in it stays a time alone", !back.Frames[3].face.Seen && !back.Frames[3].body.Seen);
+        }
+
+        // A rig that draws itself three times over: one skin group, one option for each view, each bringing its own bones.
+        static string FollowViewRig = FollowJ("'bones':{'body':{'at':[100,100]},'quarterRoot':{'parent':'body','at':[100,100]},'sideRoot':{'parent':'body','at':[100,100]}}," +
+            "'layers':[{'name':'F','at':[1,1],'bind':'body'},{'name':'Q','at':[1,1],'bind':'quarterRoot'},{'name':'S','at':[1,1],'bind':'sideRoot'}]," +
+            "'skins':{'view':{'default':'front','options':{'front':{'show':['F']},'quarter':{'show':['Q'],'with':['quarterRoot']},'side':{'show':['S'],'with':['sideRoot']}}}}");
+
+        // A link may wear a skin instead of moving a control, so the figure changes to another drawing of itself as the head turns. Only a link that picks may: a figure is in one skin or the other.
+        static void FollowWears()
+        {
+            var s = Make(FollowViewRig);
+            var map = FollowMap.Load(FollowJ("{'wooraFollow':1,'mirror':false,'controls':{'view':{'from':'yaw','steps':[25,60],'slack':5,'either':true,'wear':['front','quarter','side']}}}"), s.Rig);
+            Ok("a link may wear a skin", map.Ok, string.Join(" | ", map.Issues));
+            var f = new Follower(map);
+            string At(float yaw, double seconds) { for (int i = 0; i < (int)Math.Round(seconds * 30); i++) FollowPicture(f, s, new Face { Yaw = yaw }, 1f / 30); return s.Worn("view"); }
+            bool Moves(string bone) => s.Active(s.Rig.Bones.Find(b => b.Name == bone));
+            Ok("the front to begin with", At(0, 1) == "front", s.Worn("view"));
+            Ok("turned, the quarter", At(40, 2) == "quarter", s.Worn("view"));
+            Ok("further round, the side", At(70, 2) == "side", s.Worn("view"));
+            Ok("the bones of the view it wears move", Moves("sideRoot")); Ok("and those of the views it does not are still", !Moves("quarterRoot"));
+            Ok("the other way wears the same drawing", At(-70, 2) == "side", s.Worn("view"));
+            Ok("back at the front", At(0, 2) == "front", s.Worn("view"));
+            Ok("and slack holds it there on the way out", At(28, 1) == "front", s.Worn("view"));
+            At(70, 2); for (int i = 0; i < 30 * 5; i++) FollowPicture(f, s, null, 1f / 30);
+            Ok("a face that goes for good brings it home", s.Worn("view") == "front", s.Worn("view"));
+            At(70, 2); f.Release(s); Ok("and so does letting the figure go", s.Worn("view") == "front", s.Worn("view"));
+
+            // a switch wears one option while it is off and one while it is on
+            var two = FollowMap.Load(FollowJ("{'wooraFollow':1,'mirror':false,'controls':{'view':{'from':'yaw','above':30,'below':20,'wear':['front','side']}}}"), s.Rig);
+            Ok("a switch may wear as well", two.Ok, string.Join(" | ", two.Issues));
+            var g = new Follower(two); var r = Make(FollowViewRig);
+            string Flip(float yaw, double seconds) { for (int i = 0; i < (int)Math.Round(seconds * 30); i++) FollowPicture(g, r, new Face { Yaw = yaw }, 1f / 30); return r.Worn("view"); }
+            Flip(0, 1); Ok("off is the first option", Flip(10, 1) == "front", r.Worn("view")); Ok("on is the second", Flip(45, 1) == "side", r.Worn("view"));
+            Ok("and below holds it on", Flip(25, 1) == "side", r.Worn("view"));
+        }
+
         static void FollowRelease()
         {
             var s = Make(FollowHideRig); s.Play("c"); s.Update(1 / 60f);
@@ -168,6 +423,22 @@ namespace Woora.Tests
             Bad("two ways at once", FollowJ("{'wooraFollow':1,'controls':{'turn':{'from':'yaw','full':26,'most':14,'range':[0,1]}}}"), "one way only", null);
             Bad("with a non-switch", FollowJ("{'wooraFollow':1,'controls':{'turn':{'from':'yaw','full':26,'most':14},'happy':{'from':'smile','range':[0.5,0.85],'to':[1,0],'with':'turn'}}}"), "\"turn\" is no switch", "above");
             Bad("unknown key", FollowJ("{'wooraFollow':1,'controls':{'turn':{'from':'yaw','full':26,'most':14,'fulll':2}}}"), "unknown key \"fulll\"", null);
+            Bad("steps and a bend at once", FollowJ("{'wooraFollow':1,'controls':{'turn':{'from':'yaw','steps':[-25,25],'full':26,'most':14}}}"), "one way only", null);
+            Bad("steps that do not rise", FollowJ("{'wooraFollow':1,'controls':{'turn':{'from':'yaw','steps':[25,-25]}}}"), "must rise", null);
+            Bad("steps with no numbers", FollowJ("{'wooraFollow':1,'controls':{'turn':{'from':'yaw','steps':[]}}}"), "at least one number", "[-60, -25, 25, 60]");
+            Bad("slack with no steps", FollowJ("{'wooraFollow':1,'controls':{'turn':{'from':'yaw','slack':5}}}"), "is missing", "[-60, -25, 25, 60]");
+            Bad("a step below 0 while reading either way", FollowJ("{'wooraFollow':1,'controls':{'turn':{'from':'yaw','steps':[-25,25],'either':true}}}"), "has no side", "[25, 60]");
+            Bad("a ramp that begins below 0 while reading either way", FollowJ("{'wooraFollow':1,'controls':{'turn':{'from':'yaw','range':[-30,30],'to':[-1,1],'either':true}}}"), "-30 is below 0", "ever reached");
+            Bad("a threshold below 0 while reading either way", FollowJ("{'wooraFollow':1,'controls':{'turn':{'from':'yaw','above':-5,'either':true}}}"), "-5 is below 0", "ever reached");
+            var views = Make(FollowViewRig).Rig;
+            Bad("wearing from a link that does not pick", FollowJ("{'wooraFollow':1,'controls':{'view':{'from':'yaw','full':26,'most':14,'wear':['front','side']}}}"), "only a link that picks", "steps", views);
+            Bad("too few options for the bands", FollowJ("{'wooraFollow':1,'controls':{'view':{'from':'yaw','steps':[25,60],'either':true,'wear':['front','side']}}}"), "names 2 options, but the link gives 3", "one option for each band", views);
+            Bad("too many for a switch", FollowJ("{'wooraFollow':1,'controls':{'view':{'from':'yaw','above':30,'wear':['front','quarter','side']}}}"), "the link gives 2", "while it is on", views);
+            Bad("wearing nothing", FollowJ("{'wooraFollow':1,'controls':{'view':{'from':'yaw','above':30,'wear':[]}}}"), "names no option", "\"quarter\"", views);
+            Bad("a skin group the rig has not", FollowJ("{'wooraFollow':1,'controls':{'veiw':{'from':'yaw','above':30,'wear':['front','side']}}}"), "no skin group named \"veiw\"", "view", views);
+            Bad("an option the group has not", FollowJ("{'wooraFollow':1,'controls':{'view':{'from':'yaw','above':30,'wear':['front','sideways']}}}"), "no option named \"sideways\"", "side", views);
+            var wide = FollowMap.Load(FollowJ("{'wooraFollow':1,'controls':{'turn':{'from':'yaw','steps':[-25,25],'slack':30}}}"));
+            Ok("slack as wide as a band is a warning, not an error", wide.Ok && wide.Issues.Any(i => i.Level == "warning" && i.Message.Contains("as wide as")), string.Join(" | ", wide.Issues));
         }
 
         // A take: written as Writer does it, read again to the same numbers, with a frame without a face; and a wrong name is an error.

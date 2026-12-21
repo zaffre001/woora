@@ -79,6 +79,14 @@ namespace Woora.Tests
             // folds are found, also on a layer with a warp, whose own folds are on purpose
             string sharp = "'s':{'vertices':{'L':[[148,148,20,0]]}}"; s = At1(Sides(sharp)); Ok("a fold is found", Program.Folded(s).Single().l.Name == "L"); s = At1(Sides(sharp, J(warp))); Ok("under a warp", !Program.Folded(s).Any() && Program.Folded(s, true).Single().l.Name == "L");
 
+            // a whole picture turned over is a mirror, not a fold, whether a bone turns it or the layer's own scale does
+            string Say(Skel q) => string.Join(" | ", Program.Folded(q).Select(f => $"{f.l.Name}: {f.bad} triangles"));
+            s = Make(Sides(sharp)); s.Set("a.sx", -2); s.Update(0.02f); Ok("a bone that mirrors is no fold", !Program.Folded(s).Any(), Say(s));
+            s.Set("s", 1); s.Update(0.02f); Ok("and a real fold inside it is still found", Program.Folded(s).Single().l.Name == "L", Say(s));
+            s = Make(Sides(sharp)); s.Set("L.scaleX", -2); s.Update(0.02f); Ok("the layer's own mirror is no fold", !Program.Folded(s).Any(), Say(s));
+            s.Set("a.sx", -2); s.Update(0.02f); Ok("nor is one mirror undoing the other", !Program.Folded(s).Any(), Say(s));
+            s.Set("s", 1); s.Update(0.02f); Ok("and a fold shows through both", Program.Folded(s).Single().l.Name == "L", Say(s));
+
             // messages
             void Bad(string what, string shapes, string path, string says, string more = "") => Error(what, Sides(shapes, J(more)), path, says);
             void Odd(string what, string shapes, string path, string says) { var r = Load(Sides(shapes)); Ok(what, r.Ok && r.Issues.Count == 1 && r.Issues[0].Path == path && (r.Issues[0].Message + r.Issues[0].Hint).Contains(says), "got: " + string.Join(" | ", r.Issues)); }

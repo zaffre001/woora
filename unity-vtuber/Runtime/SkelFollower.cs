@@ -17,7 +17,7 @@ namespace Woora.Vtuber
         [Tooltip("The UDP port the VMC protocol comes in on. The tracker must send to the same port.")] public int port = VmcTracker.UsualPort;
         [Tooltip("Lets other computers and phones on the network send the face to this one. Off: only this computer can, so nobody else on the network can move the figure.")] public bool otherComputers;
 
-        SkelPlayer player; VmcTracker tracker; Skel last; float since; bool dirty; readonly Face picture = new Face();
+        SkelPlayer player; VmcTracker tracker; Skel last; float since; bool dirty; readonly Face picture = new Face(); readonly Body limbs = new Body();
         TextAsset usedFollow; int usedPort; Source usedSource; bool usedOther;   // what the tracker was opened with, so a change of these reopens it
 
         /// <summary>Turns the figure. Null while this component is off, or its follow file is wrong.</summary>
@@ -33,6 +33,8 @@ namespace Woora.Vtuber
         public void Recenter() { if (Follower != null) Follower.Recenter(); }
         /// <summary>A picture of a tracker of one's own. dt: seconds since the picture before. Null, or a face that is not Seen, means nobody is there.</summary>
         public void See(Face face, float dt) { if (Follower != null) Follower.See(face, dt); }
+        /// <summary>A picture of a tracker that sees the body as well. Either may be null, or not Seen: a face and a body come and go on their own.</summary>
+        public void See(Face face, Body body, float dt) { if (Follower != null) Follower.See(face, body, dt); }
 
         void Begin()
         {
@@ -71,7 +73,7 @@ namespace Woora.Vtuber
             if (s == null) { enabled = false; return; } // it cannot be built, and SkelPlayer has said why, once
             last = s; Tune();
             float dt = Time.unscaledDeltaTime; since += dt; // real time, so that the speed of the figure does not change how it tracks
-            if (tracker != null && tracker.Poll(picture)) { Follower.See(picture, since); since = 0; }
+            if (tracker != null && tracker.Poll(picture, limbs)) { Follower.See(picture, limbs, since); since = 0; }
             Follower.Step(s, dt); // SkelPlayer poses the figure in LateUpdate, so the values must be there before
         }
     }

@@ -9,7 +9,7 @@ namespace Woora.Godot
     sealed unsafe partial class WooraPlayer
     {
         Follower follower; VmcTracker tracker; Rig followRig; string followPath, followText; // the follow file as it was read, and for which figure
-        readonly Woora.Vtuber.Face pending = new Woora.Vtuber.Face(); float sincePicture; // what the tracker last gave, and how long ago that was
+        readonly Woora.Vtuber.Face pending = new Woora.Vtuber.Face(); readonly Woora.Vtuber.Body pendingBody = new Woora.Vtuber.Body(); float sincePicture; // what the tracker last gave, and how long ago that was
         LipSync lip; long lipRate; Voice voice; int learning = -1; // made when the first voice comes, and again when the rate changes
 
         static partial void More(List<Method> all)
@@ -71,23 +71,25 @@ namespace Woora.Godot
             try
             {
                 if (followRig != skel.Rig) Refit(); if (follower == null) return;
-                sincePicture += seconds; if (tracker != null && tracker.Poll(pending)) { follower.See(pending, sincePicture); sincePicture = 0; } // only the newest picture counts
+                sincePicture += seconds; if (tracker != null && tracker.Poll(pending, pendingBody)) { follower.See(pending, pendingBody, sincePicture); sincePicture = 0; } // only the newest picture counts
                 follower.Step(skel, seconds);
             }
             catch (Exception x) { Gd.Error($"{followPath}: {x.Message}"); Unfollow(); }
         }
 
-        /// <summary>One picture from a script: its values by the names of Face.Set. An empty Dictionary is a picture with nobody in it.</summary>
+        /// <summary>One picture from a script: its values by the names of Face.Set and of Body.Set, in the one Dictionary. An empty Dictionary is a picture with nobody in it; a face and a body are each seen only when a name of theirs is given.</summary>
         void See(in Variant values, float seconds)
         {
             if (follower == null) { Gd.Error("see: nothing is followed, call follow first"); return; }
-            using var n = Gd.Call(values, "size"); var face = new Woora.Vtuber.Face { Seen = n.Int > 0 }; using var keys = Gd.Call(values, "keys");
+            using var n = Gd.Call(values, "size"); var face = new Woora.Vtuber.Face(); var body = new Woora.Vtuber.Body(); bool faced = false, bodied = false; using var keys = Gd.Call(values, "keys");
             for (int i = 0; i < n.Int; i++)
             {
                 using var k = Gd.Call(keys, "get", i); using var v = Gd.Call(values, "get", k.Copy());
-                if (v.Type == VT.Int || v.Type == VT.Float || v.Type == VT.Bool) face.Set(k.Text, v.Float); else Gd.Error($"see: \"{k.Text}\" is not a number");
+                if (v.Type != VT.Int && v.Type != VT.Float && v.Type != VT.Bool) { Gd.Error($"see: \"{k.Text}\" is not a number"); continue; }
+                if (body.Set(k.Text, v.Float)) bodied = true; else { face.Set(k.Text, v.Float); faced = true; }   // a body's names are its own, so the two cannot be mixed up
             }
-            follower.See(face, seconds);
+            face.Seen = faced; body.Seen = bodied;
+            follower.See(faced ? face : null, bodied ? body : null, seconds);
         }
 
         /// <summary>What hear gets from now on is this vowel: a, i, u, e or o, until learned() is 1. Empty: learn no more.</summary>

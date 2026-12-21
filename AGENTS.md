@@ -27,7 +27,7 @@ woora rigs and animates layered 2D characters from a text file and plays them in
 ## Before you finish
 
 1. `./woora test` passes.
-2. `./woora check` finds no errors in `danmu/rig.json` and in the `rig.json` of `examples/bear`, `examples/walker`, `examples/robot`, `examples/claude`, `examples/snake` and `examples/closet`.
+2. `./woora check` finds no errors in `danmu/rig.json` and in the `rig.json` of `examples/bear`, `examples/walker`, `examples/robot`, `examples/claude`, `examples/snake` and `examples/closet`. Also `./woora check danmu/rig.json --map danmu/gesture.json`, the only file in the repository that reads a body and wears a skin from a link.
 3. If drawing or motion could have changed, compare the output of `view`, `sheet` and `shake` from the old and the new build. (`woora diff` compares two rigs, not two builds, and `woora match` a rig with its original picture.)
 4. If the core's API or anything in `godot/` changed, run `godot/build.sh` and `godot/test.sh`, also with `build.sh --vtuber` if the module changed. GitHub Actions does so on Linux, Windows and Intel Macs, but compares the pictures only on Linux.
 5. If the format, a command or the API changed, update `SPEC.md`, `SPEC.ko.md` and `SPEC.ja.md`, and `skills/woora/SKILL.md` if it mentions it. For anything a VTuber model uses, also `skills/woora/vtuber.md` and `docs/vtuber-model.md`, `docs/vtuber-model.ko.md` and `docs/vtuber-model.ja.md`.

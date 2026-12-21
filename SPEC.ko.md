@@ -1010,7 +1010,7 @@ $Hero.add_outfit("user://party/outfit.json")        # 의상 파일(2.19). 이�
 | Godot | `godot/build.sh` | `godot/build.sh --vtuber` |
 | 브라우저 | `web/build.sh` | `web/build.sh --vtuber` |
 
-무엇이 무엇을 따르는지는 `rig.json` 옆의 `follow.json`에 따로 적는다. 리그는 이 파일을 참조하지 않으므로 게임에는 넣지 않으면 된다.
+무엇이 무엇을 따르는지는 `rig.json` 옆의 `follow.json`에 따로 적는다. 리그는 이 파일을 참조하지 않으므로 게임에는 넣지 않으면 된다. 한 캐릭터가 여럿을 가질 수 있다. `danmu/gesture.json`은 `danmu/follow.json`과 같은 얼굴 추종에 어깨와 손을 더한 것으로, 컨트롤을 움직이는 손동작과 그림을 갈아입히는 손동작을 함께 보여 준다.
 
 ```jsonc
 {
@@ -1022,6 +1022,10 @@ $Hero.add_outfit("user://party/outfit.json")        # 의상 파일(2.19). 이�
     "turn":   { "from": "yaw", "full": 26, "most": 14 },                // most * tanh(strength * yaw / full): 14를 넘지 않는다
     "browR.y": { "from": "browR", "range": [-0.375, 0.625], "to": [3, -5] },    // 3에서 -5까지 비율대로
     "smileMouth": { "from": "smile", "above": 0.6, "below": 0.45 },     // 스위치: 0.6을 넘으면 1, 0.45 아래로 내려가면 다시 0
+    "view":   { "from": "yaw", "steps": [-60, -25, 25, 60], "slack": 5 },   // 구간: 0이 든 구간부터 세어 여기서는 -2에서 2까지
+    "round":  { "from": "yaw", "steps": [25, 60], "slack": 5, "either": true },   // 어느 쪽인지 말고 얼마나: 양쪽 다 0에서 2까지
+    "views":  { "from": "yaw", "steps": [25, 60], "slack": 5, "either": true,
+                "wear": ["front", "quarter", "side"] },                 // 컨트롤이 아니라 스킨 묶음(2.8): 구간마다 옵션 하나
     "purse":  { "from": "smile", "range": [0.5, 0.85], "to": [1, 0], "with": "smileMouth" },   // 그 스위치가 꺼져 있으면 0
     "talk":   "talk"                                                    // 신호 그대로
   }
@@ -1037,28 +1041,42 @@ $Hero.add_outfit("user://party/outfit.json")        # 의상 파일(2.19). 이�
 | `lidL` `lidR` | 0이면 뜬 눈, 1이면 감은 눈. 이미 깔끔하게 움직이므로 그대로 쓴다 |
 | `smile` `puff` `talk` | 0~1: 웃음, 부푼 볼, 입을 벌린 정도 |
 | `mouthForm` | "우"처럼 오므리면 -1, "이"처럼 벌리면 1 |
+| `bodyYaw` `bodyRoll` | 선 자세를 기준으로 어깨가 돌아간 각도와 기울어진 각도. 몸이 어느 쪽으로 돌았는지는 양쪽 어깨의 깊이로 읽으므로, 깊이를 주지 않는 트래커에서는 짐작하지 않고 `bodyYaw`를 0으로 둔다 |
+| `bodyX` `bodyY` | 어깨가 서 있던 자리에서 움직인 만큼. 정면을 잡을 때 재어 둔 어깨너비의 100분의 1 단위로, 오른쪽과 아래쪽이 양수. 그때의 너비를 쓰고 매 순간의 너비를 쓰지 않는다. 몸이 돌면 두 어깨 사이가 좁아 보이니, 그 너비로 나누면 가만히 선 몸이 돌수록 옆으로 밀려나기 때문이다 |
+| `handLX` `handLY` | 캐릭터의 왼손이 제 어깨에서 떨어진 거리. 팔 길이 단위로 재서 쭉 뻗은 팔이 1이다. 화면의 오른쪽과 아래쪽이 양수 |
+| `handRX` `handRY` | 오른손도 같다 |
+| `handLRot` `handRRot` | 손이 화면에서 가리키는 방향, 각도. 손가락이 위를 향하면 0, 화면 오른쪽을 가리키면 90 |
+| `gripL` `gripR` | 편 손이 0, 주먹이 1 |
 
 - 왼쪽과 오른쪽은 캐릭터 기준이고, 거울 처리는 신호에 이미 들어 있다.
-- 처음 0.5초 동안 앉은 자세를 정면으로 본다. `Recenter`로 다시 잡는다.
+- 처음 0.5초 동안 앉은 자세를 정면으로, 선 자세를 카메라와 마주 선 것으로 본다. `Recenter`로 둘 다 다시 잡는다.
+- 몸은 어깨너비와 팔 길이 단위로 잰다. 그래서 카메라에 가까이 앉든 멀리 앉든 값이 달라지지 않고, 긴 팔이든 짧은 팔이든 다 뻗으면 1이다.
+- **다섯 가지를 따로 따라 하고, 따로 놓는다**: 얼굴, 목소리, 몸, 그리고 두 손. 손이 화면에서 사라지면 0.6초 뒤에 그 팔만 클립으로 돌아가고 나머지는 계속 따라 한다. 몸은 그대로인데 얼굴만 놓치면 얼굴이 움직이던 것만 돌려준다. 몸을 따라 하는 중인지는 `Follower.Watching`이, 캐릭터의 두 손을 각각 따라 하는 중인지는 `HandL`과 `HandR`이 알려 준다.
+- **구간(`steps`)** 은 신호를 구간으로 자르고, 지금 어느 구간에 있는지를 정수로 준다. 0이 든 구간을 0으로 보고 세므로 `[-60, -25, 25, 60]`이면 -2에서 2까지가 되고, 스위치가 한쪽만 맡는 것과 달리 연결 하나가 양쪽을 다 맡는다. 숫자는 오름차순이어야 한다. 구간을 벗어나려면 단계에서 `slack`만큼 더 가야 하므로, 단계에 걸친 채로 머문 고개가 두 구간 사이에서 떨리지 않는다. 값은 부드럽게 이어 주지 않는다. 움직이는 값이 아니라 고르는 값이다. 표정이나 스킨처럼 그림을 고르는 데 쓴다.
+- **양쪽(`either`)** 은 신호를 쪽 없이 크기로만 읽는다. 그래서 한쪽으로 40° 돌린 고개와 반대쪽으로 40° 돌린 고개가 같게 읽힌다. 반대쪽이 같은 그림을 뒤집은 것인 캐릭터에 맞는다. 단계를 한쪽만 `[25, 60]`처럼 적으면 어느 쪽으로 돌리든 구간이 0에서 2까지 간다. 구간뿐 아니라 어느 연결이든 쓸 수 있다. 그러면 거기 적는 어떤 수도 0보다 작으면 안 된다. 단계든 `range`의 양 끝이든 `above`든 `below`든 마찬가지다. 신호가 거기까지 가지 않으니, 그런 수는 아무 일도 하지 않는 반쪽이 아니라 오류다. 쪽 자체는 그대로 읽을 수 있으므로, `yaw`에 건 스위치가 거울을 켜는 동안 이 구간이 얼마나 돌았는지를 말하면 된다.
+- **입기(`wear`)** 는 컨트롤을 움직이는 대신 스킨 옵션(2.8)을 입힌다. 그래서 이름이 컨트롤이 아니라 리그의 스킨 묶음이다. 연결이 줄 수 있는 값마다 옵션을 하나씩, 작은 값부터 적는다. 구간이면 구간 수만큼, 스위치면 꺼졌을 때와 켜졌을 때 둘이다. 반측면과 옆모습으로 한 번씩 더 그린 캐릭터가 고개를 돌리는 대로 그림을 바꿔 끼우게 된다. 입지 않은 뷰의 본과 체인과 머리카락은 옵션의 `with`(2.8)가 멈추므로, 보이지 않는 뷰는 비용이 들지 않는다. `none`은 아무것도 입지 않는다. 고르는 연결만 입을 수 있다. 캐릭터는 이 스킨이거나 저 스킨이지 둘 사이에 걸칠 수 없기 때문이다. 얼굴을 완전히 놓치면 첫 옵션으로 돌아온다. `woora follow`가 옵션마다 얼마나 입고 있었는지 알려 주므로, 0인 옵션은 그 테이크로는 한 번도 닿지 않은 것이다.
 - **클립은 계속 재생된다.** 따라 하는 컨트롤은 클립이 그 컨트롤에 준 값을 대신한다. 그 컨트롤이 움직이는 채널과, 같은 채널을 움직이는 다른 컨트롤(대기 클립의 `blink` 등)도 함께 대신한다. 머리카락, 호흡, 팔은 그대로 움직인다. 얼굴이 0.6초 동안 보이지 않으면 모두 클립에 다시 맡긴다. 코어에서는 `skel.Cover(name, share)`가 이 일을 한다.
+- **옆으로 돌아간 얼굴** 은 어느 추적기도 놓친다. 그렇다고 캐릭터가 정면으로 홱 돌아와서는 안 된다. 그래서 35°보다 많이 돌아간 채로 얼굴이 사라지면 0.6초가 아니라 3초 동안 붙잡고, 얼굴이 돌아올 때까지 캐릭터는 있던 자리에 그대로 선다. 마지막 얼굴이 그만큼 돌아가 있었는지는 `Follower.Away`가 알려 준다.
+- **몸은 어디서 오는가.** 추적기가 얼굴과 나란히 보내고, 둘은 따로 오고 간다. VMC는 고개와 같은 `/VMC/Ext/Bone/Pos` 메시지로 실어 보낸다. woora가 `Hips`에서 양쪽 `Hand`까지의 뼈대를 이어 붙이므로, 앱이 이미 보내던 뼈에서 팔이 따라 나온다. `gripL`과 `gripR`은 구부러지는 손가락 네 개에서 읽고, 직각이면 주먹이다. 앱이 빠뜨린 뼈는 가만히 있는 것으로 보므로 `UpperChest`가 없는 모델에도 팔이 있다. 브라우저에서는 `readBody`가 MediaPipe의 PoseLandmarker와 HandLandmarker가 찾은 것을 받는다. 자세만으로 팔이 되고, 손을 더하면 손가락이 된다. 자세 없이 손만으로는 아무것도 되지 않는다. 팔은 어깨에서부터 읽기 때문이다.
 - 목소리만 있으면 `talk`와 `mouthForm`만 움직인다.
 - **한 사람의 목소리에 맞추면** 립싱크가 아·이·우·에·오(`a i u e o`)를 구분한다. 모음마다 1초쯤 길게 소리 내게 한다. 먼저 `Learn`을 부르고, `Learned`가 1이 되면 충분하다. `Finish`가 `Voice`를 반환한다. 그 텍스트는 모음의 특징을 나타내는 숫자만 담은 작은 파일(`"wooraVoice": 1`)이고 소리는 들어 있지 않다. 보관했다가 `LipSync.Voice`에 다시 넣는다. 그 사람과 그 마이크에만 맞는다. 비슷하게 들린 모음은 `Voice.Told`가 알려 준다. 맞추지 않으면 둥근지 넓은지만 짐작한다.
-- **테이크**는 트래커가 본 것을 숫자로 적은 파일이다: `{ "wooraTake": 1, "names": ["yaw", "jawOpen", …], "frames": [[0, 1.5, 0.2], [0.033], …] }`. 프레임은 시각으로 시작하고, 시각만 있으면 얼굴이 없는 것이다. 이름은 `yaw pitch roll x y`, ARKit의 52개 모양, `voice`, `voiceForm`이다. `woora follow rig.json --take t.json`으로 재생하므로 카메라 없이 확인할 수 있다.
+- **테이크**는 트래커가 본 것을 숫자로 적은 파일이다: `{ "wooraTake": 1, "names": ["yaw", "jawOpen", …], "frames": [[0, 1.5, 0.2], [0.033], …] }`. 프레임은 시각으로 시작하고, 시각만 있으면 아무도 없는 것이다. 이름은 `yaw pitch roll x y`, ARKit의 52개 모양, `voice`, `voiceForm`, 몸의 `shoulderL shoulderR elbowL elbowR wristL wristR`에 각각 `X`·`Y`·`Z`를 붙인 것, 그리고 `wristLRot wristRRot gripL gripR handLSeen handRSeen`, 마지막으로 그 프레임에서 트래커가 둘 중 무엇을 잡았는지 말하는 `faceSeen`과 `bodySeen`이다. 뒤의 둘이 없으면 값이 다 있는 프레임은 얼굴을 본 것이고, 테이크가 몸의 숫자를 하나라도 적고 있으면 몸도 본 것이다. `woora follow rig.json --take t.json`으로 재생하므로 카메라 없이 확인할 수 있다.
+- 몸의 지점은 카메라 화면에서 관절이 선 자리다. `X`와 `Y`는 화면 너비에 대한 비율로 왼쪽과 위가 0이고, `Z`는 같은 단위로 카메라 쪽이 양수다.
 
-**Unity**: 프리팹에 `SkelFollower`를 붙이고 `follow.json`을 넣는다. 소스가 `Vmc`면 VMC 프로토콜로 이 컴퓨터의 39539번 포트에 보내는 트래킹 앱의 데이터를 수신한다. 다른 트래커는 `Face`를 채워 `See(face, 초)`를 부른다. `otherWay`(좌우 뒤집기)와 `strength`(배율)는 파일의 값에 더해진다. 옆에 `SkelVoice`를 붙이면 마이크 소리로 입을 움직이고, 다른 소리는 `Hear`로 넣는다. 목소리에 맞추려면 `Learn(0)`부터 `Learn(4)`까지 부른 뒤 `FinishLearning`을 부른다. 보관한 목소리는 `voice` 필드나 `UseVoice(text)`에 넣는다.
+**Unity**: 프리팹에 `SkelFollower`를 붙이고 `follow.json`을 넣는다. 소스가 `Vmc`면 VMC 프로토콜로 이 컴퓨터의 39539번 포트에 보내는 트래킹 앱의 데이터를 수신한다. 다른 트래커는 `Face`를 채워 `See(face, 초)`를 부르거나, `Face`와 `Body`를 채워 `See(face, body, 초)`를 부른다. 트래커가 놓친 프레임에서는 둘 중 어느 쪽이든 null이어도 된다. `otherWay`(좌우 뒤집기)와 `strength`(배율)는 파일의 값에 더해진다. 옆에 `SkelVoice`를 붙이면 마이크 소리로 입을 움직이고, 다른 소리는 `Hear`로 넣는다. 목소리에 맞추려면 `Learn(0)`부터 `Learn(4)`까지 부른 뒤 `FinishLearning`을 부른다. 보관한 목소리는 `voice` 필드나 `UseVoice(text)`에 넣는다.
 
 **Godot**:
 
 ```gdscript
 $Hero.follow("res://hero/follow.json")              # 39539번 포트에서 VMC를 수신한다. 둘째 인수로 포트를 바꾸고, 0이면 수신하지 않는다. 실패하면 false
-$Hero.see({ "yaw": 12.0, "jawOpen": 0.4 }, delta)   # 직접 만든 트래커. 아무도 없으면 {}
+$Hero.see({ "yaw": 12.0, "shoulderLX": 0.6 }, delta) # 직접 만든 트래커. 얼굴과 몸을 각자의 이름으로 한 사전에 담는다. 아무도 없으면 {}
 $Hero.hear(capture.get_buffer(n), AudioServer.get_mix_rate())   # 립싱크. AudioEffectCapture에서 받는다
 $Hero.learn_vowel("a")                               # 이어서 i, u, e, o. hear로 소리를 넣으며 learned()가 1이 될 때까지
 var mine = $Hero.finish_voice()                     # 목소리를 텍스트로 받는다. 다음에는 use_voice(mine)
 $Hero.recenter(); $Hero.unfollow()                  # following(), follow_mirror(on), follow_strength(value)도 있다
 ```
 
-**브라우저**: `import { Follower, read } from './vtuber.js'`. `web/demo/face.html`이 MediaPipe로 쓰는 예다. 이 `Follower`에는 `learn`, `learned`, `finishVoice`, `useVoice`가 있다. `?stream`을 붙이면 패널이 없고 배경이 투명하다.
+**브라우저**: `import { Follower, read } from './vtuber.js'`. `web/demo/face.html`이 MediaPipe로 쓰는 예다. 이 `Follower`에는 `learn`, `learned`, `finishVoice`, `useVoice`가 있다. `?stream`을 붙이면 패널이 없고 배경이 투명하다. `?model=mine.woora`를 붙이면 예제 캐릭터 대신, 그리고 이 브라우저가 가지고 있던 것 대신 이 서버에 있는 모델을 연다. 그래서 같은 망의 휴대폰이나 다른 기기는 제 파일이 없어도 된다. 다른 서버의 주소는 거부한다.
 
 **OBS 방송**(28 이상)에는 서버도 플러그인도 필요 없다. 카메라를 쓰는 페이지는 평소 쓰는 브라우저에 두고, OBS에는 투명한 배경에 캐릭터만 그리는 `web/demo/obs.html`을 띄운다. 둘 사이는 `obs.js`가 같은 컴퓨터의 OBS에 들어 있는 WebSocket 서버로 잇는다.
 

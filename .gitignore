@@ -2,3 +2,16 @@
 .DS_Store
 __pycache__/
 comfyui/figure
+
+# what the commands write where they are run, such as woora view -> view.png
+/diff.png
+/follow.png
+/forms.png
+/looks.png
+/match.png
+/range.png
+/review.png
+/shake.png
+/sheet.png
+/trace.png
+/view.png

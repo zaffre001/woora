@@ -328,6 +328,7 @@ Shared options
             {
                 if ((l.Warps.Count > 0 || l.Written) && !warped) continue; // a written mesh may well fold on purpose, and only who wrote it knows
                 var v = s.Vertices(l); float size = 1; if (s.Motion(l, out var own)) { size = own.A * own.D - own.B * own.C; if (Math.Abs(size) < 0.01f) continue; } int bad = 0; // made larger or turned over as a whole is no fold
+                if (Turned(l, v) != size < 0) size = -size; // the bones can turn the whole picture over as well, which is a mirror and no fold either
                 float wx = 0, wy = 0, least = l.Forms.Any(u => u.Fill) ? -0.5f : 0.15f; // shut, the inside of an opening is flat, and that its lines cross is an error already
                 for (int t = 0; t < l.Tris.Length; t += 3)
                 {
@@ -337,6 +338,18 @@ Shared options
                 }
                 if (bad > 0) yield return (l, bad, wx, wy);
             }
+        }
+        /// <summary>Whether a layer's whole picture is wound the other way now than as drawn: it has been turned over, by a bone or by its own scale. A fold turns a few triangles, never the sum of them all.</summary>
+        static bool Turned(Layer l, float[] v)
+        {
+            float now = 0, rest = 0;
+            for (int t = 0; t < l.Tris.Length; t += 3)
+            {
+                int a = l.Tris[t], b = l.Tris[t + 1], c = l.Tris[t + 2];
+                float A(float[] p) => (p[2 * b] - p[2 * a]) * (p[2 * c + 1] - p[2 * a + 1]) - (p[2 * b + 1] - p[2 * a + 1]) * (p[2 * c] - p[2 * a]);
+                now += A(v); rest += A(l.Rest);
+            }
+            return now * rest < 0;
         }
 
         static int ViewCmd(string path)

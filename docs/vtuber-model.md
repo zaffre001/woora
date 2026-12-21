@@ -103,5 +103,6 @@ You need no server of your own and no OBS plugin.
 ## Good to know
 
 - The result depends a lot on how well the picture is split. It is not as fine as a Live2D model made by hand by a professional.
-- Small turns away from the front look natural, but one drawing cannot give you a side view.
-- Hands and body do not follow the camera. Gestures such as waving are buttons.
+- Small turns away from the front look natural, but one drawing cannot give you a side view. Draw the figure a second time from the side and the model can change over to it as you turn far enough, and mirror it for the other way; that is a second picture to split, not something the first one can be made to do.
+- Turn right away and no tracker can see your face any more. The figure then stays turned where it stood for three seconds, instead of falling back to the front at once, and picks your face up again when you come back.
+- Hands and body follow the camera as well, but they are a second tracker: in the browser tick "Follow my body too" and "Follow my hands too" (each downloads a model of its own and costs frames), and a VMC app sends them with the head. Where a tracker gives no depth the body cannot be told which way it is turned, so `bodyYaw` stays 0. A gesture that no camera can read, such as a prop appearing, is still a button.

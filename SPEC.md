@@ -1008,7 +1008,7 @@ $Hero.add_outfit("user://party/outfit.json")        # an outfit file (2.19). Giv
 | Godot | `godot/build.sh` | `godot/build.sh --vtuber` |
 | Browser | `web/build.sh` | `web/build.sh --vtuber` |
 
-Which control follows what is written in a separate file, `follow.json` beside `rig.json`. The rig does not mention it, so leave it out of a game.
+Which control follows what is written in a separate file, `follow.json` beside `rig.json`. The rig does not mention it, so leave it out of a game. A figure may have more than one: `danmu/gesture.json` is the same face following as `danmu/follow.json` with the shoulders and the hands added, and shows a gesture moving controls and a gesture changing the drawing.
 
 ```jsonc
 {
@@ -1020,6 +1020,10 @@ Which control follows what is written in a separate file, `follow.json` beside `
     "turn":   { "from": "yaw", "full": 26, "most": 14 },                // most * tanh(strength * yaw / full): never past 14
     "browR.y": { "from": "browR", "range": [-0.375, 0.625], "to": [3, -5] },    // a share of the way from 3 to -5
     "smileMouth": { "from": "smile", "above": 0.6, "below": 0.45 },     // a switch: 1 above 0.6, 0 again below 0.45
+    "view":   { "from": "yaw", "steps": [-60, -25, 25, 60], "slack": 5 },   // bands: -2 to 2 here, counted from the band that holds 0
+    "round":  { "from": "yaw", "steps": [25, 60], "slack": 5, "either": true },   // how far, not which way: 0 to 2 whichever side
+    "views":  { "from": "yaw", "steps": [25, 60], "slack": 5, "either": true,
+                "wear": ["front", "quarter", "side"] },                 // a skin group (2.8), not a control: one option for each band
     "purse":  { "from": "smile", "range": [0.5, 0.85], "to": [1, 0], "with": "smileMouth" },   // 0 while that switch is off
     "talk":   "talk"                                                    // the signal as it is
   }
@@ -1035,28 +1039,42 @@ Which control follows what is written in a separate file, `follow.json` beside `
 | `lidL` `lidR` | 0 open to 1 shut. Already a clean movement; use them as they are |
 | `smile` `puff` `talk` | 0 to 1: the smile, puffed cheeks, how far the mouth is open |
 | `mouthForm` | -1 round as in "oo" to 1 wide as in "ee" |
+| `bodyYaw` `bodyRoll` | degrees the shoulders are turned and tilted, from how the person stands. Which way the body is turned is read from the depth of the two shoulders, so a tracker that gives no depth leaves `bodyYaw` at 0 rather than guessing it |
+| `bodyX` `bodyY` | where the shoulders stand, from where they stood: hundredths of the width they stood at while being centred, to the right and down. That width and not the one of the moment, since turning foreshortens the line between the shoulders, which would otherwise carry a body that stood still further the further it turned |
+| `handLX` `handLY` | the figure's left hand from its own shoulder, in arm lengths: a stretched arm is 1. To the right of the screen and down |
+| `handRX` `handRY` | the same for the right hand |
+| `handLRot` `handRRot` | which way the hand points in the picture, in degrees: 0 with the fingers up, 90 pointing to the right of the screen |
+| `gripL` `gripR` | 0 an open hand to 1 a fist |
 
 - Left and right are the figure's own, and the mirror is in the signals already.
-- How the person sits in the first half second counts as looking straight ahead. `Recenter` sets it again.
+- How the person sits in the first half second counts as looking straight ahead, and how they stand as square to the camera. `Recenter` sets both again.
+- A body is measured in shoulder widths and arm lengths, so sitting nearer or further from the camera changes nothing, and a long arm and a short one both reach 1.
+- **Five things are followed, each let go of on its own**: the face, the voice, the body, and each hand. A hand that leaves the picture takes its own arm back to the clips after 0.6 s and leaves everything else following; a face lost while the body stays takes back only what the face moves. `Follower.Watching` says whether a body is being followed, and `HandL` and `HandR` whether each of the figure's hands is.
+- **Steps** cut a signal into bands and give which band it stands in as a whole number, counted from the band that holds 0: with `[-60, -25, 25, 60]` that is -2 to 2, so one link covers both sides where a switch covers one. The numbers must rise. It takes `slack` past a step to leave a band, so a head that rests on a step does not flutter between two. The value is never eased in: it picks, it does not move. Use it to choose a drawing, as a look or a skin does.
+- **Either** reads a signal as its size, with no side to it, so a head turned 40° one way and 40° the other read alike. It fits a figure whose other side is the same drawing mirrored: list one side's steps, `[25, 60]`, and the bands run 0 to 2 whichever way the head goes. Any link may say it, not only steps. Nothing it is given may then go below 0 -- a step, either end of a `range`, an `above` or a `below` -- since the signal never gets there, and such a number is an error rather than a half of the link that quietly does nothing; the side itself is still there to be read, so a switch on `yaw` can turn the mirror on while these bands say how far round the figure is.
+- **Wear** puts on a skin option (2.8) instead of moving a control, so the name is a skin group of the rig. It names the option for each value the link can give, lowest first: one for each band of `steps`, or two for a switch, one while it is off and one while it is on. A figure drawn a second and a third time, from halfway round and from the side, then changes over as the head turns, and the `with` of each option (2.8) stops the bones, chains and hair of the views it is not wearing, so a view costs nothing while it is not shown. `none` wears nothing. Only a link that picks may wear one: a figure is in one skin or the other, never half way between two. A face lost for good brings back the first option. `woora follow` says how long each option was on, so an option at 0 was never reached by that take.
 - **Clips play on.** A followed control takes the place of what the clips do with it, with the channels it drives and with other controls that drive these, such as the `blink` of an idle clip. Hair, breath and arms go on. Without a face for 0.6 s everything goes back to the clips. In the core this is `skel.Cover(name, share)`.
+- **A face turned away** is lost by every tracker, and the figure is not to snap back to the front. So a face that goes missing while turned further than 35° is held for 3 s instead of 0.6 s, and the figure stands where it was until it comes back. `Follower.Away` says whether the last face was that far round.
+- **Where a body comes from.** A tracker sends it beside the face, and the two come and go on their own. VMC carries it in the same `/VMC/Ext/Bone/Pos` messages as the head: woora puts the chain from `Hips` out to each `Hand` together, so the arms follow from the bones the app already sends, and reads `gripL` and `gripR` from the four fingers that curl, where a right angle is a fist. A bone an app leaves out is taken as still, so a model without `UpperChest` still has arms. In the browser, `readBody` takes what MediaPipe's PoseLandmarker and HandLandmarker found; the pose alone gives the arms, and the hands add the fingers. Hands without a pose say nothing, since an arm is read from its shoulder.
 - A voice alone moves `talk` and `mouthForm`.
 - **Calibrated to one voice**, the lip sync tells the vowels *ah, ee, oo, eh* and *oh* apart (`a i u e o`). Let the person hold each of them for about a second: `Learn` before each, `Learned` says when it is enough, `Finish` gives a `Voice`. Its text is a small file (`"wooraVoice": 1`) of numbers about the vowels, with no sound in it; keep it and give it back as `LipSync.Voice`. It holds for that person and microphone. `Voice.Told` says which vowels sounded alike. Without calibration, the lip sync only tells round from wide, as a guess.
-- A **take** is what a tracker saw, as numbers: `{ "wooraTake": 1, "names": ["yaw", "jawOpen", …], "frames": [[0, 1.5, 0.2], [0.033], …] }`. A frame begins with its time; one with nothing else has no face. Names are `yaw pitch roll x y`, the 52 shapes of ARKit, `voice` and `voiceForm`. `woora follow rig.json --take t.json` plays it on the figure, so it can be checked without a camera.
+- A **take** is what a tracker saw, as numbers: `{ "wooraTake": 1, "names": ["yaw", "jawOpen", …], "frames": [[0, 1.5, 0.2], [0.033], …] }`. A frame begins with its time; one with nothing else has nobody in it. Names are `yaw pitch roll x y`, the 52 shapes of ARKit, `voice` and `voiceForm`, a body's `shoulderL shoulderR elbowL elbowR wristL wristR` each with `X`, `Y` and `Z`, then `wristLRot wristRRot gripL gripR handLSeen handRSeen`, and last `faceSeen` and `bodySeen`, which say which of the two the tracker had in that frame. Without those two a full frame means the face was seen, and the body as well where the take names any of a body's numbers. `woora follow rig.json --take t.json` plays it on the figure, so it can be checked without a camera.
+- A body's spots are where a joint stands in the camera's picture: `X` and `Y` a share of its width, 0 at the left and at the top, and `Z` the same measure toward the camera.
 
-**Unity**: add `SkelFollower` to the prefab and give it `follow.json`. With the source `Vmc` it receives data from a tracking app that sends the VMC protocol to port 39539 of this computer. For another tracker, fill a `Face` and call `See(face, seconds)`. `otherWay` and `strength` are on top of what the file says. `SkelVoice` beside it moves the mouth with the microphone; give it other sound with `Hear`. To calibrate it, call `Learn(0)` to `Learn(4)`, then `FinishLearning`; a kept voice goes into its field `voice` or to `UseVoice(text)`.
+**Unity**: add `SkelFollower` to the prefab and give it `follow.json`. With the source `Vmc` it receives data from a tracking app that sends the VMC protocol to port 39539 of this computer. For another tracker, fill a `Face` and call `See(face, seconds)`, or a `Face` and a `Body` and call `See(face, body, seconds)`; either may be null in a frame where the tracker lost it. `otherWay` and `strength` are on top of what the file says. `SkelVoice` beside it moves the mouth with the microphone; give it other sound with `Hear`. To calibrate it, call `Learn(0)` to `Learn(4)`, then `FinishLearning`; a kept voice goes into its field `voice` or to `UseVoice(text)`.
 
 **Godot**:
 
 ```gdscript
 $Hero.follow("res://hero/follow.json")              # receives VMC on port 39539; a second argument sets another port, 0 none. Returns false on failure
-$Hero.see({ "yaw": 12.0, "jawOpen": 0.4 }, delta)   # a tracker of your own; {} when nobody is there
+$Hero.see({ "yaw": 12.0, "shoulderLX": 0.6 }, delta) # a tracker of your own: a face and a body by their own names, in the one dictionary; {} when nobody is there
 $Hero.hear(capture.get_buffer(n), AudioServer.get_mix_rate())   # lip sync, from an AudioEffectCapture
 $Hero.learn_vowel("a")                               # then i, u, e, o, each until learned() is 1, while hear gets the sound
 var mine = $Hero.finish_voice()                     # the voice as text, for use_voice(mine) the next time
 $Hero.recenter(); $Hero.unfollow()                  # also following(), follow_mirror(on), follow_strength(value)
 ```
 
-**Browser**: `import { Follower, read } from './vtuber.js'`; `web/demo/face.html` shows it with MediaPipe. The `Follower` there has `learn`, `learned`, `finishVoice` and `useVoice`. With `?stream` the page has no panel and a transparent background.
+**Browser**: `import { Follower, read } from './vtuber.js'`; `web/demo/face.html` shows it with MediaPipe. The `Follower` there has `learn`, `learned`, `finishVoice` and `useVoice`. With `?stream` the page has no panel and a transparent background. With `?model=mine.woora` it opens a model that this server has, instead of the demo character and instead of what this browser kept, so a phone or another device on the network needs no file of its own; an address on another server is refused.
 
 **Streaming with OBS** (28 or newer) needs no server and no plugin. The page with the camera stays in a normal browser, and OBS shows `web/demo/obs.html`, the figure alone on a transparent page. Between the two, `obs.js` uses the WebSocket server inside OBS on the same computer:
 

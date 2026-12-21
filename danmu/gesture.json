@@ -1,0 +1,38 @@
+// Gestures: the face following of follow.json, and what a tracker's shoulders and hands add on top.
+// Switch the body and the hands on in the face demo, or send a Body beside the Face from your own tracker.
+// With neither, everything below the face stays at 0 and she follows the face exactly as follow.json does.
+// Left and right are the figure's own, and the mirror is already in them: the hand on the right of the
+// screen is her left, and it is the one the person sees themselves raise on that side.
+{
+  "wooraFollow": 1,
+  "controls": {
+    // the head, the eyes, the brows and the lids: the same numbers as follow.json
+    "headTurn": { "from": "yaw", "full": 26, "most": 12 },
+    "headNod":  { "from": "pitch", "full": 18, "most": 8 },
+    "headTilt": { "from": "roll", "full": 18, "most": 8 },
+    "lookX": { "from": "lookX", "full": 0.45, "most": 1 },
+    "lookY": { "from": "lookY", "full": 0.45, "most": 1 },
+    "browR.y": { "from": "browR", "range": [-0.375, 0.625], "to": [3, -5] },
+    "browL.y": { "from": "browL", "range": [-0.375, 0.625], "to": [3, -5] },
+    "lidR": "lidR",
+    "lidL": "lidL",
+
+    // she leans and steps with the shoulders rather than with the face, which is steadier:
+    // a head turns and tilts without the person going anywhere, and shoulders do not
+    "root.rot": { "from": "bodyRoll", "full": 20, "most": 2.5 },
+    "root.x":   { "from": "bodyX", "full": 50, "most": 40 },
+
+    // an arm held out to the side. A switch, so it is also something to hang a gesture on
+    "shrug": { "from": "handLX", "above": 0.5, "below": 0.3 },
+
+    // a gesture that moves controls: a fist on the other hand puts the whole smile on at once,
+    // since happy drives the mouth and both brows together. One switch, a whole expression
+    "happy": { "from": "gripR", "above": 0.7, "below": 0.4 },
+
+    // and a gesture that changes the drawing: a fist swaps the outfit, but only while that arm
+    // is held out, so a hand resting in the lap never does it by mistake. wear names one option
+    // for each value the link gives, lowest first: here the one while the switch is off, then on.
+    // It picks rather than moves, so the change is at an instant and never half way between two
+    "outfit": { "from": "gripL", "above": 0.7, "below": 0.4, "wear": ["white", "navy"], "with": "shrug" }
+  }
+}
