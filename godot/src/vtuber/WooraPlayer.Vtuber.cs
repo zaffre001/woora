@@ -86,7 +86,7 @@ namespace Woora.Godot
             {
                 using var k = Gd.Call(keys, "get", i); using var v = Gd.Call(values, "get", k.Copy());
                 if (v.Type != VT.Int && v.Type != VT.Float && v.Type != VT.Bool) { Gd.Error($"see: \"{k.Text}\" is not a number"); continue; }
-                if (body.Set(k.Text, v.Float)) bodied = true; else { face.Set(k.Text, v.Float); faced = true; }   // a body's names are its own, so the two cannot be mixed up
+                if (body.Set(k.Text, v.Float)) bodied = true; else if (face.Set(k.Text, v.Float)) faced = true;   // a body's names are its own, so the two cannot be mixed up; a name of neither is passed over, and sees nobody
             }
             face.Seen = faced; body.Seen = bodied;
             follower.See(faced ? face : null, bodied ? body : null, seconds);

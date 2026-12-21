@@ -40,26 +40,34 @@ export function readBody(pose, hands, aspect = 1) {
   // a hand of its own says more about the fingers than the arm does; without one the hand follows the forearm and stays open
   const at = LIMBS.indexOf('wristLRot')
   for (const left of [true, false]) {
-    const h = hand(hands, left), k = left ? 0 : 1
+    const h = hand(hands, p, left, aspect), k = left ? 0 : 1
     const elbow = p[POSE[left ? 'elbowL' : 'elbowR']], wrist = p[POSE[left ? 'wristL' : 'wristR']]
     const to = h ? { x: h[PALM].x - h[WRIST].x, y: (h[PALM].y - h[WRIST].y) * aspect } : { x: wrist.x - elbow.x, y: (wrist.y - elbow.y) * aspect }
     v[at + k] = Math.atan2(to.x, -to.y) * DEG                          // 0 with the fingers up, clockwise positive, as the core reads it
-    v[at + 2 + k] = h ? grip(h) : 0
+    v[at + 2 + k] = h ? grip(h, aspect) : 0
     v[at + 4 + k] = h || (wrist.visibility === undefined || wrist.visibility > 0.5) ? 1 : 0
   }
   return v
 }
-// The hand of one side out of a HandLandmarkerResult. MediaPipe names the side of the person it sees, so a mirrored picture is already put right by it.
-function hand(hands, left) {
-  const all = hands?.landmarks, who = hands?.handedness; if (!all || !who) return null
-  for (let i = 0; i < all.length; i++) if ((who[i]?.[0]?.categoryName === 'Left') === left) return all[i]
-  return null
+// The hand of one side out of a HandLandmarkerResult: of the hands whose wrist lies nearer this side's wrist of the pose than the other one, the nearest.
+// MediaPipe's own Left and Right are not used. Its documents disagree on whether they hold for a mirrored picture or for one that is not, and it can
+// call both hands the same; the pose knows the person's sides, and a hand's wrist is where the pose's is.
+function hand(hands, pose, left, aspect) {
+  const all = hands?.landmarks; if (!all?.length) return null
+  const mine = pose[POSE[left ? 'wristL' : 'wristR']], other = pose[POSE[left ? 'wristR' : 'wristL']]
+  const far = (h, w) => Math.hypot(h[WRIST].x - w.x, (h[WRIST].y - w.y) * aspect)
+  let best = null, near = Infinity
+  for (const h of all) { const d = far(h, mine); if (d < far(h, other) && d < near) { best = h; near = d } }
+  return best
 }
 // How far the fingers are curled, 0 an open hand to 1 a fist: how far each tip sits from its knuckle, against the palm, which makes it the same at any distance from the camera.
-function grip(h) {
-  const palm = Math.hypot(h[PALM].x - h[WRIST].x, h[PALM].y - h[WRIST].y) || 1e-4
+// Measured in widths both ways, as the rest of a body is: MediaPipe gives a share of the width across and of the height down, and in a picture wider than it is
+// high the same finger would otherwise read shorter lying across than standing up, so that a hand on its side would seem to open.
+function grip(h, aspect = 1) {
+  const far = (a, b) => Math.hypot(h[a].x - h[b].x, (h[a].y - h[b].y) * aspect)
+  const palm = far(PALM, WRIST) || 1e-4
   let sum = 0
-  for (const [mcp, tip] of CURL) sum += clamp((1.1 - Math.hypot(h[tip].x - h[mcp].x, h[tip].y - h[mcp].y) / palm) / 0.7, 0, 1)
+  for (const [mcp, tip] of CURL) sum += clamp((1.1 - far(tip, mcp) / palm) / 0.7, 0, 1)
   return sum / CURL.length
 }
 

@@ -20,8 +20,14 @@ namespace Woora.Vtuber
         public string[] Wear;
         /// <summary>Whether it was written to wear a skin, even where the list itself is wrong. So that a name is then looked for among the skin groups and not among the controls.</summary>
         internal bool Wears;
-        /// <summary>Another link, a switch: this one is 0 while that one is. Null if there is none.</summary>
-        public Link With;
+        /// <summary>Whether the signal is read turned round, as "-handLY" says: a switch then goes on as the signal falls, so that a hand raised, where handLY is negative, can switch.</summary>
+        public bool Negate;
+        /// <summary>Seconds the signal must stay past a threshold or a step before a link that picks changes, so that a hand passing through does not set it off. 0: at once.</summary>
+        public float Hold;
+        /// <summary>A switch that changes over each time it goes on, and keeps what it was put to until it goes on again, also while what it reads is away.</summary>
+        public bool Toggle;
+        /// <summary>Switches that must all be on for this link to listen: while one is off a link gives 0, and a toggle keeps where it is. Null if there are none.</summary>
+        public Link[] With;
         /// <summary>Whether it gives whole numbers, which are never eased into: they pick, they do not move.</summary>
         public bool Picks => How == Way.Switch || How == Way.Steps;
         /// <summary>The furthest values it can give.</summary>
@@ -33,7 +39,7 @@ namespace Woora.Vtuber
                 case Way.Ramp: return (Math.Min(From, To), Math.Max(From, To));
                 case Way.Switch: return (0, 1);
                 case Way.Steps: return (-Rest, (Steps?.Length ?? 0) - Rest);   // with either there is no step below 0, so Rest is 0
-                default: var (lo, hi) = Signals.Reach(Signal); return Either ? (0, Math.Max(Math.Abs(lo), Math.Abs(hi))) : (lo, hi);
+                default: var (lo, hi) = Signals.Reach(Signal); if (Negate) (lo, hi) = (-hi, -lo); return Either ? (0, Math.Max(Math.Abs(lo), Math.Abs(hi))) : (lo, hi);
             }
         }
     }
@@ -92,19 +98,30 @@ namespace Woora.Vtuber
             var _ = n["notes"]; m.Mirror = n["mirror"].Bool(true); m.Strength = n["strength"].Num(1, 0.1f, 5);
             string mouth = n["mouth"].Str("both"); if (mouth == "face") m.Mouth = Mouths.Face; else if (mouth == "voice") m.Mouth = Mouths.Voice; else if (mouth != "both") n["mouth"].Error($"unknown source \"{mouth}\"", "use face, voice or both");
             var with = new List<(Link, Node)>(); if (!n["controls"].Exists) n["controls"].Error("says nothing about what follows", "such as \"controls\": { \"turn\": { \"from\": \"yaw\", \"full\": 26, \"most\": 14 } }");
-            foreach (var f in n["controls"].Fields()) { var l = m.Read(f.Key, f.Value, with); m.Links.Add(l); if (rig != null) Fits(l, f.Value, rig); }
+            var nodes = new List<Node>(); foreach (var f in n["controls"].Fields()) { m.Links.Add(m.Read(f.Key, f.Value, with)); nodes.Add(f.Value); }
             foreach (var (l, at) in with)
             {
-                string name = at.Str(); if (name == null) continue; var o = m.Links.Find(x => x.Name == name);
-                if (o == null) at.Error($"\"{name}\" does not follow anything here", Names.Hint(name, m.Links.Select(x => x.Name))); else if (o.How != Link.Way.Switch) at.Error($"\"{name}\" is no switch", "give it \"above\" and \"below\""); else l.With = o;
+                var names = at.IsArr ? at.Items() : new List<Node> { at }; var gates = new List<Link>();
+                if (at.IsArr && names.Count == 0) at.Error("names no switch", "such as \"with\": [\"armL\", \"armR\"], which must all be on");
+                foreach (var it in names)
+                {
+                    string name = it.Str(); if (name == null) continue; var o = m.Links.Find(x => x.Name == name);
+                    if (o == null) it.Error($"\"{name}\" does not follow anything here", Names.Hint(name, m.Links.Select(x => x.Name)));
+                    else if (o.How != Link.Way.Switch) it.Error($"\"{name}\" is no switch", "give it \"above\" and \"below\"");
+                    else if (!gates.Contains(o)) gates.Add(o);
+                }
+                if (gates.Count > 0) l.With = gates.ToArray();
             }
+            // a link may wait on a switch that waits on another, but not round in a ring, where none of them could ever go on
+            foreach (var (l, at) in with) if (l.With != null && Ring(l, l, new HashSet<Link>())) at.Error($"\"{l.Name}\" waits on itself, round its switches", "none of them could ever go on");
+            if (rig != null) for (int i = 0; i < m.Links.Count; i++) { var l = m.Links[i]; Fits(l, nodes[i], rig, m.Links.Any(x => x.With != null && Array.IndexOf(x.With, l) >= 0)); }
             n.Done(); return m;
         }
 
         Link Read(string name, Node n, List<(Link, Node)> with)
         {
             var l = new Link { Name = name }; bool plain = n.IsStr; if (!plain && !n.IsObj) { n.Error("expected the name of a signal or an object"); return l; }
-            var from = plain ? n : n["from"]; string s = from.Str(); l.Signal = Array.IndexOf(Signals.Names, s);
+            var from = plain ? n : n["from"]; string s = from.Str(); if (s != null && s.StartsWith("-")) { l.Negate = true; s = s.Substring(1); } l.Signal = Array.IndexOf(Signals.Names, s);
             if (l.Signal < 0) { l.Signal = 0; from.Error(s == null ? "which signal does it follow?" : $"no signal named \"{s}\"", (s == null ? null : Names.Hint(s, Signals.Names)) ?? "signals: " + string.Join(", ", Signals.Names)); }
             if (plain) return l;
             l.Either = n["either"].Bool(false);
@@ -126,8 +143,16 @@ namespace Woora.Vtuber
                 if (Sided(l, n["below"], l.Below)) l.Below = 0;
             }
             else if (band) l.Steps = Bands(l, n);
+            if (n["hold"].Exists) { l.Hold = n["hold"].Num(0, 0, 60); if (!l.Picks) n["hold"].Error("only a link that picks can hold", "give it \"above\" and \"below\", or \"steps\": a link that moves has nothing to wait for"); }
+            if (n["toggle"].Exists) { l.Toggle = n["toggle"].Bool(false); if (l.Toggle && l.How != Link.Way.Switch) n["toggle"].Error("only a switch can toggle", "give it \"above\" and \"below\""); }
             if (n["wear"].Exists) { l.Wears = true; l.Wear = Worn(l, n); }
             if (n["with"].Exists) with.Add((l, n["with"])); n.Done(); return l;
+        }
+        static bool Ring(Link start, Link at, HashSet<Link> seen)
+        {
+            if (at.With == null) return false;
+            foreach (var g in at.With) if (g == start || seen.Add(g) && Ring(start, g, seen)) return true;
+            return false;
         }
         static float Must(Node n, string key, float def, float min) { if (!n[key].Exists) n[key].Error("is missing"); return n[key].Num(def, min); }
 
@@ -172,7 +197,8 @@ namespace Woora.Vtuber
             return names.ToArray();
         }
 
-        static void Fits(Link l, Node n, Rig rig)
+        /// <summary>Whether the rig has what a link moves or wears. A switch that only opens others needs nothing of the rig, so it may name nothing in it.</summary>
+        static void Fits(Link l, Node n, Rig rig, bool gate)
         {
             if (l.Wears)
             {
@@ -181,7 +207,7 @@ namespace Woora.Vtuber
                 if (l.Wear != null) foreach (var w in l.Wear) if (w != "none" && !g.Options.Any(o => o.Name == w)) n["wear"].Error($"\"{l.Name}\" has no option named \"{w}\"", Names.Hint(w, g.Options.Select(o => o.Name)) ?? "options: " + string.Join(", ", g.Options.Select(o => o.Name)));
                 return;
             }
-            if (!rig.Targets.ContainsKey(l.Name)) { n.Error($"the rig has no control or channel named \"{l.Name}\"", Names.Hint(l.Name, rig.Targets.Keys)); return; }
+            if (!rig.Targets.ContainsKey(l.Name)) { if (gate) return; n.Error($"the rig has no control or channel named \"{l.Name}\"", Names.Hint(l.Name, rig.Targets.Keys)); return; }
             var c = rig.Controls.Find(x => x.Name == l.Name); if (c == null || l.How == Link.Way.Plain) return; var (min, max) = l.Reach();
             if (min < c.Min - 1e-4f && c.Min != 0 || max > c.Max + 1e-4f) n.Warn($"goes to {min}..{max}, but the range of the control is {c.Min}..{c.Max}", "what is outside is cut off hard");
         }
