@@ -82,12 +82,87 @@ namespace Woora.Tests
             a[3] * b[2] + a[0] * b[1] - a[1] * b[0] + a[2] * b[3], a[3] * b[3] - a[0] * b[0] - a[1] * b[1] - a[2] * b[2]
         };
         static byte[] HeadTurn(string bone, float[] q) => OscBuild.Msg("/VMC/Ext/Bone/Pos", "sfffffff", bone, 0f, 0f, 0f, q[0], q[1], q[2], q[3]);
+        static byte[] BoneAt(string bone, float x, float y, float z, float[] q) => OscBuild.Msg("/VMC/Ext/Bone/Pos", "sfffffff", bone, x, y, z, q[0], q[1], q[2], q[3]);
+        static readonly float[] Still = { 0f, 0f, 0f, 1f };
+        // A model in a T pose, as VMC sends it: each bone where it sits from its parent and how it is turned. In Unity's frame the character looks along +z, so its own right arm lies along +x.
+        static void Skeleton(VmcDecoder d, float[] chest, bool upperChest = true)
+        {
+            void B(string n, float x, float y, float z, float[] q) => Feed(d, BoneAt(n, x, y, z, q));
+            B("Hips", 0, 0, 0, Still); B("Spine", 0, 0.1f, 0, Still); B("Chest", 0, 0.15f, 0, chest); if (upperChest) B("UpperChest", 0, 0.15f, 0, Still);
+            B("LeftShoulder", -0.05f, 0.1f, 0, Still); B("LeftUpperArm", -0.1f, 0, 0, Still); B("LeftLowerArm", -0.25f, 0, 0, Still); B("LeftHand", -0.25f, 0, 0, Still);
+            B("RightShoulder", 0.05f, 0.1f, 0, Still); B("RightUpperArm", 0.1f, 0, 0, Still); B("RightLowerArm", 0.25f, 0, 0, Still); B("RightHand", 0.25f, 0, 0, Still);
+        }
         static void Feed(VmcDecoder d, byte[] p) => d.Read(p, p.Length);
         static float Shape(Face f, string name) => f.Get(name);
         static bool Throws(Action a) { try { a(); return false; } catch (Exception) { return true; } }
 
+        /// <summary>VMC also carries the body: the arms come out of the bone chain, and what it says about which way the person is turned must agree with what the head says.</summary>
+        static void VmcBody()
+        {
+            var d = new VmcDecoder(); var body = new Body(); Skeleton(d, Still);
+            Ok("a body comes out of the bones", d.Take(null, body) && body.Seen);
+            Ok("with both hands", body.HandL && body.HandR);
+            Ok("the person's left shoulder is on the right of the picture", body.X(Body.ShoulderL) > body.X(Body.ShoulderR), $"{body.X(Body.ShoulderL)} and {body.X(Body.ShoulderR)}");
+            Near("the shoulders are level", body.Y(Body.ShoulderL), body.Y(Body.ShoulderR), 1e-5f);
+            Near("square on, neither shoulder is nearer", body.Z(Body.ShoulderL) - body.Z(Body.ShoulderR), 0, 1e-5f);
+            Ok("the wrist lies beyond the elbow, and that beyond the shoulder", body.X(Body.WristL) > body.X(Body.ElbowL) && body.X(Body.ElbowL) > body.X(Body.ShoulderL));
+            Near("an arm reaches as far each way", body.Arm(true), body.Arm(false), 1e-5f);
+            Near("and is as long as the bones that make it", body.Arm(true), 0.5f, 1e-5f);
+
+            // the chest turned about y carries the whole shoulder line with it
+            d = new VmcDecoder(); body = new Body(); Skeleton(d, Turn('y', 30)); d.Take(null, body);
+            Ok("turned, the shoulders are no longer the same distance away", Math.Abs(body.Z(Body.ShoulderL) - body.Z(Body.ShoulderR)) > 0.1f, $"{body.Z(Body.ShoulderL)} and {body.Z(Body.ShoulderR)}");
+            Ok("and they are nearer each other across the picture", body.X(Body.ShoulderL) - body.X(Body.ShoulderR) < 0.3f);
+
+            // the head and the body must say the same thing about which way the person is turned, or the figure tears in two
+            var map = FollowMap.Load(FollowJ("{'wooraFollow':1,'mirror':false,'controls':{'turn':'yaw','nod':'bodyYaw'}}"), FollowFigure().Rig);
+            Ok("a file may read the head and the body at once", map.Ok, string.Join(" | ", map.Issues));
+            var square = new VmcDecoder(); var f0 = new Face(); var b0 = new Body(); Skeleton(square, Still); Feed(square, HeadTurn("Head", Still)); square.Take(f0, b0);
+            var round = new VmcDecoder(); var f1 = new Face(); var b1 = new Body(); Skeleton(round, Turn('y', 30)); Feed(round, HeadTurn("Head", Turn('y', 30))); round.Take(f1, b1);
+            var follower = new Follower(map); var s = FollowFigure();
+            FollowStood(follower, s, f0, b0, 1, "turn"); FollowStood(follower, s, f1, b1, 2, "turn");
+            float head = FollowRead(s, "turn"), trunk = FollowRead(s, "nod");
+            Near("the head reads the turn about y", head, -30, 1f);
+            Near("and the body reads the same turn", trunk, -30, 2f);
+            Ok("so the two never pull opposite ways", head * trunk > 0, $"head {head}, body {trunk}");
+
+            // which way a hand points in the picture: in a T pose each hand points out to its own side, and the chest carries the hands round with it
+            d = new VmcDecoder(); body = new Body(); Skeleton(d, Still); d.Take(null, body);
+            Near("in a T pose the left hand points to the right of the picture", body.WristLRot, 90, 0.01f);
+            Near("and the right hand to the left", body.WristRRot, -90, 0.01f);
+            d = new VmcDecoder(); body = new Body(); Skeleton(d, Still); Feed(d, HeadTurn("LeftHand", Turn('z', 30))); d.Take(null, body);
+            Ok("a hand turned about itself points elsewhere", Math.Abs(body.WristLRot - 90) > 20, $"{body.WristLRot}");
+
+            // fingers: four of them bent a right angle is a fist, and the thumb is not asked
+            d = new VmcDecoder(); body = new Body(); Skeleton(d, Still);
+            foreach (var n in new[] { "LeftIndexIntermediate", "LeftMiddleIntermediate", "LeftRingIntermediate", "LeftLittleIntermediate" }) Feed(d, HeadTurn(n, Turn('x', 90)));
+            d.Take(null, body);
+            Near("four fingers at a right angle is a fist", body.GripL, 1, 0.02f);
+            Near("and the other hand stays open", body.GripR, 0, 1e-6f);
+            d = new VmcDecoder(); body = new Body(); Skeleton(d, Still);
+            Feed(d, HeadTurn("LeftIndexIntermediate", Turn('x', 45)));
+            foreach (var n in new[] { "LeftMiddleIntermediate", "LeftRingIntermediate", "LeftLittleIntermediate" }) Feed(d, HeadTurn(n, Still));
+            d.Take(null, body);
+            Near("one of four half bent is an eighth of a fist", body.GripL, 0.125f, 0.02f);
+            // a tracker that sends one finger alone lets it speak for the hand, rather than counting the three it never sent as open
+            d = new VmcDecoder(); body = new Body(); Skeleton(d, Still); Feed(d, HeadTurn("LeftIndexIntermediate", Turn('x', 45))); d.Take(null, body);
+            Near("one finger alone speaks for the hand", body.GripL, 0.5f, 0.02f);
+
+            // a tracker that leaves bones out still gives an arm: without UpperChest the shoulder hangs off the chest
+            d = new VmcDecoder(); body = new Body(); Skeleton(d, Still, upperChest: false); d.Take(null, body);
+            Ok("an arm without UpperChest", body.X(Body.WristL) > body.X(Body.ShoulderL) && body.Arm(true) > 0.4f, $"{body.Arm(true)}");
+            Near("and the shoulders are still level", body.Y(Body.ShoulderL), body.Y(Body.ShoulderR), 1e-5f);
+
+            // a face alone is no body, and the OK message takes the body away with the face
+            d = new VmcDecoder(); var only = new Face(); body = new Body(); Feed(d, HeadTurn("Head", Turn('y', 10)));
+            d.Take(only, body); Ok("a head alone is no body", only.Seen && !body.Seen);
+            d = new VmcDecoder(); body = new Body(); Skeleton(d, Still); d.Take(null, body);
+            Feed(d, OscBuild.Msg("/VMC/Ext/OK", "i", 0)); d.Take(null, body); Ok("loaded 0 takes the body away too", !body.Seen);
+        }
+
         static partial void TrackerTests()
         {
+            VmcBody();
             // parser: every argument type is read with the right size, so the message after it still lands on its own bytes
             var probe = new Osc(); var pr = new OscProbe();
             var all = OscBuild.Msg("/t/types", "ifsbTFNIhdtcrm[if]", 7, 1.5f, "hello", new byte[] { 1, 2, 3 }, 1L << 40, 0.25, new byte[8], 65, new byte[4], new byte[4], 3, 4.5f);

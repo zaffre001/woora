@@ -29,17 +29,25 @@ namespace Woora.Web
 
         /// <summary>The names of the shapes, in the order that See takes them after yaw, pitch, roll, x and y.</summary>
         [JSExport] internal static string[] ShapeNames() => Face.Names;
-        /// <summary>One picture of the face: yaw, pitch, roll, x, y, then the shapes in the order of ShapeNames. An empty array means that nobody is seen. dt: seconds since the picture before.</summary>
-        [JSExport] internal static void See(int f, double[] values, double dt)
+        /// <summary>The names of a body's numbers, in the order that See takes them.</summary>
+        [JSExport] internal static string[] BodyNames() => Body.Names;
+        /// <summary>One picture: the face as yaw, pitch, roll, x, y and then the shapes in the order of ShapeNames, and the body in the order of BodyNames. Either empty means that much is not seen. dt: seconds since the picture before.</summary>
+        [JSExport] internal static void See(int f, double[] values, double[] limbs, double dt)
         {
-            Face face = null;
+            Face face = null; Body body = null;
             if (values.Length > 0)
             {
                 if (values.Length != 5 + Face.Names.Length) throw new ArgumentException($"a face is 5 numbers and {Face.Names.Length} shapes, got {values.Length} numbers");
                 face = new Face { Yaw = Num(values[0]), Pitch = Num(values[1]), Roll = Num(values[2]), X = Num(values[3]), Y = Num(values[4]) };
                 for (int i = 0; i < Face.Names.Length; i++) face.Shapes[i] = Num(values[5 + i]);
             }
-            FollowerOf(f).See(face, (float)dt);
+            if (limbs.Length > 0)
+            {
+                if (limbs.Length != Body.Names.Length) throw new ArgumentException($"a body is {Body.Names.Length} numbers, got {limbs.Length}");
+                body = new Body();
+                for (int i = 0; i < Body.Names.Length; i++) body.Set(Body.Names[i], Num(limbs[i]));
+            }
+            FollowerOf(f).See(face, body, (float)dt);
         }
         /// <summary>What a voice says about the mouth: open from 0 shut to 1 wide, form from -1 round to 1 wide. Call it all the time while the voice is heard.</summary>
         [JSExport] internal static void Hear(int f, double open, double form) => FollowerOf(f).Hear((float)open, (float)form);

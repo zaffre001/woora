@@ -15,7 +15,8 @@ namespace Woora.Vtuber
         public bool Seen = true;
         /// <summary>Whether each hand is in the picture. An arm whose hand is gone is let go of on its own, so the other one goes on following.</summary>
         public bool HandL, HandR;
-        /// <summary>How far each wrist is turned, in degrees, and how far its fingers are curled, 0 open to 1 a fist. Both mean nothing while that hand is not seen.</summary>
+        /// <summary>Which way each hand points in the picture, in degrees: 0 with the fingers up, 90 pointing to the right of the picture, so clockwise is positive, as roll is for a head.
+        /// And how far its fingers are curled, 0 an open hand to 1 a fist. Both mean nothing while that hand is not seen.</summary>
         public float WristLRot, WristRRot, GripL, GripR;
 
         public const int ShoulderL = 0, ShoulderR = 1, ElbowL = 2, ElbowR = 3, WristL = 4, WristR = 5, Spots = 6;

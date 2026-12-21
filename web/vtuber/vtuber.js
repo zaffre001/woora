@@ -5,6 +5,13 @@
 const SHAPES = ['browDownLeft', 'browDownRight', 'browInnerUp', 'browOuterUpLeft', 'browOuterUpRight', 'cheekPuff', 'cheekSquintLeft', 'cheekSquintRight', 'eyeBlinkLeft', 'eyeBlinkRight', 'eyeLookDownLeft', 'eyeLookDownRight', 'eyeLookInLeft', 'eyeLookInRight', 'eyeLookOutLeft', 'eyeLookOutRight', 'eyeLookUpLeft', 'eyeLookUpRight', 'eyeSquintLeft', 'eyeSquintRight', 'eyeWideLeft', 'eyeWideRight', 'jawForward', 'jawLeft', 'jawOpen', 'jawRight', 'mouthClose', 'mouthDimpleLeft', 'mouthDimpleRight', 'mouthFrownLeft', 'mouthFrownRight', 'mouthFunnel', 'mouthLeft', 'mouthLowerDownLeft', 'mouthLowerDownRight', 'mouthPressLeft', 'mouthPressRight', 'mouthPucker', 'mouthRight', 'mouthRollLower', 'mouthRollUpper', 'mouthShrugLower', 'mouthShrugUpper', 'mouthSmileLeft', 'mouthSmileRight', 'mouthStretchLeft', 'mouthStretchRight', 'mouthUpperUpLeft', 'mouthUpperUpRight', 'noseSneerLeft', 'noseSneerRight', 'tongueOut']
 const HEAD = ['yaw', 'pitch', 'roll', 'x', 'y'], INDEX = new Map(SHAPES.map((n, i) => [n, i])), NONE = new Float64Array(0)
 const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v)), DEG = 180 / Math.PI
+// the numbers of a body, in the order of the core's Body.Names
+const SPOTS = ['shoulderL', 'shoulderR', 'elbowL', 'elbowR', 'wristL', 'wristR']
+const LIMBS = [...SPOTS.flatMap(s => [s + 'X', s + 'Y', s + 'Z']), 'wristLRot', 'wristRRot', 'gripL', 'gripR', 'handLSeen', 'handRSeen']
+// MediaPipe's pose landmarks, by its own numbering. Its left and right are the person's own, as woora's are.
+const POSE = { shoulderL: 11, shoulderR: 12, elbowL: 13, elbowR: 14, wristL: 15, wristR: 16 }
+// its hand landmarks: the wrist, then the knuckle and the tip of each finger that curls
+const WRIST = 0, PALM = 9, CURL = [[5, 8], [9, 12], [13, 16], [17, 20]]
 
 /** What MediaPipe's FaceLandmarker found, as the numbers that Follower.see takes: yaw, pitch, roll, x, y, then the 52 shapes (a shape it does not send is 0). Null without a face. Left and right are the person's own. Degrees: yaw to the right of the picture, pitch down and roll clockwise are positive. */
 export function read(result) {
@@ -15,14 +22,53 @@ export function read(result) {
   return v
 }
 
+/**
+ * What MediaPipe's PoseLandmarker and HandLandmarker found, as the numbers that Follower.see takes as its body. Null without a pose: the hands alone are no body, since an arm is read from its shoulder.
+ * pose: a PoseLandmarkerResult. hands: a HandLandmarkerResult, or null when hands are not tracked; then the fingers stay open and each hand points the way the arm does.
+ * aspect: the height of the picture over its width, so that a body is measured in widths both ways and an angle comes out square. Left and right are the person's own.
+ */
+export function readBody(pose, hands, aspect = 1) {
+  const p = pose?.landmarks?.[0]; if (!p || p.length <= POSE.wristR) return null
+  const v = new Float64Array(LIMBS.length)
+  for (let i = 0; i < SPOTS.length; i++) {
+    const m = p[POSE[SPOTS[i]]]
+    v[3 * i] = m.x; v[3 * i + 1] = m.y * aspect; v[3 * i + 2] = -m.z   // MediaPipe counts depth away from the camera, woora toward it
+  }
+  // a hand of its own says more about the fingers than the arm does; without one the hand follows the forearm and stays open
+  const at = LIMBS.indexOf('wristLRot')
+  for (const left of [true, false]) {
+    const h = hand(hands, left), k = left ? 0 : 1
+    const elbow = p[POSE[left ? 'elbowL' : 'elbowR']], wrist = p[POSE[left ? 'wristL' : 'wristR']]
+    const to = h ? { x: h[PALM].x - h[WRIST].x, y: (h[PALM].y - h[WRIST].y) * aspect } : { x: wrist.x - elbow.x, y: (wrist.y - elbow.y) * aspect }
+    v[at + k] = Math.atan2(to.x, -to.y) * DEG                          // 0 with the fingers up, clockwise positive, as the core reads it
+    v[at + 2 + k] = h ? grip(h) : 0
+    v[at + 4 + k] = h || (wrist.visibility === undefined || wrist.visibility > 0.5) ? 1 : 0
+  }
+  return v
+}
+// The hand of one side out of a HandLandmarkerResult. MediaPipe names the side of the person it sees, so a mirrored picture is already put right by it.
+function hand(hands, left) {
+  const all = hands?.landmarks, who = hands?.handedness; if (!all || !who) return null
+  for (let i = 0; i < all.length; i++) if ((who[i]?.[0]?.categoryName === 'Left') === left) return all[i]
+  return null
+}
+// How far the fingers are curled, 0 an open hand to 1 a fist: how far each tip sits from its knuckle, against the palm, which makes it the same at any distance from the camera.
+function grip(h) {
+  const palm = Math.hypot(h[PALM].x - h[WRIST].x, h[PALM].y - h[WRIST].y) || 1e-4
+  let sum = 0
+  for (const [mcp, tip] of CURL) sum += clamp((1.1 - Math.hypot(h[tip].x - h[mcp].x, h[tip].y - h[mcp].y) / palm) / 0.7, 0, 1)
+  return sum / CURL.length
+}
+
 /** A figure that follows a face and a voice. mapText: the follow file, such as examples/claude/follow.json. Free it before its figure. */
 export class Follower {
   constructor(figure, mapText) {
     if (figure.core.ShapeNames().join() !== SHAPES.join()) throw new Error('the core and vtuber.js name the shapes differently')
+    if (figure.core.BodyNames().join() !== LIMBS.join()) throw new Error('the core and vtuber.js name a body differently')
     this.core = figure.core; this.id = figure.id; this.core.Follow(this.id, mapText)
   }
-  /** values: from read() (or any array of its 57 numbers), or null when nobody is seen. dt: seconds since the picture before. */
-  see(values, dt) { this.core.See(this.id, values ? new Float64Array(values) : NONE, dt) }
+  /** values: from read() (or any array of its 57 numbers), or null when no face is seen. dt: seconds since the picture before. body: from readBody(), or null when no body is tracked; a face and a body come and go on their own. */
+  see(values, dt, body = null) { this.core.See(this.id, values ? new Float64Array(values) : NONE, body ? new Float64Array(body) : NONE, dt) }
   /** Puts the follow on the figure, dt seconds later. Called every frame that is drawn, before figure.frame(dt). */
   step(dt) { this.core.StepFollower(this.id, dt) }
   /** Takes how the person sits from now on as looking straight ahead. */
@@ -55,15 +101,20 @@ export class Follower {
 /** Writes down a take in the format of unity-vtuber's Take.cs: what was seen as numbers, and no picture. Call add for every picture of the camera. */
 export class Recorder {
   constructor() { this.rows = []; this.time = 0 }
-  /** values: from read(), or null. dt: seconds since the picture before. voice: -1 when no voice was heard, else the open mouth 0..1, and form -1..1. */
-  add(values, dt, voice = -1, form = 0) {
+  /** values: from read(), or null. dt: seconds since the picture before. voice: -1 when no voice was heard, else the open mouth 0..1, and form -1..1. body: from readBody(), or null. */
+  add(values, dt, voice = -1, form = 0, body = null) {
     if (this.rows.length) this.time += Math.max(1e-4, dt)
-    const row = [F(this.time)]; if (values) { for (let i = 0; i < HEAD.length + SHAPES.length; i++) row.push(F(values[i])); row.push(F(voice), F(form)) }
+    const row = [F(this.time)]
+    if (values || body) {                                               // a time on its own is a picture with nobody in it
+      for (let i = 0; i < HEAD.length + SHAPES.length; i++) row.push(F(values ? values[i] : 0))
+      row.push(F(voice), F(form), values ? 1 : 0, body ? 1 : 0)
+      for (let i = 0; i < LIMBS.length; i++) row.push(F(body ? body[i] : 0))
+    }
     this.rows.push(`[${row.join(',')}]`)
   }
   /** The take as text, ready to be saved as a .json file. */
   text() {
-    const names = [...HEAD, ...SHAPES, 'voice', 'voiceForm'].map(n => JSON.stringify(n)).join(', ')
+    const names = [...HEAD, ...SHAPES, 'voice', 'voiceForm', 'faceSeen', 'bodySeen', ...LIMBS].map(n => JSON.stringify(n)).join(', ')
     return `{ "wooraTake": 1,\n"names": [${names}],\n"frames": [\n${this.rows.join(',\n')}\n] }\n`
   }
 }

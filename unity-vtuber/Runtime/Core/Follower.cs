@@ -153,8 +153,9 @@ namespace Woora.Vtuber
             if (body.HandR) sawR = true; else if (lostR > Forget) sawR = false;
 
             float lx = body.X(Body.ShoulderL), ly = body.Y(Body.ShoulderL), rx = body.X(Body.ShoulderR), ry = body.Y(Body.ShoulderR);
-            // the person's own left shoulder stands on the right of the camera's picture, so the line is read from the right one to the left one; turning to the right of the picture brings the left shoulder forward
-            double dx = lx - rx, dy = ly - ry, dz = body.Z(Body.ShoulderL) - body.Z(Body.ShoulderR);
+            // the person's own left shoulder stands on the right of the camera's picture, so the line is read from the right one to the left one.
+            // Turning to the right of the picture takes the body's front that way, which brings the right shoulder toward the camera and the left one behind, as yaw does for the head
+            double dx = lx - rx, dy = ly - ry, dz = body.Z(Body.ShoulderR) - body.Z(Body.ShoulderL);
             double wide = Math.Sqrt(dx * dx + dy * dy); if (wide < 1e-4) wide = 1e-4;
             braw[BYaw] = Math.Atan2(dz, dx) * 180 / Math.PI;
             braw[BRoll] = Math.Atan2(dy, dx) * 180 / Math.PI;

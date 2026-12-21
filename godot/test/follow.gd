@@ -39,6 +39,13 @@ func run(t):
 	print("       the errors below are meant to be there: no voice, no vowel"); t.ok("a text that is no voice is refused", not f.use_voice("{}")); f.learn_vowel("x")
 	f.build(); for i in 45: f.see({"yaw": 0.0}, 1.0 / 30); f.advance(1.0 / 30) # built again: the file is read for the new figure, and following goes on
 	t.ok("a figure built again goes on following", f.following())
+	# a body rides in the same dictionary, by names of its own, and the two are not taken for each other
+	for i in 45: f.see({"yaw": 0.0, "shoulderLX": 0.6, "shoulderRX": 0.4, "handLSeen": 1, "gripL": 0.5}, 1.0 / 30); f.advance(1.0 / 30)
+	t.ok("a face and a body in one picture both go through", f.following())
+	for i in 45: f.see({"shoulderLX": 0.6, "shoulderRX": 0.4}, 1.0 / 30); f.advance(1.0 / 30)
+	t.ok("a body with no face is still a picture, and the face is let go of", not f.following())
+	for i in 45: f.see({"yaw": 0.0}, 1.0 / 30); f.advance(1.0 / 30)
+	t.ok("and the face comes back on its own", f.following())
 	f.unfollow(); f.advance(0.1); t.ok("unfollow gives the figure back", not f.following() and f.point("crown").origin.distance_to(rest.origin) < 0.5)
 	print("       the error below is meant to be there: nothing is followed")
 	f.see({}, 0.0); t.ok("a picture without following is a mistake, and the figure lives on", not f.following())

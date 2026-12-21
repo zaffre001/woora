@@ -225,7 +225,7 @@ namespace Woora.Tests
             double cx = Math.Cos(rr) * Math.Cos(ry), cy = Math.Sin(rr), cz = Math.Sin(ry);
             void Limb(int s, int e, int wrist, float side)
             {
-                float sx = (float)(x + side * w * cx), sy = (float)(y + side * w * cy), sz = (float)(side * w * cz);
+                float sx = (float)(x + side * w * cx), sy = (float)(y + side * w * cy), sz = (float)(-side * w * cz);   // turned to the picture's right, the right shoulder comes toward the camera
                 b.Put(s, sx, sy, sz); b.Put(e, sx, sy + arm, sz); b.Put(wrist, sx, sy + 2 * arm, sz);
             }
             Limb(Body.ShoulderL, Body.ElbowL, Body.WristL, 1); Limb(Body.ShoulderR, Body.ElbowR, Body.WristR, -1);

@@ -1,7 +1,7 @@
 // A figure in OBS that follows a face seen by another page, with no server between the two: what is seen goes through OBS itself, on the same computer.
 // The page with the camera connects to the WebSocket server that OBS has had since version 28, and OBS hands each message on to its browser sources.
 // Of a person only numbers go this way, never a picture or a sound. All browser sources of that OBS get every message, so a model, which belongs to somebody, goes encrypted: its key is in the address of the figure's own source.
-const EVENT = 'woora', FACE = 57, AGAIN = 500 // milliseconds after which the state is told again, for a source that was opened in between
+const EVENT = 'woora', FACE = 57, LIMBS = 24, AGAIN = 500 // milliseconds after which the state is told again, for a source that was opened in between
 const PIECE = 48 * 1024 // bytes of a model in one message, a multiple of 3. Small enough that a face between two of them is not held up
 const CELLS = 25, CELL = 4 // the sign: see receive
 const bytes = text => new TextEncoder().encode(text), wait = ms => new Promise(r => setTimeout(r, ms))
@@ -79,13 +79,13 @@ export class Sender {
   set(state) { Object.assign(this.state, state); this.told = -1e9 }
   /** To be called when the follower of this page is recentered. How the person sits is told to the figure in OBS, which may be opened at any moment, with the head turned. */
   recenter() { this.rest = null; this.seen = 0; this.rows = []; this.told = -1e9 }
-  /** One picture of the camera: values from read(), or null when nobody is seen. dt: seconds since the one before. voice: [open, form], or null when no voice is listened to. Call it all the time, also without a camera: the state goes this way too. */
-  send(values, dt, voice = null) {
+  /** One picture of the camera: values from read(), or null when no face is seen. dt: seconds since the one before. voice: [open, form], or null when no voice is listened to. body: from readBody(), or null when the body is not tracked. Call it all the time, also without a camera: the state goes this way too. */
+  send(values, dt, voice = null, body = null) {
     if (values && !this.rest) {
       this.rows.push([...values]); this.seen += dt; if (this.seen >= 0.5) this.rest = this.rows[0].map((_, i) => short(i === 13 || i === 14 ? Math.min(...this.rows.map(r => r[i])) : this.rows.reduce((s, r) => s + r[i], 0) / this.rows.length)) // 13 and 14: eyeBlink, where the open eye counts
     }
     if (!this.obs) return
-    const now = performance.now(), m = { t: Math.round(now), face: values && this.rest ? [...values].map(short) : null, voice: voice && voice[0] >= 0 ? voice.map(short) : null }, full = now - this.told > AGAIN
+    const now = performance.now(), m = { t: Math.round(now), face: values && this.rest ? [...values].map(short) : null, body: body && this.rest ? [...body].map(short) : null, voice: voice && voice[0] >= 0 ? voice.map(short) : null }, full = now - this.told > AGAIN
     if (full) m.state = { ...this.state, rest: this.rest, sign: this.signing }; if (this.obs.tell(JSON.stringify(m)) && full) this.told = now
   }
   /**
@@ -139,7 +139,7 @@ export function receive({ follower, onstate, onmodel }) {
       if (m.state.rest?.length === FACE && String(m.state.rest) !== String(rest)) { rest = m.state.rest; seated = null }
     }
     const dt = last === null || m.t <= last ? 1 / 30 : Math.min(0.2, (m.t - last) / 1000); last = m.t; if (!f) return
-    if (rest) { if (seated !== f) sit(f); f.see(m.face?.length === FACE ? m.face : null, dt) } if (m.voice) f.hear(...m.voice)
+    if (rest) { if (seated !== f) sit(f); f.see(m.face?.length === FACE ? m.face : null, dt, m.body?.length === LIMBS ? m.body : null) } if (m.voice) f.hear(...m.voice)
   })
   return { shows(id) { shown = id; paint() }, /** The last state, or null. */ get state() { return state } }
 }
