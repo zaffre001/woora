@@ -1,6 +1,7 @@
 // woora match: the figure at rest beside the picture it was made from. Layers that a person or a model cut out of an illustration lose detail, change their colour or leave holes, and this says where.
 using System;
 using System.Collections.Generic;
+using System.Globalization;
 using System.Linq;
 
 namespace Woora.Cli
@@ -9,16 +10,30 @@ namespace Woora.Cli
     {
         /// <summary>A place where the figure is not like the original. Box: left, top, right, bottom in pixels. By is how far off it is, in the measure of its kind.</summary>
         internal sealed class Spot { public string Kind; public int[] Box; public int Tiles; public float By; public List<int> At = new List<int>(); }
-        internal sealed class Likeness { public float Like, Missing, Extra; public bool CutOut; public int Tile, Cols; public List<Spot> Spots = new List<Spot>(); }
+        /// <summary>Ground: the colour of the background of an opaque original, when its edges are of one colour. Known: whether missing and extra could be measured. Why: what keeps the figure from being like the original; empty when it is.</summary>
+        internal sealed class Likeness { public float Like, Missing, Extra; public bool CutOut; public byte[] Ground; public int Tile, Cols; public List<Spot> Spots = new List<Spot>(); public List<string> Why = new List<string>(); public bool Known => CutOut || Ground != null; public bool Ok => Why.Count == 0; }
 
         /// <summary>A colour counts as the same up to Alike steps of 255. A tile is off when its colour is Tone steps from the original on average or its pixels are Other steps from it, and blurred or busy when its detail is under Blur or over Busy times as strong.</summary>
         const int Alike = 12; const float Tone = 10, Other = 22, Blur = 0.6f, Busy = 1.7f, Detail = 4;
+        /// <summary>An opaque original has a background of one colour when Edges of the pixels on its edges have the colour of a corner. Missing and extra from Few percent make it unlike.</summary>
+        const float Edges = 0.75f, Few = 0.1f;
 
         internal static Likeness Match(Picture original, Picture figure)
         {
             int w = figure.W, h = figure.H, n = w * h; if (original.W != w || original.H != h) throw new ArgumentException("pictures of two sizes");
             var o = new Likeness { Tile = Math.Max(8, (int)MathF.Round(Math.Max(w, h) / 64f)) }; int size = o.Tile, cols = o.Cols = (w + size - 1) / size, rows = (h + size - 1) / size;
             for (int i = 0; i < n && !o.CutOut; i++) o.CutOut = original.Px[4 * i + 3] < 250;
+            int Off(Picture p, int i, byte[] c) { int d = 0; for (int k = 0; k < 3; k++) d = Math.Max(d, Math.Abs(p.Px[4 * i + k] - c[k])); return d; }
+            if (!o.CutOut) // an original with its background: if its edges are mostly of one colour, that colour is the background, and the pixels of another colour are the figure
+            {
+                var rim = Enumerable.Range(0, n).Where(i => i % w == 0 || i % w == w - 1 || i < w || i >= n - w).ToList();
+                foreach (int corner in new[] { 0, w - 1, n - w, n - 1 })
+                {
+                    var c = new[] { original.Px[4 * corner], original.Px[4 * corner + 1], original.Px[4 * corner + 2] };
+                    if (rim.Count(i => Off(original, i, c) <= Alike) >= Edges * rim.Count) { o.Ground = c; break; }
+                }
+            }
+            var ground = o.Ground; bool Has(int i) => o.CutOut ? original.Px[4 * i + 3] >= 128 : ground == null || Off(original, i, ground) > Alike;
 
             // the rim of a figure is half see-through, and differs by what was behind it. So only what lies two pixels inside of it counts
             bool[] Inside(Func<int, bool> full)
@@ -28,7 +43,9 @@ namespace Woora.Cli
                 return r;
             }
             var both = Inside(i => figure.Px[4 * i + 3] >= 250 && original.Px[4 * i + 3] >= 250);
-            var gone = o.CutOut ? Inside(i => original.Px[4 * i + 3] >= 128 && figure.Px[4 * i + 3] < 64) : new bool[n]; var made = o.CutOut ? Inside(i => original.Px[4 * i + 3] < 64 && figure.Px[4 * i + 3] >= 128) : new bool[n];
+            // against a background, a part counts only where its colour is not that of the background: a white part on white is not seen to be missing, and not taken for extra
+            var gone = o.Known ? Inside(i => Has(i) && figure.Px[4 * i + 3] < 64) : new bool[n];
+            var made = o.CutOut ? Inside(i => original.Px[4 * i + 3] < 64 && figure.Px[4 * i + 3] >= 128) : o.Known ? Inside(i => !Has(i) && figure.Px[4 * i + 3] >= 128 && Off(figure, i, ground) > Alike) : new bool[n];
             float Grey(Picture p, int i) => 0.3f * p.Px[4 * i] + 0.59f * p.Px[4 * i + 1] + 0.11f * p.Px[4 * i + 2];
             float Edge(Picture p, int i) => Grey(p, i) - (Grey(p, i - 1) + Grey(p, i + 1) + Grey(p, i - w) + Grey(p, i + w)) / 4;
 
@@ -38,7 +55,7 @@ namespace Woora.Cli
                     int count = 0, miss = 0, more = 0, all = 0, fine = 0; float far = 0, ea = 0, eb = 0; var sum = new float[3];
                     for (int y = r * size; y < Math.Min(h, (r + 1) * size); y++) for (int x = c * size; x < Math.Min(w, (c + 1) * size); x++)
                         {
-                            int i = y * w + x; all++; if (original.Px[4 * i + 3] >= 128) whole++; if (gone[i]) miss++; if (made[i]) more++; if (!both[i]) continue;
+                            int i = y * w + x; all++; if (Has(i)) whole++; if (gone[i]) miss++; if (made[i]) more++; if (!both[i]) continue;
                             count++; int d = 0; for (int k = 0; k < 3; k++) { int e = figure.Px[4 * i + k] - original.Px[4 * i + k]; sum[k] += e; d = Math.Max(d, Math.Abs(e)); } far += d; if (d <= Alike) like++;
                             if (x == 0 || y == 0 || x == w - 1 || y == h - 1) continue; fine++; float a = Edge(original, i), b = Edge(figure, i); ea += a * a; eb += b * b;
                         }
@@ -65,7 +82,14 @@ namespace Woora.Cli
                 }
                 s.Tiles = s.At.Count; s.By /= s.Tiles; o.Spots.Add(s);
             }
-            o.Spots = o.Spots.OrderByDescending(s => s.Tiles).ToList(); o.Like = seen == 0 ? 0 : 100f * like / seen; o.Missing = whole == 0 ? 0 : 100f * lost / whole; o.Extra = whole == 0 ? 0 : 100f * added / whole; return o;
+            o.Spots = o.Spots.OrderByDescending(s => s.Tiles).ToList(); o.Like = seen == 0 ? 0 : 100f * like / seen; o.Missing = whole == 0 ? 0 : 100f * lost / whole; o.Extra = whole == 0 ? 0 : 100f * added / whole;
+
+            // like counts only where both are drawn, so a part that is not there at all leaves it at 100: the verdict looks at missing and extra too
+            if (!o.Known) o.Why.Add("missing and extra unknown: the original has no transparent pixels and its edges are not of one colour, so a part that the figure lacks does not show. Give the original with a transparent background");
+            if (o.Spots.Count > 0) o.Why.Add($"{o.Spots.Count} place{(o.Spots.Count == 1 ? "" : "s")} differ{(o.Spots.Count == 1 ? "s" : "")}, see places");
+            if (o.Known && MathF.Round(o.Missing, 2) >= Few) o.Why.Add($"missing: {o.Missing.ToString("0.##", CultureInfo.InvariantCulture)}% of the original is not in the figure");
+            if (o.Known && MathF.Round(o.Extra, 2) >= Few) o.Why.Add($"extra: the figure has {o.Extra.ToString("0.##", CultureInfo.InvariantCulture)}% beyond the original");
+            return o;
         }
 
         /// <summary>A picture in another size: each new pixel is the average of what it covers, or lies between its neighbours when it grows.</summary>
@@ -120,8 +144,9 @@ namespace Woora.Cli
             var sheet = Contact(rows, width, height);
             Out(new
             {
-                image = Save(sheet, "match.png"), size = new[] { sheet.W, sheet.H }, like = R(m.Like), missing = m.CutOut ? (float?)R(m.Missing) : null, extra = m.CutOut ? (float?)R(m.Extra) : null, fitted,
-                note = "like: percent of the figure's pixels whose colour is that of the original. missing, extra: percent of the original's pixels that the figure lacks or has beyond it, known only for an original without its background. places: largest first. by: steps of 255 for colours, times as much detail for blurred and busy, percent for missing and extra",
+                image = Save(sheet, "match.png"), size = new[] { sheet.W, sheet.H }, ok = m.Ok, why = m.Why, like = R(m.Like), missing = m.Known ? (float?)R(m.Missing) : null, extra = m.Known ? (float?)R(m.Extra) : null,
+                background = m.CutOut ? "transparent" : m.Ground != null ? $"{m.Ground[0]:x2}{m.Ground[1]:x2}{m.Ground[2]:x2}" : "unknown", fitted,
+                note = "ok: no place differs, and missing and extra were measured and are under 0.1 percent. like: percent of the pixels drawn in both whose colour is that of the original, so a part that is not there at all does not lower it. missing, extra: percent of the original's pixels that the figure lacks or has beyond it; null when they cannot be measured. background: transparent, the colour taken from the edges of an opaque original, or unknown. places: largest first. by: steps of 255 for colours, times as much detail for blurred and busy, percent for missing and extra",
                 places = worst.Select(q => new { kind = q.Kind, box = q.Box, by = R(q.By), share = R(100f * q.Tiles * m.Tile * m.Tile / (rig.Width * rig.Height)), layers = Layers(q) }), more = m.Spots.Count - worst.Count
             });
             return 0;
