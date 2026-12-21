@@ -1,6 +1,6 @@
 ---
 name: woora
-description: Rig and animate a layered 2D character (PSD or PNG layers) with a text file and commands, check it in images and numbers, and play it in Unity, Godot or the browser. Use for 2D skeletal animation, rigging cut-out or Live2D-style art, hair and cloth physics, head turns, blinking, idle loops, walk cycles with IK, outfit changes, VTuber models that follow a face in OBS, working through the notes a person left on a figure with woora ask, or any file that starts with "woora": 1.
+description: 'Rig and animate a layered 2D character (PSD or PNG layers) with a text file and commands, check it in images and numbers, and play it in Unity, Godot or the browser. Use for 2D skeletal animation, rigging cut-out or Live2D-style art, hair and cloth physics, head turns, blinking, idle loops, walk cycles with IK, outfit changes, VTuber models that follow a face in OBS, working through the notes a person left on a figure with woora ask, or any file that starts with "woora": 1.'
 license: MIT
 ---
 
