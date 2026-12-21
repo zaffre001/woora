@@ -49,6 +49,14 @@ You need layered art, with each moving part on its own layer, and the [.NET SDK]
 
 **With Codex or any other agent**, clone this repository and point the agent at [AGENTS.md](AGENTS.md).
 
+**With the [skills](https://skills.sh) CLI**, which installs a skill into Claude Code, Codex, Cursor and others:
+
+```
+npx skills add zaffre001/woora
+```
+
+This installs the skill alone. The agent then asks before it clones this repository for the tool.
+
 Then ask for what you want:
 
 > Rig `hero.psd` with woora. Give it an idle clip with breathing, blinking and swaying hair, and show me a video.
