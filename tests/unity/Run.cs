@@ -1,21 +1,28 @@
 // Copied by tests/unity/test.sh into a Unity project of its own, as Assets/Check/Run.cs. Not part of the package.
-// Look: what the three checks share. Run: the check in Play Mode and in a built player, which plays each figure for a while and then looks at it.
+// Look: what the checks share. Run: the check in Play Mode and in a built player, which plays each figure for a while and then looks at it.
+// Urp.cs and Follow.cs, which test.sh copies beside this one only where they belong, add to it through Look.Ways and Look.Follow.
 using System;
 using System.Collections;
 using System.Collections.Generic;
 using System.IO;
 using UnityEngine;
+using UnityEngine.Rendering;
 using Woora;
 
 namespace WooraCheck
 {
     /// <summary>A figure to check: the prefab that Make Prefab made, and the pose and picture of woora view.</summary>
-    [Serializable] public struct Case { public string name, clip, want; public float t; public SkelPlayer prefab; }
+    [Serializable] public struct Case { public string name, clip; public float t; public SkelPlayer prefab; public TextAsset want, follow; }
 
     public static class Look
     {
         public static bool Failed;
         public static string ReportPath, PictureDir;
+        /// <summary>A way to draw: what to do to the camera first, and the end of the name in the report. One, which does nothing, unless a render pipeline has several renderers.</summary>
+        public struct Way { public string Name; public Action<Camera> Set; }
+        public static Way[] Ways = { new Way { Name = "" } };
+        /// <summary>Checks that a figure follows a face, if the VTuber module is in the project.</summary>
+        public static Func<string, Case, IEnumerator> Follow;
         public static void Say(string s) { Debug.Log("WOORA-CHECK " + s); if (!string.IsNullOrEmpty(ReportPath)) File.AppendAllText(ReportPath, s + "\n"); }
         public static void Ok(string what, bool ok, string more = "") { if (!ok) Failed = true; Say((ok ? "ok   " : "FAIL ") + what + (more == "" ? "" : "  " + more)); }
 
@@ -41,17 +48,20 @@ namespace WooraCheck
             Ok(where + ": every vertex is a number", bad == 0, bad + " are not");
         }
 
-        /// <summary>Poses the figure as woora view did, draws its canvas with a camera, and compares the two pictures.</summary>
+        /// <summary>Poses the figure as woora view did, draws its canvas with a camera in each of the ways, and compares each picture with that of woora view.</summary>
         public static void Picture(string where, SkelPlayer p, Case c)
         {
-            p.Play(c.clip, 0); p.Skel.Settle(c.t); p.Draw();
-            var want = new Texture2D(2, 2, TextureFormat.RGBA32, false); bool read = File.Exists(c.want) && want.LoadImage(File.ReadAllBytes(c.want));
-            Ok(where + ": the picture of woora view", read, c.want); if (!read) return;
+            p.Play(c.clip, 0); p.Skel.Settle(c.t); p.Draw(); foreach (var way in Ways) Draw(way.Name == "" ? where : where + " " + way.Name, p, c, way.Set);
+        }
+        static void Draw(string where, SkelPlayer p, Case c, Action<Camera> set)
+        {
+            var want = new Texture2D(2, 2, TextureFormat.RGBA32, false); bool read = c.want != null && want.LoadImage(c.want.bytes);
+            Ok(where + ": the picture of woora view", read); if (!read) return;
             int w = want.width, h = want.height; Ok(where + ": the picture is the size of the canvas", w == p.Skel.Rig.Width && h == p.Skel.Rig.Height, $"{w}x{h}, canvas {p.Skel.Rig.Width}x{p.Skel.Rig.Height}");
             float ppu = p.pixelsPerUnit;
             var cam = new GameObject("woora check camera").AddComponent<Camera>(); cam.enabled = false; cam.orthographic = true; cam.orthographicSize = h / ppu / 2;
             cam.transform.position = p.transform.position + new Vector3(0, h / ppu / 2, -10); cam.clearFlags = CameraClearFlags.SolidColor; cam.backgroundColor = Color.white;
-            cam.nearClipPlane = 0.01f; cam.farClipPlane = 100;
+            cam.nearClipPlane = 0.01f; cam.farClipPlane = 100; set?.Invoke(cam);
             var rt = new RenderTexture(w, h, 24, RenderTextureFormat.ARGB32); cam.targetTexture = rt; cam.aspect = (float)w / h; cam.Render();
             var was = RenderTexture.active; RenderTexture.active = rt; var got = new Texture2D(w, h, TextureFormat.RGBA32, false); got.ReadPixels(new Rect(0, 0, w, h), 0, 0); got.Apply(); RenderTexture.active = was;
             cam.targetTexture = null; UnityEngine.Object.DestroyImmediate(cam.gameObject); rt.Release(); UnityEngine.Object.DestroyImmediate(rt);
@@ -83,13 +93,22 @@ namespace WooraCheck
         {
             Finished = false; Look.Failed = false; Look.Heard.Clear(); Application.logMessageReceived += Look.Listen;
             var args = Environment.GetCommandLineArgs(); int i = Array.IndexOf(args, "-wooraReport"); if (i >= 0 && i + 1 < args.Length) { report = args[i + 1]; where = "player"; }
+            if (Application.isMobilePlatform) { where = Application.platform == RuntimePlatform.Android ? "android" : "ios"; report = Path.Combine(Application.persistentDataPath, "player.txt"); pictures = Path.Combine(Application.persistentDataPath, "got"); File.Delete(report); }
+            if (!string.IsNullOrEmpty(pictures)) Directory.CreateDirectory(pictures);
             Look.ReportPath = report; Look.PictureDir = pictures;
         }
         void OnDestroy() { Application.logMessageReceived -= Look.Listen; }
 
+        const string Backend =
+#if ENABLE_IL2CPP
+            "IL2CPP";
+#else
+            "Mono";
+#endif
+
         IEnumerator Start()
         {
-            Look.Say($"{where}: Unity {Application.unityVersion}, {SystemInfo.graphicsDeviceType}, {(Application.isEditor ? "editor" : "player")}, colour space {QualitySettings.activeColorSpace}");
+            Look.Say($"{where}: Unity {Application.unityVersion}, {SystemInfo.graphicsDeviceType}, {(Application.isEditor ? "editor" : "player")}, {Backend}, {(GraphicsSettings.currentRenderPipeline == null ? "the built-in pipeline" : GraphicsSettings.currentRenderPipeline.GetType().Name)}, colour space {QualitySettings.activeColorSpace}, {SystemInfo.deviceModel}");
             Look.Ok(where + ": a graphics device", SystemInfo.graphicsDeviceType != UnityEngine.Rendering.GraphicsDeviceType.Null);
             Look.Ok(where + ": figures to check", cases.Length > 0, cases.Length + " prefabs");
             foreach (var c in cases)
@@ -106,9 +125,10 @@ namespace WooraCheck
                 catch (Exception e) { Look.Ok($"{where} {c.name}: checked", false, e.ToString()); }
                 Destroy(p.gameObject); yield return null;
                 Look.NothingHeard($"{where} {c.name}");
+                if (Look.Follow != null && c.follow != null) { yield return Look.Follow(where + " " + c.name, c); Look.NothingHeard($"{where} {c.name} with a face"); }
             }
             Look.Say(where + ": " + (Look.Failed ? "FAILED" : "PASSED")); Finished = true;
-            if (!Application.isEditor) Application.Quit(Look.Failed ? 1 : 0);
+            if (!Application.isEditor && !Application.isMobilePlatform) Application.Quit(Look.Failed ? 1 : 0);
         }
     }
 }

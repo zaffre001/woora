@@ -3,23 +3,23 @@
 # Never for a pull request: on a self-hosted runner that would run a stranger's code on that computer.
 # For a release it also attaches the picture of danmu that the built player drew, and says at the end of the release's notes that the check passed, where and with which Unity.
 # Off until the repository variable UNITY_RUNNER is "on", so that nothing waits for a runner that is not there.
-# The runner needs the labels self-hosted and unity, the GitHub CLI (gh), and must run in a session with a screen (as an agent of the signed-in user, not as a daemon), or Unity has no graphics to draw with.
+# The runner needs the labels self-hosted and unity, the GitHub CLI (gh), Xcode and the iOS module of Unity, and must run in a session with a screen (as an agent of the signed-in user, not as a daemon), or Unity has no graphics to draw with.
 name: unity
 on:
   push:
     branches: [main]
-    paths: [unity/**, tests/unity/**, examples/**, danmu/**, cli/**, .github/workflows/unity.yml]
+    paths: [unity/**, unity-vtuber/**, tests/unity/**, examples/**, danmu/**, cli/**, .github/workflows/unity.yml]
   release:
     types: [published]
   workflow_dispatch:
     inputs:
       tag:
-        description: A release to check and to tell of it, such as v0.7.0. Empty checks this branch and tells nobody
+        description: A release to check and to tell of it, v0.8.0 or newer. Empty checks this branch and tells nobody
         required: false
 permissions:
   contents: read
 concurrency:
-  group: unity # one Unity project in .build/unity-check, so one run at a time
+  group: unity # the Unity projects in .build/unity-check, so one run at a time
   cancel-in-progress: false
 env:
   TAG: ${{ github.event.release.tag_name || inputs.tag }}
@@ -34,15 +34,15 @@ jobs:
       - uses: actions/checkout@v7
         with:
           ref: ${{ env.TAG || github.sha }}
-      - run: tests/unity/test.sh
+      - run: tests/unity/test.sh builtin urp ios
       - uses: actions/upload-artifact@v7
         if: always()
         with:
           name: unity-check
           path: |
-            .build/unity-check/out/*.txt
-            .build/unity-check/out/*.log
-            .build/unity-check/out/got/*.png
+            .build/unity-check/*/out/*.txt
+            .build/unity-check/*/out/*.log
+            .build/unity-check/*/out/got/*.png
           if-no-files-found: ignore
           retention-days: 7
       - name: Tell the release
@@ -50,7 +50,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          out=.build/unity-check/out; grep -qx 'player: PASSED' $out/player.txt # the step before has passed, but say nothing that the report does not
+          out=.build/unity-check/builtin/out; grep -qx 'player: PASSED' $out/player.txt; grep -qx 'player: PASSED' .build/unity-check/urp/out/player.txt; grep -qx 'ios: PASSED' .build/unity-check/ios/out/player.txt # the step before has passed, but say nothing that the report does not
           with=$(sed -n 's/^player: \(Unity [^,]*, [^,]*\),.*/\1/p' $out/player.txt | head -1)
           cp $out/got/player-danmu.png "$RUNNER_TEMP/unity-danmu.png"
           gh release upload "$TAG" "$RUNNER_TEMP/unity-danmu.png" --clobber --repo "$GITHUB_REPOSITORY"
@@ -60,7 +60,7 @@ jobs:
             echo "$mark"
             echo "## Checked in Unity"
             echo
-            echo "\`tests/unity/test.sh\` passed for this release with $with on $(uname -s) $(uname -m): the examples were built and drawn in the editor, in Play Mode and in a built player, and each picture is that of \`woora view\`. This is danmu as the built player drew her ([run]($GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID)):"
+            echo "\`tests/unity/test.sh\` passed for this release with $with on $(uname -s) $(uname -m): the examples were built and drawn in the editor, in Play Mode and in a built player, in the built-in pipeline and in URP, and with IL2CPP in the iOS Simulator, and each picture is that of \`woora view\`. A figure followed a face with the VTuber module. This is danmu as the built player drew her ([run]($GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID)):"
             echo
             echo "<img src=\"$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/releases/download/$TAG/unity-danmu.png\" width=\"320\" alt=\"danmu, drawn by the built Unity player\">"
           } >> "$RUNNER_TEMP/notes.md"

@@ -1,7 +1,7 @@
 // Copied by tests/unity/test.sh into a Unity project of its own, as Assets/Editor/Check.cs. Not part of the package.
 // Run with -executeMethod WooraCheck.Check.Run -wooraOut <folder>, where cases.txt lists the figures in Assets/Rigs. In the editor it makes the
 // prefabs and checks them, then builds a player of a scene that holds Run (unless -wooraNoBuild), then enters Play Mode with that scene and
-// waits for Run. It quits with 0 when all is well and 1 otherwise. Its report is report.txt in that folder.
+// waits for Run. With -wooraPhone it only makes the prefabs and builds for a phone. It quits with 0 when all is well and 1 otherwise. Its report is report.txt in that folder.
 using System;
 using System.Collections.Generic;
 using System.IO;
@@ -32,16 +32,17 @@ namespace WooraCheck
             {
                 Look.Say($"edit: Unity {Application.unityVersion}, {SystemInfo.graphicsDeviceType}, {Application.platform}");
                 Look.Ok("edit: a graphics device", SystemInfo.graphicsDeviceType != UnityEngine.Rendering.GraphicsDeviceType.Null, "run without -nographics");
+                PlayerSettings.macOS.microphoneUsageDescription = PlayerSettings.iOS.microphoneUsageDescription = "Not used: the check gives the mouth sound of its own."; // or a project with the VTuber module cannot be built for macOS
                 PlayerSettings.colorSpace = ColorSpace.Gamma; // so Unity draws what the command line draws, to a step (SPEC.md, Atlas)
                 var cases = new List<Case>();
                 foreach (var line in File.ReadAllLines(Path.Combine(dir, "cases.txt")).Where(l => l.Trim() != ""))
                 {
-                    var w = line.Split('\t'); var c = new Case { name = w[0], clip = w[1], t = float.Parse(w[2], System.Globalization.CultureInfo.InvariantCulture), want = Path.Combine(dir, "want", w[0] + ".png") };
+                    var w = line.Split('\t'); var c = new Case { name = w[0], clip = w[1], t = float.Parse(w[2], System.Globalization.CultureInfo.InvariantCulture), want = AssetDatabase.LoadAssetAtPath<TextAsset>($"Assets/Want/{w[0]}.bytes"), follow = AssetDatabase.LoadAssetAtPath<TextAsset>($"Assets/Rigs/{w[0]}/follow.json") };
                     try
                     {
                         var made = SkelImport.Make($"Assets/Rigs/{c.name}/rig.json"); Look.Ok($"edit {c.name}: Make Prefab", made != null);
                         c.prefab = made == null ? null : made.GetComponent<SkelPlayer>(); if (c.prefab != null) cases.Add(c); // Play Mode and the player try it even if it fails here
-                        if (made != null) Figure(made, c);
+                        if (made != null && !Flag("-wooraPhone")) Figure(made, c);
                     }
                     catch (Exception e) { Look.Ok($"edit {c.name}: checked", false, e.ToString()); }
                     Look.NothingHeard("edit " + c.name);
@@ -52,6 +53,7 @@ namespace WooraCheck
                 var scene = EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single); var run = new GameObject("check").AddComponent<Run>();
                 run.cases = cases.ToArray(); run.report = Look.ReportPath; run.pictures = Look.PictureDir; EditorSceneManager.SaveScene(scene, "Assets/Check.unity");
                 EditorBuildSettings.scenes = new[] { new EditorBuildSettingsScene("Assets/Check.unity", true) };
+                if (Flag("-wooraPhone")) { Phone(dir); End(); return; }
                 if (!Flag("-wooraNoBuild")) Build(dir);
 
                 if (Flag("-wooraNoPlay")) { End(); return; }
@@ -86,6 +88,16 @@ namespace WooraCheck
             var r = BuildPipeline.BuildPlayer(new BuildPlayerOptions { scenes = new[] { "Assets/Check.unity" }, locationPathName = app, target = target, options = BuildOptions.None });
             Look.Ok("build: a player for " + target, r.summary.result == BuildResult.Succeeded, $"{r.summary.result}, {r.summary.totalErrors} errors, {r.summary.totalTime.TotalSeconds:0} s, {app}");
             Look.NothingHeard("build");
+        }
+
+        /// <summary>For the phone that the editor was started for with -buildTarget: a project of Xcode for the simulator, or with -wooraDevice for a real iPhone. There IL2CPP turns the C# into C++, and the pages are compressed as phones have them.</summary>
+        static void Phone(string dir)
+        {
+            var target = EditorUserBuildSettings.activeBuildTarget; Look.Ok("build: the editor is set to iOS", target == BuildTarget.iOS, target.ToString()); if (target != BuildTarget.iOS) return;
+            PlayerSettings.productName = "WooraCheck"; PlayerSettings.SetApplicationIdentifier(UnityEditor.Build.NamedBuildTarget.iOS, "com.woora.check"); PlayerSettings.iOS.sdkVersion = Flag("-wooraDevice") ? iOSSdkVersion.DeviceSDK : iOSSdkVersion.SimulatorSDK;
+            PlayerSettings.iOS.simulatorSdkArchitecture = AppleMobileArchitectureSimulator.ARM64; PlayerSettings.iOS.targetOSVersionString = "15.0"; // the oldest that Xcode 27 builds for
+            var r = BuildPipeline.BuildPlayer(new BuildPlayerOptions { scenes = new[] { "Assets/Check.unity" }, locationPathName = Path.Combine(dir, "xcode"), target = target, options = BuildOptions.None });
+            Look.Ok("build: a project of Xcode", r.summary.result == BuildResult.Succeeded, $"{r.summary.result}, {r.summary.totalErrors} errors, {r.summary.totalTime.TotalSeconds:0} s"); Look.NothingHeard("build");
         }
 
         static void Wait()
