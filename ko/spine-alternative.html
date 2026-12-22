@@ -1,0 +1,103 @@
+<!DOCTYPE html>
+<html lang="ko"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Spine 무료 대안: 유니티에서 쓰는 2D 스켈레탈 애니메이션 | woora</title>
+<meta name="description" content="Spine(스파인) 가격과, 유니티에서 무료로 쓸 수 있는 2D 스켈레탈 애니메이션 대안을 정리했습니다. 유니티의 2D Animation 패키지와 오픈 소스 woora를 비교하고, 가지고 있는 Spine 파일을 변환하는 방법도 설명합니다.">
+<link rel="canonical" href="https://zaffre001.github.io/woora/ko/spine-alternative.html">
+<link rel="alternate" hreflang="ko" href="https://zaffre001.github.io/woora/ko/spine-alternative.html"><link rel="alternate" hreflang="ja" href="https://zaffre001.github.io/woora/ja/spine-alternative.html">
+<meta property="og:type" content="article"><meta property="og:site_name" content="woora"><meta property="og:locale" content="ko_KR"><meta property="og:url" content="https://zaffre001.github.io/woora/ko/spine-alternative.html">
+<meta property="og:title" content="Spine 무료 대안: 유니티에서 쓰는 2D 스켈레탈 애니메이션">
+<meta property="og:description" content="Spine 가격과, 유니티에서 무료로 쓸 수 있는 2D 스켈레탈 애니메이션 대안. 유니티의 2D Animation 패키지와 오픈 소스 woora 비교.">
+<meta property="og:image" content="https://zaffre001.github.io/woora/img/woora.png"><meta property="og:image:width" content="1200"><meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@type": "TechArticle",
+  "headline": "Spine 무료 대안: 유니티에서 쓰는 2D 스켈레탈 애니메이션",
+  "description": "Spine 가격과, 유니티에서 무료로 쓸 수 있는 2D 스켈레탈 애니메이션 대안의 비교.",
+  "inLanguage": "ko",
+  "url": "https://zaffre001.github.io/woora/ko/spine-alternative.html",
+  "image": "https://zaffre001.github.io/woora/img/danmu-bones.png",
+  "datePublished": "2026-12-21",
+  "author": { "@type": "Person", "name": "Heejeong Park", "url": "https://github.com/zaffre001" }
+}
+</script>
+<style>
+  :root { color-scheme: dark; /* Happy Hues palette 4 */ --bg: #16161a; --head: #fffffe; --fg: #94a1b2; --line: #72757e; --on: #7f5af0 } h1, h2, b, th { color: var(--head) }
+  * { box-sizing: border-box } body { margin: 0 auto; max-width: 720px; padding: 40px 20px 64px; background: var(--bg); color: var(--fg); font: 16px/1.7 system-ui, sans-serif; word-break: keep-all }
+  h1 { font-size: 30px; line-height: 1.3; margin: 0 0 12px } h2 { font-size: 20px; margin: 36px 0 8px } p { margin: 0 0 12px } ul, ol { margin: 0 0 12px; padding-left: 20px } li { margin: 6px 0 } a { color: var(--head); text-decoration: underline }
+  pre { margin: 0 0 12px; padding: 12px; overflow: auto; border: 1px solid var(--line); border-radius: 6px; font-size: 14px; word-break: normal } .row { display: flex; flex-wrap: wrap; gap: 16px; align-items: flex-end; margin: 24px 0 } img { max-width: 100%; height: auto }
+  .wide { overflow-x: auto; margin: 0 0 12px } table { border-collapse: collapse; width: 100%; min-width: 560px } th, td { border: 1px solid var(--line); padding: 6px 10px; text-align: left; vertical-align: top }
+  nav, footer { font-size: 14px } nav { margin: 0 0 24px } footer { margin: 48px 0 0; padding-top: 16px; border-top: 1px solid var(--line) }
+</style>
+<main>
+<nav><a href="./">woora</a> · <a href="psd-vtuber.html">PSD로 버튜버 모델 만들기</a> · <a href="live2d-alternative.html">Live2D 없이 버튜버 되기</a> · <a href="see-through.html">그림 한 장을 레이어로 분리하기</a> · <a href="../ja/spine-alternative.html" hreflang="ja" lang="ja">日本語</a> · <a href="../" hreflang="en" lang="en">English</a></nav>
+<h1>Spine 무료 대안, 유니티에서 쓸 수 있는 것</h1>
+<p>Spine(스파인)은 2D 스켈레탈 애니메이션의 표준처럼 쓰이지만 유료입니다. 유니티로 게임을 만들면서 라이선스 비용 없이 캐릭터를 움직이고 싶다면 고를 수 있는 길이 있습니다. Spine의 가격을 먼저 정리하고, 무료 대안과 각각이 맞는 경우를 비교했습니다.</p>
+
+<h2>Spine은 얼마인가</h2>
+<p>2026년 12월 21일 <a href="https://ko.esotericsoftware.com/spine-purchase">Spine 공식 구매 페이지</a> 기준입니다.</p>
+<ul>
+  <li><b>Professional:</b> 379달러(449달러에서 내린 값으로 표시). 한 번 사면 이후 업데이트가 포함됩니다.</li>
+  <li><b>Enterprise:</b> 1년에 기본 2,499달러와 사용자당 379달러. 연 매출이 50만 달러 이상인 사업체에 필요합니다.</li>
+  <li><b>평가판:</b> 무료지만 프로젝트 저장과 내보내기를 할 수 없습니다.</li>
+  <li><b>더 싸게 사는 길:</b> 공식 페이지는 학생 할인과 대리점 판매를 하지 않는다고 안내합니다.</li>
+</ul>
+<p>게임에서 Spine 런타임을 쓰려면 Spine 라이선스가 있어야 합니다. 가격과 조건은 바뀔 수 있으니 구매 전에 공식 페이지를 확인하세요.</p>
+
+<h2>유니티에서 쓸 수 있는 무료 대안</h2>
+<div class="wide"><table>
+  <tr><th>도구</th><th>리깅하는 방법</th><th>이런 경우에 맞습니다</th><th>한계</th></tr>
+  <tr><td><b>유니티의 2D Animation 패키지</b><br>PSD Importer와 함께</td><td>유니티 에디터에서 손으로 본과 가중치를 넣습니다</td><td>유니티만 쓰고, 에디터 안에서 직접 애니메이션을 만들고 싶을 때</td><td>리그가 유니티 안에만 있습니다</td></tr>
+  <tr><td><b><a href="./">woora</a></b><br>오픈 소스(MIT)</td><td>AI 에이전트가 텍스트 파일 하나로 리깅합니다</td><td>리깅을 에이전트에게 맡기고, 읽고 비교할 수 있는 리그를 원할 때. 머리카락 물리와 의상이 필요할 때</td><td>손으로 편집하는 화면이 없습니다</td></tr>
+</table></div>
+<p>손으로 편집하는 오픈 소스 편집기를 찾는다면 <a href="https://github.com/zaffre001/woora#compared-with-other-tools">woora README의 비교표</a>에 다른 프로젝트가 정리되어 있습니다.</p>
+
+<h2>woora는 무엇이 다른가</h2>
+<div class="row"><img src="../img/danmu-bones.png" width="300" height="300" alt="뼈대와 머리카락 사슬이 위에 그려진 캐릭터"><img src="../img/walker.gif" width="200" height="260" alt="IK로 다리를 움직여 제자리에서 걷는 캐릭터"></div>
+<ul>
+  <li><b>에이전트가 리깅합니다.</b> PSD나 PNG 레이어를 Claude Code, Codex 같은 에이전트에게 주면, 에이전트가 <code>rig.json</code> 하나를 쓰고 그림과 숫자로 결과를 확인합니다. 정점과 가중치는 사람이 쓰지 않습니다.</li>
+  <li><b>텍스트 파일입니다.</b> 리그가 한 파일이라 git에서 바뀐 곳을 볼 수 있습니다.</li>
+  <li><b>기능:</b> 머리카락과 천의 물리, 그림 한 장으로 돌리는 고개, IK, 눈 깜빡임과 입, 의상, 겹쳐 재생하는 클립, 이벤트, 충돌 영역.</li>
+  <li><b>같은 코어:</b> 명령줄에서 그리는 C# 코어가 유니티, Godot, 브라우저에서 그대로 재생합니다.</li>
+</ul>
+<p><a href="../demo/">브라우저 데모</a>에서 클립과 의상을 바로 바꿔 볼 수 있습니다.</p>
+
+<h2>유니티에 넣는 법</h2>
+<ol>
+  <li><code>Packages/manifest.json</code>의 <code>dependencies</code>에 아래 줄을 넣습니다. 컴퓨터에 git이 있어야 합니다.</li>
+</ol>
+<pre><code>"com.woora.runtime": "https://github.com/zaffre001/woora.git?path=/unity#v0.7.0",</code></pre>
+<ol start="2">
+  <li><code>rig.json</code>과 레이어 폴더를 <code>Assets</code>에 복사합니다.</li>
+  <li><code>rig.json</code>을 선택하고 <b>Assets &gt; Woora &gt; Make Prefab</b>을 고릅니다.</li>
+</ol>
+<pre><code>var player = GetComponent&lt;Woora.SkelPlayer&gt;();
+player.Play("idle");
+player.Set("blink", 1);
+player.Wear("outfit", "navy");</code></pre>
+<p>Unity 6000.2에서 시험했습니다. 패키지는 2021.3 이상을 요구하지만 그보다 오래된 버전은 시험하지 않았습니다. 최신 버전 번호는 <a href="https://github.com/zaffre001/woora/releases">릴리스</a>에서 확인하세요.</p>
+
+<h2>이미 Spine 파일이 있다면</h2>
+<p><code>woora convert</code>는 Spine에서 내보낸 파일을 woora 리그로 한 번 바꿉니다.</p>
+<pre><code>./woora convert hero.json -o hero</code></pre>
+<ul>
+  <li>Spine 3.8~4.3의 JSON과 4.0~4.2의 <code>.skel</code>을 읽습니다. 실제 파일로 시험한 것은 4.2뿐입니다.</li>
+  <li>옆에 <code>.atlas</code>와 그 그림이 있거나 낱장 PNG가 있어야 합니다.</li>
+  <li>옮기지 못한 것과 원본에서 벗어난 거리를 결과에 적어 줍니다.</li>
+  <li>한 방향 변환입니다. woora는 Spine 형식으로 내보내지 않습니다.</li>
+</ul>
+
+<h2>woora가 맞지 않는 경우</h2>
+<ul>
+  <li><b>타임라인에서 손으로 애니메이션을 만들고 싶을 때.</b> woora에는 편집기가 없습니다.</li>
+  <li><b>팀이 이미 Spine으로 일하거나, 고객이 Spine 파일을 요구할 때.</b></li>
+  <li><b>유니티, Godot, 브라우저가 아닌 엔진을 쓸 때.</b></li>
+</ul>
+
+<h2>자주 묻는 질문</h2>
+<p><b>상업 게임에 무료로 써도 되나요?</b> 네. 코드는 MIT 라이선스입니다. 리깅에 쓰는 AI 에이전트는 쓰는 서비스의 요금제를 따릅니다.</p>
+<p><b>실제 게임에 쓰인 적이 있나요?</b> 유니티로 만든 카드 게임 Machina가 캐릭터 카드 40장을 모두 woora로 움직입니다.</p>
+<p><b>.NET을 설치해야 하나요?</b> 리깅하는 컴퓨터에는 .NET SDK 8 이상이 필요합니다. 없으면 <a href="https://github.com/zaffre001/woora/releases">릴리스</a>의 미리 빌드된 <code>woora</code>를 쓸 수 있습니다. 게임에 들어가는 유니티 패키지에는 필요 없습니다.</p>
+
+<footer>Spine은 Esoteric Software의 상표입니다. woora는 Esoteric Software와 관계가 없습니다.</footer>
+</main></html>

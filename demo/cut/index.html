@@ -1,0 +1,28 @@
+<!DOCTYPE html>
+<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Cut her hair | woora</title>
+<meta name="description" content="Drag across the hair to cut it. The mesh is cut while it moves, the cut edge gets an outline, and the locks fall to the ground. Pick one up and put it back. Live 2D animation in the browser, with woora.">
+<link rel="canonical" href="https://zaffre001.github.io/woora/demo/cut/">
+<style>
+  :root { color-scheme: dark; --bg: #16161a; --head: #fffffe; --fg: #94a1b2; --line: #72757e } * { box-sizing: border-box }
+  body { margin: 0; height: 100dvh; display: grid; grid-template-rows: 1fr auto; background: var(--bg); color: var(--fg); font: 15px/1.45 system-ui, sans-serif } main { position: relative; min-height: 0; background: #f4efe6 }
+  canvas, svg { position: absolute; inset: 0; width: 100%; height: 100% } canvas { touch-action: none; cursor: crosshair } svg { pointer-events: none } polyline { fill: none; stroke: #d6336c; stroke-width: 2; stroke-dasharray: 6 5 }
+  footer { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; padding: 12px 16px } p { margin: 0 auto 0 0 } button { font: inherit; color: inherit; background: none; border: 1px solid var(--line); border-radius: 6px; padding: 8px 14px; min-height: 44px; cursor: pointer } button:disabled { opacity: .4; cursor: default } a { color: var(--head) }
+</style>
+<main><canvas aria-label="the figure"></canvas><svg aria-hidden="true"><polyline/></svg></main>
+<footer><p id="note" role="status">Loading…</p><button id="undo" disabled>Undo</button><button id="sweep" disabled>Sweep up</button><button id="mend" disabled>Grow back</button><a href="../">More woora demos</a></footer>
+<script type="module">
+  import { load } from '../../woora.js'
+  const $ = q => document.querySelector(q), hair = ['hair front', 'hair side R', 'hair side L', 'hair back']
+  try {
+    const canvas = $('canvas'), f = window.figure = await load(canvas, { rig: 'rig.json', atlas: 'atlas.json' }); let stroke = null, cuts = 0, hand = 0
+    f.play(f.clips.includes('idle') ? 'idle' : f.clips[0], { fade: 0 })
+    const tell = text => { $('#note').textContent = text; $('#undo').disabled = $('#mend').disabled = cuts === 0; $('#sweep').disabled = f.pieces === 0 }
+    const draw = () => { const r = canvas.getBoundingClientRect(); $('polyline').setAttribute('points', (stroke ?? []).map(([x, y]) => `${x - r.left},${y - r.top}`).join(' ')) }
+    canvas.onpointerdown = e => { if (hand || stroke) return; canvas.setPointerCapture(e.pointerId); hand = f.pick(e.clientX, e.clientY); if (hand) tell('Let go over her hair to attach it.'); else stroke = [[e.clientX, e.clientY]] }
+    canvas.onpointermove = e => { if (hand) f.drag(hand, e.clientX, e.clientY); if (stroke) { stroke.push([e.clientX, e.clientY]); draw() } }
+    canvas.onpointercancel = () => { if (hand) f.drop(hand); hand = 0; stroke = null; draw() }
+    canvas.onpointerup = () => { if (hand) { const on = f.weldPiece(hand, hair); if (!on) f.drop(hand); hand = 0; return tell(on ? 'As if it had always been there.' : 'It needs hair to hold on to.') } const s = stroke; stroke = null; draw(); if (!s || s.length < 2) return; const n = f.cut(hair, s); cuts = f.cuts; tell(n ? `Snip. ${n === 1 ? 'One lock' : n + ' locks'} came off.` : 'Cut all the way across a lock, and it comes off.') }
+    $('#undo').onclick = () => { if (f.welds) f.unweld(); else f.uncut(); cuts = f.cuts; tell('Nobody saw that.') }; $('#sweep').onclick = () => { f.sweep(); tell('All clean.') }; $('#mend').onclick = () => { f.mend(); cuts = 0; tell('Good as new.') }
+    tell('Drag across her hair to cut it. Pick up a lock to put it back.')
+  } catch (e) { $('#note').textContent = 'Could not start: ' + e.message; console.error(e) }
+</script></html>
