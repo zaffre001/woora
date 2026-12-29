@@ -51,6 +51,8 @@ jobs:
             ./woora diff before.json $r/rig.json | tee diff.json
             grep -q '"same": true' diff.json
           done
+      - name: How the ComfyUI nodes run woora
+        run: python tests/nodes.py
       - name: Run from cmd
         if: runner.os == 'Windows'
         shell: cmd

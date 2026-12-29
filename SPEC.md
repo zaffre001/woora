@@ -1192,7 +1192,19 @@ What `import` does with a PSD (8-bit RGB):
 | effects (shadow, stroke…), adjustment layers, feathered mask edges, blend-if, clipping to or of a folder, vector masks that are not in the pixels | not taken over, listed under `lost` |
 | layers without pixels | left out, listed under `emptyLayersSkipped` |
 
-The opacity of a folder is given to each layer in it, so where its layers overlap, more shows through than in the painting program. If `rig.json` is there already, only the PNGs are written: `clip` and `hidden` are then in the report alone.
+The opacity of a folder is given to each layer in it, so where its layers overlap, more shows through than in the painting program.
+
+If `rig.json` is there already, `import` writes the PNGs again and changes nothing in the rig but `at`: `clip`, `blend` and `hidden` are then in the report alone. Each PNG keeps its place on the canvas (in its `oFFs` and `caNv` chunks), so a layer moves as far as its picture did, and one that you had moved by hand keeps its distance. The report has:
+
+| Key | What |
+|---|---|
+| `moved` | layers whose `at` was changed, old and new |
+| `movedByLikeness` | the same for PNGs of woora 0.7.0 or older, which do not know their place: the old and the new picture agree there. Look at them |
+| `notMoved` | layers whose picture changed and whose place is not certain: a cropped PNG of another size, a sheet (`grid`, `cell`, `uv`), a mesh without `at`. Set them yourself |
+| `notInRig`, `notInPicture` | layers that only the picture, or only the rig, has. `import` neither adds nor removes any |
+| `canvasDiffers` | the PSD has another canvas than at the last import, so no layer was moved. Give it the old one and import again, or import it into a new folder |
+
+A folder of PNGs knows the place of a layer if the PNG is as large as the canvas or was written by `import`. Points of a rig that lie on a changed picture, such as `bones` and `zones`, stay: look at it with `view`.
 
 `convert` reads Spine JSON of 3.8 to 4.3 and `.skel` of 4.0 to 4.2, with the `.atlas` and its pictures beside it, or loose PNGs. It has been tried on real files of 4.2 only. One unit becomes one pixel, and the result is an ordinary rig that knows nothing of Spine. `lost` lists what could not be taken over, and `compared` gives how far the vertices are from the source, at most and on average, in pixels.
 

@@ -186,19 +186,23 @@ Shared options
             if (Directory.Exists(src))
             {
                 W = H = 0;
-                foreach (var f in Directory.GetFiles(src, "*.png").OrderBy(x => x, StringComparer.Ordinal)) { var p = Png.Read(f); W = Math.Max(W, p.W); H = Math.Max(H, p.H); layers.Add(new PsdLayer { Name = Path.GetFileNameWithoutExtension(f), Image = p }); }
+                foreach (var f in Directory.GetFiles(src, "*.png").OrderBy(x => x, StringComparer.Ordinal)) { var p = Png.Read(f); int x = p.Origin?[0] ?? 0, y = p.Origin?[1] ?? 0; W = Math.Max(W, x + p.W); H = Math.Max(H, y + p.H); layers.Add(new PsdLayer { Name = Path.GetFileNameWithoutExtension(f), Image = p, X = x, Y = y }); }
                 if (layers.Count == 0) throw new Fail("the folder has no PNG files");
             }
             else if (File.Exists(src)) layers = Psd.Read(src, out W, out H, folders); else throw new Fail($"no file or folder at {src}");
-            string rigPath = Path.Combine(dir, "rig.json"); bool keep = File.Exists(rigPath);
+            int fullW = W, fullH = H; string rigPath = Path.Combine(dir, "rig.json"), rigText = null; bool keep = File.Exists(rigPath); if (keep) CanvasOf(Open(rigPath, out rigText), ref fullW, ref fullH); var called = keep ? Called(rigText, dir) : null; var taken = new List<Taken>(); // a rig that cannot be read stops this before a picture is written
             Directory.CreateDirectory(Path.Combine(dir, "layers")); var used = new HashSet<string>(); var rows = new List<string>(); var list = new List<object>(); var empty = new List<string>(); var modes = new List<string>(); var lost = new List<string>(); var names = new Dictionary<PsdLayer, string>(); bool see = false;
             foreach (var l in layers)
             {
                 string name = l.Name.Replace('.', '_').Trim(); if (name.Length == 0) name = "layer"; string u = name; for (int k = 2; !used.Add(u); k++) u = $"{name} {k}";
                 foreach (var x in l.Lost) lost.Add($"layer \"{u}\": {x}");
                 var b = l.Image?.Bounds(); if (b == null) { empty.Add(u); continue; }
-                string png = string.Concat(u.Select(c => c < 32 || " <>:\"/\\|?*".IndexOf(c) >= 0 ? '_' : c)) + ".png";
-                Png.Write(Path.Combine(dir, "layers", png), l.Image.Cut(b[0], b[1], b[2], b[3])); int px = l.X + b[0], py = l.Y + b[1]; names[l] = u;
+                string png = FileOf(u); if (called != null && called.TryGetValue(png, out string own)) png = own;
+                int px = l.X + b[0], py = l.Y + b[1]; names[l] = u; string to = Path.Combine(dir, "layers", png); var cut = l.Image.Cut(b[0], b[1], b[2], b[3]); Picture old = null; if (keep) try { if (File.Exists(to)) old = Png.Read(to); } catch (InvalidDataException) { }
+                // a PNG that was cropped elsewhere does not know its place
+                int[] of = !Directory.Exists(src) ? new[] { W, H } : l.Image.Origin != null ? l.Image.Canvas : null; if (of == null && l.Image.Origin == null && (l.Image.W == fullW && l.Image.H == fullH || old?.Canvas != null && l.Image.W == old.Canvas[0] && l.Image.H == old.Canvas[1])) of = new[] { l.Image.W, l.Image.H };
+                if (of != null || l.Image.Origin != null) { cut.Origin = new[] { px, py }; cut.Canvas = of; }
+                if (keep) taken.Add(new Taken { Name = u, Png = png, X = px, Y = py, CutX = b[0], CutY = b[1], W = l.Image.W, H = l.Image.H, Now = cut, Old = old }); else Png.Write(to, cut); // Refit writes them where a rig is
                 string blend = Psd.Blend(l.Mode, out string mode); if (blend == null) { blend = "normal"; modes.Add($"layer \"{u}\": {mode}"); }
                 // what an empty layer cuts is not seen at all
                 string clip = null; bool hidden = l.Hidden; if (l.Clip != null && !names.TryGetValue(l.Clip, out clip)) { hidden = true; lost.Add($"layer \"{u}\": clipping to \"{l.Clip.Name}\", which is empty, so it is hidden"); }
@@ -209,6 +213,7 @@ Shared options
             if (!keep) File.WriteAllText(rigPath, $"{{\n  \"woora\": 1,\n  \"canvas\": [{W}, {H}],\n  \"images\": \"layers\",\n  \"bones\": {{\n    \"root\": {{ \"at\": [{W / 2}, {H}] }}\n  }},\n  \"layers\": [\n{string.Join(",\n", rows)}\n  ]\n}}\n");
             foreach (var f in folders) { if (f.Mode != "pass" && Psd.Blend(f.Mode, out string mode) != "normal") modes.Add($"folder \"{f.Name}\": {mode}"); foreach (var x in f.Lost) lost.Add($"folder \"{f.Name}\": {x}"); }
             var said = new List<(string, object)> { ("rig", rigPath), ("rigWritten", !keep), ("canvas", new[] { W, H }), ("emptyLayersSkipped", empty) };
+            if (keep) Refit(rigPath, rigText, taken, W, H, !Directory.Exists(src), said);
             if (modes.Count > 0) { said.Add(("blendModesLost", modes)); said.Add(("note", "a rig has no such blend modes, and folders have none, so these are drawn as normal. Choose multiply, add or screen for a layer, or paint the effect into the picture")); }
             if (lost.Count > 0) { said.Add(("lost", lost)); said.Add(("lostNote", "these are in the PSD and not in the rig. Merge them into the pixels of their layer in the painting program and import again, or do without")); }
             if (see) said.Add(("hiddenNote", "layers hidden in the PSD are \"hidden\": true in the rig: not drawn until their .alpha is 1. Delete that to see one"));
