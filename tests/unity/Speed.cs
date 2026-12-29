@@ -19,7 +19,10 @@ namespace WooraCheck
         {
             Players.Add((System.Diagnostics.Stopwatch.GetTimestamp() - ClockStart.At) * 1000f / System.Diagnostics.Stopwatch.Frequency); Frames.Add(Time.unscaledDeltaTime * 1000);
             FrameTimingManager.CaptureFrameTimings(); if (FrameTimingManager.GetLatestTimings(1, last) == 0) return; // of some frames ago. Not every phone tells the time of its GPU
-            if (last[0].cpuMainThreadFrameTime > 0) Cpu.Add((float)last[0].cpuMainThreadFrameTime); if (last[0].gpuFrameTime > 0) Gpu.Add((float)last[0].gpuFrameTime);
+#if UNITY_2022_1_OR_NEWER
+            if (last[0].cpuMainThreadFrameTime > 0) Cpu.Add((float)last[0].cpuMainThreadFrameTime);
+#endif
+            if (last[0].gpuFrameTime > 0) Gpu.Add((float)last[0].gpuFrameTime);
         }
         public void Clear() { Players.Clear(); Frames.Clear(); Cpu.Clear(); Gpu.Clear(); }
     }
@@ -32,7 +35,12 @@ namespace WooraCheck
         public static IEnumerator Measure(string where, Case[] cases)
         {
             int at = Array.FindIndex(cases, c => c.name == Figure); if (at < 0) { Look.Ok($"{where} speed: {Figure} is there", false); yield break; }
-            float hz = (float)Screen.currentResolution.refreshRateRatio.value; int sync = QualitySettings.vSyncCount, rate = Application.targetFrameRate, sleep = Screen.sleepTimeout;
+#if UNITY_2022_2_OR_NEWER
+            float hz = (float)Screen.currentResolution.refreshRateRatio.value;
+#else
+            float hz = Screen.currentResolution.refreshRate;
+#endif
+            int sync = QualitySettings.vSyncCount, rate = Application.targetFrameRate, sleep = Screen.sleepTimeout;
             QualitySettings.vSyncCount = 0; Application.targetFrameRate = Application.isMobilePlatform ? Mathf.Max(60, Mathf.RoundToInt(hz)) : 1000; Screen.sleepTimeout = SleepTimeout.NeverSleep;
             var stage = new GameObject("speed"); stage.AddComponent<ClockStart>(); var clock = stage.AddComponent<Clock>();
             var cam = new GameObject("speed camera").AddComponent<Camera>(); cam.transform.SetParent(stage.transform); cam.orthographic = true; cam.clearFlags = CameraClearFlags.SolidColor; cam.backgroundColor = Color.white; cam.nearClipPlane = 0.01f; cam.farClipPlane = 100;

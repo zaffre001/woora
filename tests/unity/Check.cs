@@ -102,7 +102,10 @@ namespace WooraCheck
                 Look.Ok("build: an APK", a.summary.result == BuildResult.Succeeded, $"{a.summary.result}, {a.summary.totalErrors} errors, {a.summary.totalTime.TotalSeconds:0} s, {a.summary.totalSize / 1048576f:0.0} MB"); Look.NothingHeard("build"); return;
             }
             PlayerSettings.SetApplicationIdentifier(UnityEditor.Build.NamedBuildTarget.iOS, "com.woora.check"); PlayerSettings.iOS.sdkVersion = Flag("-wooraDevice") ? iOSSdkVersion.DeviceSDK : iOSSdkVersion.SimulatorSDK;
-            PlayerSettings.iOS.simulatorSdkArchitecture = AppleMobileArchitectureSimulator.ARM64; PlayerSettings.iOS.targetOSVersionString = "15.0"; // the oldest that Xcode 27 builds for
+#if UNITY_2022_3_OR_NEWER
+            PlayerSettings.iOS.simulatorSdkArchitecture = AppleMobileArchitectureSimulator.ARM64;
+#endif
+            PlayerSettings.iOS.targetOSVersionString = "15.0"; // the oldest that Xcode 27 builds for
             var r = BuildPipeline.BuildPlayer(new BuildPlayerOptions { scenes = new[] { "Assets/Check.unity" }, locationPathName = Path.Combine(dir, "xcode"), target = target, options = BuildOptions.None });
             Look.Ok("build: a project of Xcode", r.summary.result == BuildResult.Succeeded, $"{r.summary.result}, {r.summary.totalErrors} errors, {r.summary.totalTime.TotalSeconds:0} s"); Look.NothingHeard("build");
         }

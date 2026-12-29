@@ -14,7 +14,7 @@ set -e
 here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"; repo="$(cd "$here/../.." && pwd)"; all="$repo/.build/unity-check"
 unity="${UNITY:-$(ls -d /Applications/Unity/Hub/Editor/*/Unity.app/Contents/MacOS/Unity "$HOME"/Unity/Hub/Editor/*/Editor/Unity 2>/dev/null | sort -V | tail -1)}"
 [ -x "$unity" ] || { echo "no Unity found: install it with Unity Hub, or set UNITY to the editor program"; exit 1; }
-version="$("$unity" -version | tail -1)"
+version="$("$unity" -version | tail -1 | sed -E 's/^([0-9.]+[a-z][0-9]+).*/\1/')" # 2021.3 says more than that
 build=1; kinds=(); for a in "$@"; do case "$a" in --no-build) build=0;; builtin|urp|ios|iphone|android) kinds+=("$a");; *) echo "unknown option $a"; exit 1;; esac; done
 [ ${#kinds[@]} -gt 0 ] || kinds=(builtin urp)
 
@@ -37,15 +37,17 @@ add walker examples/walker step 0.5
 cp "$repo/examples/claude/follow.json" "$all/figures/Rigs/claude/" # Follow.cs knows the controls of this one
 
 project() { # project <kind>: a project with the figures and what this kind needs
-  rm -rf "$out"; mkdir -p "$out" "$proj/Assets/Editor" "$proj/Assets/Check" "$proj/Packages"; cp "$all/figures/cases.txt" "$out/"
+  local made; made="$(sed -n 's/^m_EditorVersion: //p' "$proj/ProjectSettings/ProjectVersion.txt" 2>/dev/null)"; [ -z "$made" ] || [ "$made" = "$version" ] || rm -rf "$proj" # made by another Unity
+  rm -rf "$out"; mkdir -p "$out" "$proj/Woora" "$proj/Assets/Editor" "$proj/Assets/Check" "$proj/Packages"; cp "$all/figures/cases.txt" "$out/"
   local f; for f in Rigs Want; do rsync -a --delete --exclude '*.meta' --exclude '*.prefab' --exclude 'atlas*' "$all/figures/$f/" "$proj/Assets/$f/"; done
   cp "$here/Check.cs" "$proj/Assets/Editor/"; cp "$here/Run.cs" "$here/Speed.cs" "$proj/Assets/Check/"
-  local needs="\"com.woora.runtime\": \"file:$repo/unity\""
+  rsync -a --delete "$repo/unity" "$repo/unity-vtuber" "$proj/Woora/" # copies: an older Unity writes the .meta files of a package anew
+  local needs="\"com.woora.runtime\": \"file:$proj/Woora/unity\""
   if [ "$1" != builtin ]; then
     cp "$here/Urp.cs" "$here/Follow.cs" "$proj/Assets/Check/"; local own urp # the URP that comes with this Unity
     own="$(dirname "$unity")/.."; urp="$(sed -n 's/^ *"version": *"\(.*\)".*/\1/p' "$own"/{Resources,Data/Resources}/PackageManager/BuiltInPackages/com.unity.render-pipelines.universal/package.json 2>/dev/null | head -1)"
     [ -n "$urp" ] || { echo "this Unity has no Universal Render Pipeline"; return 1; }
-    needs="$needs, \"com.woora.vtuber\": \"file:$repo/unity-vtuber\", \"com.unity.render-pipelines.universal\": \"$urp\""
+    needs="$needs, \"com.woora.vtuber\": \"file:$proj/Woora/unity-vtuber\", \"com.unity.render-pipelines.universal\": \"$urp\""
   fi
   printf '{ "dependencies": { %s } }\n' "$needs" > "$proj/Packages/manifest.json"
   mkdir -p "$proj/ProjectSettings"; [ -f "$proj/ProjectSettings/ProjectVersion.txt" ] || echo "m_EditorVersion: $version" > "$proj/ProjectSettings/ProjectVersion.txt" # or Unity takes it for a project of long ago, and adds its packages for ads and purchases
