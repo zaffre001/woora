@@ -272,7 +272,7 @@ Based on each project's own pages in December 2026.
 - Linux, macOS or Windows with the [.NET SDK](https://dotnet.microsoft.com/download), 8 or newer. On a Mac without the SDK, `woora` uses the compiler inside Unity instead.
 - Without either, use the prebuilt `woora` for your system from a [release](https://github.com/zaffre001/woora/releases) (Linux x64, Windows x64, macOS on Apple silicon or Intel). Run it as it is, or put it in `.build/bin` in your clone, where `./woora` will find it.
 - `ffmpeg`, only for writing videos.
-- Unity, only to play rigs in a game. Tested with Unity 6000.2 on an Apple Silicon Mac, in the built-in pipeline and in URP with its usual and its 2D renderer, and with IL2CPP in the iOS Simulator and on an iPhone 17 Pro (iOS 27, URP). An app for Android (IL2CPP, ARM64) has been built, but not run. It has not been tested on Windows or in HDRP. The package asks for 2021.3 or newer, but older versions have not been tested.
+- Unity 2021.3 or newer, only to play rigs in a game. Tested with Unity 6000.2 on an Apple Silicon Mac, in the built-in pipeline and in URP with its usual and its 2D renderer, and with IL2CPP in the iOS Simulator and on an iPhone 17 Pro (iOS 27, URP). An app for Android (IL2CPP, ARM64) has been built, but not run. It has not been tested on Windows or in HDRP. Unity 2021.3 (2021.3.45f2) has been tested on the same Mac in both pipelines, but not with IL2CPP or on a phone. The versions between the two have not been tested.
 
 ### What it runs and downloads
 

@@ -120,7 +120,7 @@ namespace Woora
         enum Use { Draw, MaskOn, Masked, MaskOff, Outside } const int Uses = 5;
         enum Mix { Plain, Light, Multiply, Screen }            // Light: normal and add in one material, for a figure that has add. Any other keeps Plain
 
-        Skel skel; Atlas sheet; Mesh mesh; bool stale, arranged, light; Vector3 last; float angle; int side; // where the object was, and how it was turned, when skel was last told
+        Skel skel; Atlas sheet; Mesh mesh; bool stale, arranged, lit; Vector3 last; float angle; int side; // where the object was, and how it was turned, when skel was last told
         bool[] drawable, easy, shown;                          // per layer; easy: clipped in the shader, without the stencil
         Dye[] dyes; int[] tris; Piece[] pieces; Run[] runs; Material[][] lists; int vertCount, triCount, pieceCount, runCount, orderSeen, meshSeen, bendSeen;
         Material[] mats; readonly List<(Shader, Texture2D, Use, Mix)> held = new List<(Shader, Texture2D, Use, Mix)>();
@@ -174,7 +174,7 @@ namespace Woora
                 var m = l.Clip < 0 ? null : r.Layers[l.Clip]; drawable[l.Index] = l.Count > 0 && (m == null || m.Count > 0); if (!drawable[l.Index]) continue;
                 easy[l.Index] = m != null && m.Loose == 0 && Rigid(r, l.Outside ? m : l) && PageOf(l) == PageOf(m); nv += l.Count + (m == null ? 0 : m.Count); nt += l.Tris.Length + (m == null ? 0 : m.Tris.Length);
             }
-            Reserve(r, nv, 2 * n); dyes = new Dye[nv]; tris = new int[nt]; pieces = new Piece[2 * n]; runs = new Run[3 * n]; lists = new Material[3 * n + 1][]; mats = new Material[4 * Uses * sheet.Pages.Count]; arranged = false; light = r.Layers.Exists(l => l.Blend == Blend.Add);
+            Reserve(r, nv, 2 * n); dyes = new Dye[nv]; tris = new int[nt]; pieces = new Piece[2 * n]; runs = new Run[3 * n]; lists = new Material[3 * n + 1][]; mats = new Material[4 * Uses * sheet.Pages.Count]; arranged = false; lit = r.Layers.Exists(l => l.Blend == Blend.Add);
             mesh = new Mesh { name = rig.name, hideFlags = HideFlags.HideAndDontSave, indexFormat = nv > 65535 ? IndexFormat.UInt32 : IndexFormat.UInt16 };
             mesh.MarkDynamic(); mesh.SetVertexBufferParams(nv, Format); Send(places, 0, nv, 0); Send(dyes, 0, nv, 1); Send(spots, 0, nv, 2); // Unity reads the buffer before the first Draw fills it
             if (isActiveAndEnabled) GetComponent<MeshFilter>().sharedMesh = mesh; // built while it is off, it is shown once it is on
@@ -211,7 +211,7 @@ namespace Woora
             p.Uses++; held.Add(k); return mats[i] = p.Mat;
         }
 
-        Mix MixOf(Layer l) => l.Blend == Blend.Multiply ? Mix.Multiply : l.Blend == Blend.Screen ? Mix.Screen : light ? Mix.Light : Mix.Plain;
+        Mix MixOf(Layer l) => l.Blend == Blend.Multiply ? Mix.Multiply : l.Blend == Blend.Screen ? Mix.Screen : lit ? Mix.Light : Mix.Plain;
 
         // ---- the mesh ----
 
