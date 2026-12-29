@@ -90,11 +90,18 @@ namespace WooraCheck
             Look.NothingHeard("build");
         }
 
-        /// <summary>For the phone that the editor was started for with -buildTarget: a project of Xcode for the simulator, or with -wooraDevice for a real iPhone. There IL2CPP turns the C# into C++, and the pages are compressed as phones have them.</summary>
+        /// <summary>For the phone that the editor was started for with -buildTarget: an APK for Android, or a project of Xcode for the simulator, with -wooraDevice for a real iPhone. There IL2CPP turns the C# into C++, and the pages are compressed as phones have them.</summary>
         static void Phone(string dir)
         {
-            var target = EditorUserBuildSettings.activeBuildTarget; Look.Ok("build: the editor is set to iOS", target == BuildTarget.iOS, target.ToString()); if (target != BuildTarget.iOS) return;
-            PlayerSettings.productName = "WooraCheck"; PlayerSettings.SetApplicationIdentifier(UnityEditor.Build.NamedBuildTarget.iOS, "com.woora.check"); PlayerSettings.iOS.sdkVersion = Flag("-wooraDevice") ? iOSSdkVersion.DeviceSDK : iOSSdkVersion.SimulatorSDK;
+            var target = EditorUserBuildSettings.activeBuildTarget; Look.Ok("build: the editor is set to a phone", target == BuildTarget.iOS || target == BuildTarget.Android, target.ToString()); if (Look.Failed) return;
+            PlayerSettings.productName = "WooraCheck"; PlayerSettings.enableFrameTimingStats = true; // for Speed.cs
+            if (target == BuildTarget.Android)
+            {
+                var android = UnityEditor.Build.NamedBuildTarget.Android; PlayerSettings.SetApplicationIdentifier(android, "com.woora.check"); PlayerSettings.SetScriptingBackend(android, ScriptingImplementation.IL2CPP); PlayerSettings.Android.targetArchitectures = AndroidArchitecture.ARM64; EditorUserBuildSettings.buildAppBundle = false;
+                var a = BuildPipeline.BuildPlayer(new BuildPlayerOptions { scenes = new[] { "Assets/Check.unity" }, locationPathName = Path.Combine(dir, "check.apk"), target = target, options = BuildOptions.None });
+                Look.Ok("build: an APK", a.summary.result == BuildResult.Succeeded, $"{a.summary.result}, {a.summary.totalErrors} errors, {a.summary.totalTime.TotalSeconds:0} s, {a.summary.totalSize / 1048576f:0.0} MB"); Look.NothingHeard("build"); return;
+            }
+            PlayerSettings.SetApplicationIdentifier(UnityEditor.Build.NamedBuildTarget.iOS, "com.woora.check"); PlayerSettings.iOS.sdkVersion = Flag("-wooraDevice") ? iOSSdkVersion.DeviceSDK : iOSSdkVersion.SimulatorSDK;
             PlayerSettings.iOS.simulatorSdkArchitecture = AppleMobileArchitectureSimulator.ARM64; PlayerSettings.iOS.targetOSVersionString = "15.0"; // the oldest that Xcode 27 builds for
             var r = BuildPipeline.BuildPlayer(new BuildPlayerOptions { scenes = new[] { "Assets/Check.unity" }, locationPathName = Path.Combine(dir, "xcode"), target = target, options = BuildOptions.None });
             Look.Ok("build: a project of Xcode", r.summary.result == BuildResult.Succeeded, $"{r.summary.result}, {r.summary.totalErrors} errors, {r.summary.totalTime.TotalSeconds:0} s"); Look.NothingHeard("build");

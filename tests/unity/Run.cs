@@ -127,6 +127,7 @@ namespace WooraCheck
                 Look.NothingHeard($"{where} {c.name}");
                 if (Look.Follow != null && c.follow != null) { yield return Look.Follow(where + " " + c.name, c); Look.NothingHeard($"{where} {c.name} with a face"); }
             }
+            if (Speed.Wanted) yield return Speed.Measure(where, cases);
             Look.Say(where + ": " + (Look.Failed ? "FAILED" : "PASSED")); Finished = true;
             if (!Application.isEditor && !Application.isMobilePlatform) Application.Quit(Look.Failed ? 1 : 0);
         }
