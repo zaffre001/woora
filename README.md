@@ -33,13 +33,14 @@ The page itself never changes the rig, so you can play clips and try outfits, fa
 | see what it can do | [Features](#features) |
 | play a rig in a game or a web page | [Unity](#unity), [Godot](#godot), [Browser](#browser) |
 | make a VTuber model from a PSD, for OBS | [VTuber models](#vtuber-models) |
+| start from one finished picture, without layers | [Only one picture?](#only-one-picture) |
 | rig one finished illustration without an agent | [ComfyUI](#comfyui) |
 | check whether another tool fits you better | [Compared with other tools](#compared-with-other-tools) |
 | look up the format, the commands or the API | [SPEC.md](SPEC.md) ([한국어](SPEC.ko.md), [日本語](SPEC.ja.md)) |
 
 ## Quick start
 
-You need layered art, with each moving part on its own layer, and the [.NET SDK](https://dotnet.microsoft.com/download), 8 or newer. [Requirements](#requirements) lists ways to run woora without it.
+You need layered art, with each moving part on its own layer ([only one picture?](#only-one-picture)), and the [.NET SDK](https://dotnet.microsoft.com/download), 8 or newer. [Requirements](#requirements) lists ways to run woora without it.
 
 **In Claude Code**, install the plugin. It includes the tool and a skill that teaches the agent how to rig:
 
@@ -72,6 +73,19 @@ git clone https://github.com/zaffre001/woora && cd woora
 ```
 
 In cmd and PowerShell, write `.\woora.cmd` instead of `./woora`. PowerShell splits values at commas, so quote them: `--show "bones,grid"`.
+
+### Only one picture?
+
+[See-through](https://github.com/shitagaki-lab/see-through) is a free AI model that splits one anime-style picture of a character into layers and paints what was hidden. Its authors run it in the browser, so there is nothing to install:
+
+1. Open [their demo on Hugging Face](https://huggingface.co/spaces/24yearsold/see-through-demo) and upload your picture. **It goes to their server**, so do this only with art that you may share that way.
+2. Tick **Split arms, eyes and ears into left/right layers**, leave **Resolution** at 768, and press **Run**.
+3. After a few minutes, download the layered PSD.
+4. Give it to your agent, together with the original:
+
+> `hero.psd` was split from `hero.png` with See-through. Rig it with woora. Give it an idle clip with breathing, blinking and swaying hair, and show me a video.
+
+If a part is broken, try another **Seed**. Free use is limited: the authors speak of one or two pictures a day with a free Hugging Face account. For more pictures, or to keep them on your computer, run See-through in [ComfyUI](#comfyui). What it paints behind the hair or the arms is a guess, so look at it before you use it. The [model](https://huggingface.co/layerdifforg/seethroughv0.0.2_layerdiff3d) has a license of its own, OpenRAIL++, which rules out some uses.
 
 ## How it works
 
@@ -245,7 +259,7 @@ Based on each project's own pages in December 2026.
 
 **Can woora open Live2D or Spine files?** It cannot open Live2D files, but it can use the PSD a model was made from. `woora convert` turns Spine exports (`.json`, `.skel`) into woora rigs, a one-time conversion. woora does not export to either format.
 
-**Can it use a flat image?** Not directly. Split it into layers first, by hand or with See-through in [ComfyUI](#comfyui).
+**Can it use a flat image?** Not directly. Split it into layers first, by hand or with See-through, [in the browser](#only-one-picture) or in [ComfyUI](#comfyui).
 
 **Is it free for commercial games?** Yes. The code is under the MIT license. The agent you use may cost money.
 
@@ -278,7 +292,9 @@ Based on each project's own pages in December 2026.
 
 ## Status
 
-This is a personal project, shared as is. The format may change, and issues may go unanswered.
+This is a personal project, shared as is, and the format may change.
+
+**What are you making, and where are you stuck?** [Say so in an issue](https://github.com/zaffre001/woora/issues/new?template=tell.yml), in English, Korean or Japanese. What people ask for decides what comes next. An answer can take a while.
 
 *Woora is from 裏 (ura), the lining hidden inside a garment that gives it its shape.*
 
