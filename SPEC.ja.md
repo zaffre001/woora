@@ -947,9 +947,9 @@ skel.Swap(skel.Rig.Without("party"));             // 再びその衣装なしに
 
 ### Godot
 
-`godot/addons/woora`はGDExtensionである。同じコアを事前コンパイルしたネイティブライブラリと、`WooraPlayer`というノードからなる。.NETなしの標準版Godotで動く。Apple SiliconのMac上のGodot 4.7.2でForward+、Mobile、Compatibilityの各レンダラーを、Linux(x64)でCompatibilityをテストした。4.4以降を要求する。4.4.1では呼び出しは試したが、絵は確認していない。Webへのエクスポートには対応しておらず、スマートフォンにも対応していない。
+`godot/addons/woora`はGDExtensionである。同じコアを事前コンパイルしたネイティブライブラリと、`WooraPlayer`というノードからなる。.NETなしの標準版Godotで動く。Apple SiliconのMac上のGodot 4.7.2でForward+、Mobile、Compatibilityの各レンダラーを、Linux(x64)、Windows(x64、ANGLE経由)、Intel Macでは、グラフィックカードのないコンピューターでCompatibilityをテストした。4.4以降を要求する。4.4.1では呼び出しは試したが、絵は確認していない。Webへのエクスポートには対応しておらず、スマートフォンにも対応していない。
 
-1. リリース(0.7.0以降)の`woora-godot.zip`をプロジェクトに展開し、`addons/woora`ができるようにする。Windows(x64)、Linux(x64)、macOS(Apple SiliconとIntel)向けのライブラリが入っており、VTuberモジュールは含まない。WindowsとIntel MacではGitHub Actionsが呼び出しを試すだけで、そこでの絵は誰も確認していない。自分でビルドするには、`godot/build.sh`を実行して`godot/addons/woora`をコピーする。.NET 10 SDKとCツールチェーンが必要で、実行したコンピューター向けにビルドし、初回はMicrosoftの事前コンパイラーをNuGetからダウンロードする。
+1. リリース(0.7.0以降)の`woora-godot.zip`をプロジェクトに展開し、`addons/woora`ができるようにする。Windows(x64)、Linux(x64)、macOS(Apple SiliconとIntel)向けのライブラリが入っており、VTuberモジュールは含まない。自分でビルドするには、`godot/build.sh`を実行して`godot/addons/woora`をコピーする。.NET 10 SDKとCツールチェーンが必要で、実行したコンピューター向けにビルドし、初回はMicrosoftの事前コンパイラーをNuGetからダウンロードする。
 2. プロジェクトに`rig.json`と、その横に`woora atlas rig.json -o <そのフォルダ>`の出力を置く。レイヤーの絵は不要である。
 3. `WooraPlayer`ノードを追加し、その`rig`に`rig.json`を選ぶ。`atlas`は`atlas.json`が別の場所にあるときだけ必要である。キャラクターを小さく描くときに絵をくっきりさせるには、アトラスページのインポート設定でミップマップをオンにする。
 

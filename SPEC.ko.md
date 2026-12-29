@@ -949,9 +949,9 @@ skel.Swap(skel.Rig.Without("party"));             // 의상을 다시 뺀다. Ri
 
 ### Godot
 
-`godot/addons/woora`는 GDExtension이다. 같은 코어를 네이티브 라이브러리로 미리 컴파일한 것과 `WooraPlayer` 노드가 들어 있다. .NET이 없는 일반 Godot에서 작동한다. Godot 4.7.2로 Apple Silicon Mac에서는 Forward+, Mobile, Compatibility 렌더러를, Linux(x64)에서는 Compatibility를 시험했다. 4.4 이상을 요구한다. 4.4.1에서는 호출만 시험하고 그림은 비교하지 않았다. 웹과 휴대폰으로는 내보낼 수 없다.
+`godot/addons/woora`는 GDExtension이다. 같은 코어를 네이티브 라이브러리로 미리 컴파일한 것과 `WooraPlayer` 노드가 들어 있다. .NET이 없는 일반 Godot에서 작동한다. Godot 4.7.2로 Apple Silicon Mac에서는 Forward+, Mobile, Compatibility 렌더러를, Linux(x64), Windows(x64, ANGLE 사용), 인텔 Mac에서는 그래픽 카드가 없는 컴퓨터로 Compatibility를 시험했다. 4.4 이상을 요구한다. 4.4.1에서는 호출만 시험하고 그림은 비교하지 않았다. 웹과 휴대폰으로는 내보낼 수 없다.
 
-1. 릴리스(0.7.0 이상)의 `woora-godot.zip`을 프로젝트에 풀어 `addons/woora`가 생기게 한다. Windows(x64), Linux(x64), macOS(Apple Silicon과 인텔)용 라이브러리가 들어 있고 VTuber 모듈은 없다. Windows와 인텔 Mac에서는 GitHub Actions가 호출만 시험하고 그림은 확인하지 않았다. 직접 빌드하려면 `godot/build.sh`를 실행하고 `godot/addons/woora`를 복사한다. .NET 10 SDK와 C 빌드 도구가 필요하고, 실행한 컴퓨터용으로 빌드한다. 처음에는 Microsoft의 AOT 컴파일러를 NuGet에서 내려받는다.
+1. 릴리스(0.7.0 이상)의 `woora-godot.zip`을 프로젝트에 풀어 `addons/woora`가 생기게 한다. Windows(x64), Linux(x64), macOS(Apple Silicon과 인텔)용 라이브러리가 들어 있고 VTuber 모듈은 없다. 직접 빌드하려면 `godot/build.sh`를 실행하고 `godot/addons/woora`를 복사한다. .NET 10 SDK와 C 빌드 도구가 필요하고, 실행한 컴퓨터용으로 빌드한다. 처음에는 Microsoft의 AOT 컴파일러를 NuGet에서 내려받는다.
 2. 프로젝트에 `rig.json`을 넣고 그 옆에 `woora atlas rig.json -o <그 폴더>`의 결과를 둔다. 레이어 그림은 필요 없다.
 3. `WooraPlayer` 노드를 추가하고 `rig`에 `rig.json`을 고른다. `atlas`는 `atlas.json`이 다른 곳에 있을 때만 넣는다. 캐릭터를 작게 그린다면 아틀라스 그림의 임포트 설정에서 밉맵을 켜야 깨끗하다.
 
