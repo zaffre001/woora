@@ -10,6 +10,15 @@ license: MIT
 
 The full format is in `SPEC.md` at the root of the repository. Read section 2 before writing a rig.
 
+## Only one flat picture
+
+A rig needs layers. If all there is is one finished picture of an anime-style character, See-through can split it and paint what was hidden. Tell the person these ways and let them choose:
+
+- **In the browser, nothing to install:** the authors' demo, https://huggingface.co/spaces/24yearsold/see-through-demo. The person uploads the picture, ticks "Split arms, eyes and ears into left/right layers", leaves the resolution at 768, presses Run and gives you the PSD. The picture goes to that server and free use is limited to a picture or two a day, so do not upload it yourself unless they said yes to that.
+- **On their computer:** in ComfyUI, see `comfyui/README.md`. The models are about 13 GB. Ask before you install or download anything.
+
+Then import the PSD as below. Its canvas is a square: a picture that is not square was padded around its centre, so pad the original the same way before `woora match`. The layers have names such as `front hair`, `back hair`, `topwear`, `irides-l` and `eyelash-r`. Check each one by itself with `view --layers`: hidden parts are made up, and a part can be missing, broken or in the wrong order. Another seed often mends it. There is no open mouth, so do not promise one that speaks.
+
 ## The loop
 
 1. `woora import art.psd -o hero` (or a folder of PNGs) writes `hero/layers/*.png` and a starter `hero/rig.json`. PNGs that were cropped lose their place on the canvas: set each layer's `at` yourself. From a PSD, masks, opacity, clipping and hidden layers come along; read `lost` and `blendModesLost` in the report and tell the person what is missing. For a Spine export run `woora convert hero.json -o folder` instead, and read `lost` and `compared` before you edit; do not redraw its motion by hand.

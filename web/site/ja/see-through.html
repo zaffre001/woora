@@ -36,16 +36,28 @@
 <main>
 <nav><a href="./">woora</a> · <a href="psd-vtuber.html">PSDからVTuberモデルを作る</a> · <a href="live2d-alternative.html">Live2DなしでVTuberになる</a> · <a href="spine-alternative.html">Spineの無料代替</a> · <a href="../ko/see-through.html" hreflang="ko" lang="ko">한국어</a> · <a href="../" hreflang="en" lang="en">English</a></nav>
 <h1>イラスト1枚をレイヤー分けする</h1>
-<p>キャラクターを動かすには、髪、目、顔、服が別々のレイヤーになっている必要があります。けれども、手元にあるのは完成した絵が1枚だけ、ということがよくあります。<a href="https://github.com/jtydhr88/ComfyUI-See-through">See-through</a>は、アニメ調のイラスト1枚を最大24枚の透明なレイヤーに分け、隠れていた部分まで描き足すAIです。ComfyUIで動かせば、自分のPC(ローカル)で処理されます。</p>
-<p>このページでは、See-throughで絵を分けてPSDとして保存する方法と、続けて<a href="./">woora</a>で動くキャラクターまで作る方法を説明します。どちらも無料のオープンソース(MIT)です。</p>
+<p>キャラクターを動かすには、髪、目、顔、服が別々のレイヤーになっている必要があります。けれども、手元にあるのは完成した絵が1枚だけ、ということがよくあります。<a href="https://github.com/jtydhr88/ComfyUI-See-through">See-through</a>は、アニメ調のイラスト1枚を最大24枚の透明なレイヤーに分け、隠れていた部分まで描き足すAIです。<a href="#demo">インストールせずにブラウザーで</a>試すこともでき、ComfyUIで動かせば、自分のPC(ローカル)で処理されます。</p>
+<p>このページでは、See-throughで絵を分けてPSDとして保存する方法と、続けて<a href="./">woora</a>で動くキャラクターまで作る方法を説明します。どちらも無料のオープンソースです。See-throughの<a href="https://huggingface.co/layerdifforg/seethroughv0.0.2_layerdiff3d" hreflang="en">モデル</a>には、禁止された用途を定めるOpenRAIL++ライセンスが別に付いています。</p>
 
-<h2>用意するもの</h2>
+<h2 id="demo">インストールせずに試す: Hugging Faceのデモ</h2>
+<p>See-throughを作ったチームが、ブラウザーですぐ使える無料のデモを公開しています。1、2枚だけ試すなら、これがいちばん簡単です。</p>
+<ol>
+  <li><a href="https://huggingface.co/spaces/24yearsold/see-through-demo" hreflang="en">See-throughのデモ</a>を開き、<b>Upload image</b>に絵をアップロードします。<b>絵は外部のサーバーに送られる</b>ので、そうしてもよい絵だけを使ってください。</li>
+  <li><b>Split arms, eyes and ears into left/right layers</b>をオンにします。腕、目、耳が左右に分かれます。<b>Resolution</b>は768のままにします。</li>
+  <li><b>Run</b>を押して数分待ち、<b>Download layered PSD</b>からPSDを受け取ります。</li>
+  <li>Claude Codeなどのエージェントに<a href="https://github.com/zaffre001/woora#quick-start" hreflang="en">wooraをインストール</a>し、PSDと元の絵を渡して、次のように頼みます。</li>
+</ol>
+<pre><code>hero.psdは、hero.pngをSee-throughで分けたものです。wooraでリギングして、
+呼吸、まばたき、髪の揺れがある待機モーションを作り、動画で見せてください。</code></pre>
+<p>無料で使える量には上限があります。作ったチームの説明では、無料アカウントで1日に1、2枚です。解像度を上げると上限に早く達し、途中で止まることもあります。もっと多く分けたいときや、絵を外に送りたくないときは、次のように自分のPCで動かしてください。</p>
+
+<h2>自分のPCで動かす: 用意するもの</h2>
 <ul>
   <li><b>ComfyUI。</b> すでにインストールしてあるものとします。</li>
   <li><b>グラフィックボード。</b> See-throughの説明によれば、VRAMが12GB以上ならデフォルトの設定で動きます。8GBから12GBでは<a href="#vram">設定を下げる</a>必要があります。</li>
   <li><b>キャラクターが1人描かれたアニメ調のイラスト。</b> See-throughはこのような絵を対象に作られています。</li>
 </ul>
-<p><b>絵は外に送られますか。</b> 初回の実行時にモデルをHuggingFaceから1度ダウンロードし、その後は自分のPCのグラフィックボードで動きます。ほかの人が描いた絵なら、このように加工してよいか、先に描いた人に確かめてください。</p>
+<p><b>絵は外に送られますか。</b> ComfyUIで動かせば、送られません。初回の実行時にモデルをHuggingFaceから1度ダウンロードし、その後は自分のPCのグラフィックボードで動きます。ほかの人が描いた絵なら、このように加工してよいか、先に描いた人に確かめてください。</p>
 
 <h2>1. See-throughをインストールする</h2>
 <p>ComfyUIの<code>custom_nodes</code>フォルダーに入れ、必要なパッケージをComfyUIのPythonにインストールします。</p>
@@ -103,7 +115,7 @@ pip install -r requirements.txt</code></pre>
 
 <h2>うまくいかないとき</h2>
 <ul>
-  <li><b>顔がばらばらになる、または服に穴があくとき:</b> <code>seed</code>の値を変えて、もう1度実行します。wooraのワークフローでは、2つの<code>seed</code>を同じ値にそろえて変えます。</li>
+  <li><b>顔がばらばらになる、または服に穴があくとき:</b> <code>seed</code>の値を変えて、もう1度実行します。デモでは<b>Seed</b>です。wooraのワークフローでは、2つの<code>seed</code>を同じ値にそろえて変えます。</li>
   <li><b>一部だけ気に入らないとき:</b> PSDをペイントソフトで直接直します。レイヤー名をそのままにしておけば、wooraの<code>psd_to_rig.json</code>ワークフローで、直したPSDからもう1度リグを作れます。</li>
   <li><b>隠れていた部分は、AIが描き足したものです。</b> 前髪の下の額や、髪の後ろの体は推測で描かれているので、元の絵の作者の意図とは違うことがあります。</li>
 </ul>
@@ -117,8 +129,9 @@ pip install -r requirements.txt</code></pre>
 
 <h2>もっと詳しく</h2>
 <ul>
+  <li><a href="https://github.com/shitagaki-lab/see-through" hreflang="en">See-through</a>(英語): 作ったチームのリポジトリ</li>
   <li><a href="https://github.com/jtydhr88/ComfyUI-See-through" hreflang="en">ComfyUI-See-through</a>(英語): インストール、設定、モデルを手動で置く方法</li>
   <li><a href="https://github.com/zaffre001/woora/blob/main/comfyui/README.md" hreflang="en">wooraのComfyUIノード</a>(英語): ノードの説明とレイヤー名の規則</li>
 </ul>
-<footer>See-throughはshitagaki-labの研究で、ComfyUI-See-throughはjtydhr88によるプラグインです。wooraはこれらとは別のプロジェクトです。See-throughについての内容は、2026年12月21日時点のそのリポジトリの説明によります。</footer>
+<footer>See-throughはshitagaki-labの研究で、ComfyUI-See-throughはjtydhr88によるプラグインです。wooraはこれらとは別のプロジェクトです。See-throughについての内容は、2026年12月に、そのリポジトリとデモの説明を見て書きました。</footer>
 </main></html>

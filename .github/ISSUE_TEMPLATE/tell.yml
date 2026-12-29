@@ -1,0 +1,41 @@
+name: What are you making, and where are you stuck?
+description: A wish, a question or something that got in your way. English, 한국어 and 日本語 are all fine.
+body:
+  - type: textarea
+    id: making
+    attributes:
+      label: What are you making, and what got in your way?
+      description: 무엇을 만들고 있고 어디서 막혔나요? / 何を作っていて、どこで困りましたか？
+      placeholder: A visual novel in Godot. I have one drawing for each character and no layers.
+    validations:
+      required: true
+  - type: dropdown
+    id: where
+    attributes:
+      label: Where should the character play?
+      description: 어디에서 움직이나요? / どこで動かしますか？
+      multiple: true
+      options:
+        - Unity
+        - Godot
+        - A web page
+        - A stream, as a VTuber model
+        - A video
+        - Somewhere else, or I don't know yet
+  - type: dropdown
+    id: art
+    attributes:
+      label: What art do you have?
+      description: 어떤 그림이 있나요? / どんな絵がありますか？
+      multiple: true
+      options:
+        - One flat picture
+        - A PSD or PNGs in layers
+        - Spine files
+        - Live2D files
+        - None yet
+  - type: textarea
+    id: more
+    attributes:
+      label: Anything else
+      description: The version of woora, your system, the error, or a picture that you may share. / woora 버전, 운영체제, 오류, 공개해도 되는 그림 / バージョン、OS、エラー、公開してよい絵
