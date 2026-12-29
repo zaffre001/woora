@@ -947,9 +947,9 @@ skel.Swap(skel.Rig.Without("party"));             // 再びその衣装なしに
 
 ### Godot
 
-`godot/addons/woora`はGDExtensionである。同じコアを事前コンパイルしたネイティブライブラリと、`WooraPlayer`というノードからなる。.NETなしの標準版Godotで動く。Apple SiliconのMac上のGodot 4.7.2でForward+、Mobile、Compatibilityの各レンダラーを、Linux(x64)でCompatibilityをテストした。4.4以降を要求する。4.4.1では呼び出しは試したが、絵は確認していない。Webへのエクスポートには対応しておらず、スマートフォンにも対応していない。
+`godot/addons/woora`はGDExtensionである。同じコアを事前コンパイルしたネイティブライブラリと、`WooraPlayer`というノードからなる。.NETなしの標準版Godotで動く。Apple SiliconのMac上のGodot 4.7.2でForward+、Mobile、Compatibilityの各レンダラーを、Linux(x64)、Windows(x64、ANGLE経由)、Intel Macでは、グラフィックカードのないコンピューターでCompatibilityをテストした。4.4以降を要求する。4.4.1では呼び出しは試したが、絵は確認していない。Webへのエクスポートには対応しておらず、スマートフォンにも対応していない。
 
-1. リリース(0.7.0以降)の`woora-godot.zip`をプロジェクトに展開し、`addons/woora`ができるようにする。Windows(x64)、Linux(x64)、macOS(Apple SiliconとIntel)向けのライブラリが入っており、VTuberモジュールは含まない。WindowsとIntel MacではGitHub Actionsが呼び出しを試すだけで、そこでの絵は誰も確認していない。自分でビルドするには、`godot/build.sh`を実行して`godot/addons/woora`をコピーする。.NET 10 SDKとCツールチェーンが必要で、実行したコンピューター向けにビルドし、初回はMicrosoftの事前コンパイラーをNuGetからダウンロードする。
+1. リリース(0.7.0以降)の`woora-godot.zip`をプロジェクトに展開し、`addons/woora`ができるようにする。Windows(x64)、Linux(x64)、macOS(Apple SiliconとIntel)向けのライブラリが入っており、VTuberモジュールは含まない。自分でビルドするには、`godot/build.sh`を実行して`godot/addons/woora`をコピーする。.NET 10 SDKとCツールチェーンが必要で、実行したコンピューター向けにビルドし、初回はMicrosoftの事前コンパイラーをNuGetからダウンロードする。
 2. プロジェクトに`rig.json`と、その横に`woora atlas rig.json -o <そのフォルダ>`の出力を置く。レイヤーの絵は不要である。
 3. `WooraPlayer`ノードを追加し、その`rig`に`rig.json`を選ぶ。`atlas`は`atlas.json`が別の場所にあるときだけ必要である。キャラクターを小さく描くときに絵をくっきりさせるには、アトラスページのインポート設定でミップマップをオンにする。
 
@@ -1076,7 +1076,7 @@ $Hero.add_outfit("user://party/outfit.json")        # 衣装ファイル(2.19)�
 - **テイク**は、トラッカーが見たものを数値にしたものである: `{ "wooraTake": 1, "names": ["yaw", "jawOpen", …], "frames": [[0, 1.5, 0.2], [0.033], …] }`。フレームはその時刻から始まり、ほかに何もないフレームは顔がないことを表す。名前は`yaw pitch roll x y`、ARKitの52個のシェイプ、`voice`、`voiceForm`、体の`shoulderL shoulderR elbowL elbowR wristL wristR`にそれぞれ`X`・`Y`・`Z`を付けたもの、続いて`wristLRot wristRRot gripL gripR handLSeen handRSeen`、指の`thumbL indexL middleL ringL pinkyL thumbR indexR middleR ringR pinkyR`、最後にそのフレームでトラッカーが2つのうちどちらを捉えていたかを示す`faceSeen`と`bodySeen`である。後ろの2つがない場合、値がすべて入ったフレームは、テイクが顔の数値を1つでも挙げていれば顔を見たことを、体の数値を1つでも挙げていれば体を見たことを表す。`woora follow rig.json --take t.json`がそれをキャラクターで再生するので、カメラなしで確認できる。
 - 体のスポットは、関節がカメラの絵のどこにあるかである: `X`と`Y`は絵の幅に対する割合で、左端と上端が0、`Z`は同じ単位でカメラに近づく向きを正とする。
 
-**Unity**: プレハブに`SkelFollower`を追加し、`follow.json`を渡す。ソースが`Vmc`なら、このコンピューターのポート39539へVMCプロトコルで送信するトラッキングアプリからデータを受け取る。別のトラッカーでは、`Face`を埋めて`See(face, seconds)`を呼ぶか、`Face`と`Body`を埋めて`See(face, body, seconds)`を呼ぶ。トラッカーが見失ったフレームでは、どちらもnullでよい。`otherWay`と`strength`は、ファイルの内容の上に掛かる。選ぶリンクは名前と値を`onPick`で知らせ、Inspectorでつなげる。C#イベント`Picked`もある。その横の`SkelVoice`はマイクで口を動かす。別の音は`Hear`で渡す。較正するには`Learn(0)`から`Learn(4)`を呼び、その後`FinishLearning`を呼ぶ。保存した声はそのフィールド`voice`に入れるか、`UseVoice(text)`に渡す。
+**Unity**: プレハブに`SkelFollower`を追加し、`follow.json`を渡す。ソースが`Vmc`なら、このコンピューターのポート39539へVMCプロトコルで送信するトラッキングアプリからデータを受け取る。別のトラッカーでは、`Face`を埋めて`See(face, seconds)`を呼ぶか、`Face`と`Body`を埋めて`See(face, body, seconds)`を呼ぶ。トラッカーが見失ったフレームでは、どちらもnullでよい。`otherWay`と`strength`は、ファイルの内容の上に掛かる。選ぶリンクは名前と値を`onPick`で知らせ、Inspectorでつなげる。C#イベント`Picked`もある。その横の`SkelVoice`はマイクで口を動かす。別の音は`Hear`で渡す。較正するには`Learn(0)`から`Learn(4)`を呼び、その後`FinishLearning`を呼ぶ。保存した声はそのフィールド`voice`に入れるか、`UseVoice(text)`に渡す。このモジュールをプロジェクトに入れたら、`SkelVoice`を使わなくても、Player SettingsのMicrophone Usage Descriptionに説明を書く。空のままだと、UnityはmacOS向けにビルドできない。
 
 **Godot**:
 

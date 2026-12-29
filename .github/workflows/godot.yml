@@ -49,11 +49,15 @@ jobs:
         run: GODOT="$GODOT_NEW" godot/test.sh --headless
       - name: Try the calls in the oldest Godot
         run: GODOT="$GODOT_OLD" godot/test.sh --headless
-      - name: Compare the pictures
-        if: runner.os == 'Linux'
+      - name: Compare the pictures # none of these computers has a graphics card, so each draws with what its system has instead
         run: |
-          sudo apt-get update -q && sudo apt-get install -qy xvfb libgl1-mesa-dri libglx-mesa0 libxcursor1 libxinerama1 libxrandr2 libxi6
-          GODOT="$GODOT_NEW" xvfb-run -a -s "-screen 0 1280x1024x24" godot/test.sh --rendering-method gl_compatibility --audio-driver Dummy
+          case "$RUNNER_OS" in
+            Linux) # Mesa
+              sudo apt-get update -q && sudo apt-get install -qy xvfb libgl1-mesa-dri libglx-mesa0 libxcursor1 libxinerama1 libxrandr2 libxi6
+              GODOT="$GODOT_NEW" xvfb-run -a -s "-screen 0 1280x1024x24" godot/test.sh --rendering-method gl_compatibility --audio-driver Dummy;;
+            Windows) GODOT="$GODOT_NEW" godot/test.sh --rendering-method gl_compatibility --rendering-driver opengl3_angle --audio-driver Dummy;; # ANGLE on Direct3D 11, which Windows can draw without a card
+            macOS) GODOT="$GODOT_NEW" godot/test.sh --rendering-method gl_compatibility --audio-driver Dummy;;
+          esac
       - uses: actions/upload-artifact@v7
         if: always()
         with:

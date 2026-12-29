@@ -949,9 +949,9 @@ skel.Swap(skel.Rig.Without("party"));             // 의상을 다시 뺀다. Ri
 
 ### Godot
 
-`godot/addons/woora`는 GDExtension이다. 같은 코어를 네이티브 라이브러리로 미리 컴파일한 것과 `WooraPlayer` 노드가 들어 있다. .NET이 없는 일반 Godot에서 작동한다. Godot 4.7.2로 Apple Silicon Mac에서는 Forward+, Mobile, Compatibility 렌더러를, Linux(x64)에서는 Compatibility를 시험했다. 4.4 이상을 요구한다. 4.4.1에서는 호출만 시험하고 그림은 비교하지 않았다. 웹과 휴대폰으로는 내보낼 수 없다.
+`godot/addons/woora`는 GDExtension이다. 같은 코어를 네이티브 라이브러리로 미리 컴파일한 것과 `WooraPlayer` 노드가 들어 있다. .NET이 없는 일반 Godot에서 작동한다. Godot 4.7.2로 Apple Silicon Mac에서는 Forward+, Mobile, Compatibility 렌더러를, Linux(x64), Windows(x64, ANGLE 사용), 인텔 Mac에서는 그래픽 카드가 없는 컴퓨터로 Compatibility를 시험했다. 4.4 이상을 요구한다. 4.4.1에서는 호출만 시험하고 그림은 비교하지 않았다. 웹과 휴대폰으로는 내보낼 수 없다.
 
-1. 릴리스(0.7.0 이상)의 `woora-godot.zip`을 프로젝트에 풀어 `addons/woora`가 생기게 한다. Windows(x64), Linux(x64), macOS(Apple Silicon과 인텔)용 라이브러리가 들어 있고 VTuber 모듈은 없다. Windows와 인텔 Mac에서는 GitHub Actions가 호출만 시험하고 그림은 확인하지 않았다. 직접 빌드하려면 `godot/build.sh`를 실행하고 `godot/addons/woora`를 복사한다. .NET 10 SDK와 C 빌드 도구가 필요하고, 실행한 컴퓨터용으로 빌드한다. 처음에는 Microsoft의 AOT 컴파일러를 NuGet에서 내려받는다.
+1. 릴리스(0.7.0 이상)의 `woora-godot.zip`을 프로젝트에 풀어 `addons/woora`가 생기게 한다. Windows(x64), Linux(x64), macOS(Apple Silicon과 인텔)용 라이브러리가 들어 있고 VTuber 모듈은 없다. 직접 빌드하려면 `godot/build.sh`를 실행하고 `godot/addons/woora`를 복사한다. .NET 10 SDK와 C 빌드 도구가 필요하고, 실행한 컴퓨터용으로 빌드한다. 처음에는 Microsoft의 AOT 컴파일러를 NuGet에서 내려받는다.
 2. 프로젝트에 `rig.json`을 넣고 그 옆에 `woora atlas rig.json -o <그 폴더>`의 결과를 둔다. 레이어 그림은 필요 없다.
 3. `WooraPlayer` 노드를 추가하고 `rig`에 `rig.json`을 고른다. `atlas`는 `atlas.json`이 다른 곳에 있을 때만 넣는다. 캐릭터를 작게 그린다면 아틀라스 그림의 임포트 설정에서 밉맵을 켜야 깨끗하다.
 
@@ -1078,7 +1078,7 @@ $Hero.add_outfit("user://party/outfit.json")        # 의상 파일(2.19). 이�
 - **테이크**는 트래커가 본 것을 숫자로 적은 파일이다: `{ "wooraTake": 1, "names": ["yaw", "jawOpen", …], "frames": [[0, 1.5, 0.2], [0.033], …] }`. 프레임은 시각으로 시작하고, 시각만 있으면 아무도 없는 것이다. 이름은 `yaw pitch roll x y`, ARKit의 52개 모양, `voice`, `voiceForm`, 몸의 `shoulderL shoulderR elbowL elbowR wristL wristR`에 각각 `X`·`Y`·`Z`를 붙인 것, 그리고 `wristLRot wristRRot gripL gripR handLSeen handRSeen`, 손가락 `thumbL indexL middleL ringL pinkyL thumbR indexR middleR ringR pinkyR`, 마지막으로 그 프레임에서 트래커가 둘 중 무엇을 잡았는지 말하는 `faceSeen`과 `bodySeen`이다. 뒤의 둘이 없으면 값이 다 있는 프레임은, 테이크가 얼굴의 숫자를 하나라도 적고 있으면 얼굴을 본 것이고, 몸의 숫자를 하나라도 적고 있으면 몸을 본 것이다. `woora follow rig.json --take t.json`으로 재생하므로 카메라 없이 확인할 수 있다.
 - 몸의 지점은 카메라 화면에서 관절이 선 자리다. `X`와 `Y`는 화면 너비에 대한 비율로 왼쪽과 위가 0이고, `Z`는 같은 단위로 카메라 쪽이 양수다.
 
-**Unity**: 프리팹에 `SkelFollower`를 붙이고 `follow.json`을 넣는다. 소스가 `Vmc`면 VMC 프로토콜로 이 컴퓨터의 39539번 포트에 보내는 트래킹 앱의 데이터를 수신한다. 다른 트래커는 `Face`를 채워 `See(face, 초)`를 부르거나, `Face`와 `Body`를 채워 `See(face, body, 초)`를 부른다. 트래커가 놓친 프레임에서는 둘 중 어느 쪽이든 null이어도 된다. `otherWay`(좌우 뒤집기)와 `strength`(배율)는 파일의 값에 더해진다. 고르는 연결은 이름과 값을 `onPick`으로 알리며, Inspector에서 연결할 수 있고 C# 이벤트 `Picked`도 있다. 옆에 `SkelVoice`를 붙이면 마이크 소리로 입을 움직이고, 다른 소리는 `Hear`로 넣는다. 목소리에 맞추려면 `Learn(0)`부터 `Learn(4)`까지 부른 뒤 `FinishLearning`을 부른다. 보관한 목소리는 `voice` 필드나 `UseVoice(text)`에 넣는다.
+**Unity**: 프리팹에 `SkelFollower`를 붙이고 `follow.json`을 넣는다. 소스가 `Vmc`면 VMC 프로토콜로 이 컴퓨터의 39539번 포트에 보내는 트래킹 앱의 데이터를 수신한다. 다른 트래커는 `Face`를 채워 `See(face, 초)`를 부르거나, `Face`와 `Body`를 채워 `See(face, body, 초)`를 부른다. 트래커가 놓친 프레임에서는 둘 중 어느 쪽이든 null이어도 된다. `otherWay`(좌우 뒤집기)와 `strength`(배율)는 파일의 값에 더해진다. 고르는 연결은 이름과 값을 `onPick`으로 알리며, Inspector에서 연결할 수 있고 C# 이벤트 `Picked`도 있다. 옆에 `SkelVoice`를 붙이면 마이크 소리로 입을 움직이고, 다른 소리는 `Hear`로 넣는다. 목소리에 맞추려면 `Learn(0)`부터 `Learn(4)`까지 부른 뒤 `FinishLearning`을 부른다. 보관한 목소리는 `voice` 필드나 `UseVoice(text)`에 넣는다. 이 모듈을 프로젝트에 넣었으면 `SkelVoice`를 쓰지 않더라도 Player Settings의 Microphone Usage Description을 채운다. 비어 있으면 Unity가 macOS용으로 빌드하지 못한다.
 
 **Godot**:
 
