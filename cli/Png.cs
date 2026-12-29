@@ -9,6 +9,8 @@ namespace Woora.Cli
     public sealed class Picture
     {
         public int W, H; public byte[] Px;
+        /// <summary>Where it was cut out of a larger picture, x, y, and the size of that picture. A PNG keeps them in oFFs and in caNv, the chunk of ImageMagick for it. Null when nobody said.</summary>
+        public int[] Origin, Canvas;
         public Picture(int w, int h) { W = w; H = h; Px = new byte[w * h * 4]; }
         public AlphaImage Alpha() { var a = new byte[W * H]; for (int i = 0; i < a.Length; i++) a[i] = Px[4 * i + 3]; return new AlphaImage { W = W, H = H, A = a }; }
         public Picture Cut(int x, int y, int w, int h) { var r = new Picture(w, h); for (int j = 0; j < h; j++) Buffer.BlockCopy(Px, 4 * ((y + j) * W + x), r.Px, 4 * j * w, 4 * w); return r; }
@@ -30,7 +32,7 @@ namespace Woora.Cli
         {
             var b = File.ReadAllBytes(path);
             for (int i = 0; i < 8; i++) if (b.Length < 33 || b[i] != Sig[i]) throw new InvalidDataException("not a PNG file");
-            int w = 0, h = 0, type = 0; byte[] pal = null, trns = null; var idat = new MemoryStream();
+            int w = 0, h = 0, type = 0; byte[] pal = null, trns = null; int[] origin = null, canvas = null; var idat = new MemoryStream();
             for (int p = 8; p + 8 <= b.Length;)
             {
                 int n = I32(b, p); string t = System.Text.Encoding.ASCII.GetString(b, p + 4, 4); int d = p + 8;
@@ -43,6 +45,8 @@ namespace Woora.Cli
                 }
                 else if (t == "PLTE") pal = b.AsSpan(d, n).ToArray();
                 else if (t == "tRNS") trns = b.AsSpan(d, n).ToArray();
+                else if (t == "oFFs" && n == 9 && b[d + 8] == 0) origin = new[] { I32(b, d), I32(b, d + 4) }; // 0: in pixels
+                else if (t == "caNv" && n == 16) canvas = new[] { I32(b, d), I32(b, d + 4) };
                 else if (t == "IDAT") idat.Write(b, d, n);
                 else if (t == "IEND") break;
                 p = d + n + 4;
@@ -50,7 +54,7 @@ namespace Woora.Cli
             int ch = type switch { 0 => 1, 2 => 3, 3 => 1, 4 => 2, 6 => 4, _ => throw new InvalidDataException("unknown PNG colour type") }, row = w * ch;
             idat.Position = 0; var raw = new byte[(row + 1) * h]; int got = 0;
             using (var z = new ZLibStream(idat, CompressionMode.Decompress)) while (got < raw.Length) { int k = z.Read(raw, got, raw.Length - got); if (k <= 0) throw new InvalidDataException("the PNG data is cut short"); got += k; }
-            var r = new Picture(w, h); var prev = new byte[row]; var cur = new byte[row];
+            var r = new Picture(w, h) { Origin = origin, Canvas = canvas }; var prev = new byte[row]; var cur = new byte[row];
             for (int y = 0; y < h; y++)
             {
                 int s = y * (row + 1), f = raw[s];
@@ -96,7 +100,9 @@ namespace Woora.Cli
                 Put(8 + d.Length, ~c); f.Write(b, 0, b.Length);
             }
             var h = new byte[13]; h[0] = (byte)(p.W >> 24); h[1] = (byte)(p.W >> 16); h[2] = (byte)(p.W >> 8); h[3] = (byte)p.W; h[4] = (byte)(p.H >> 24); h[5] = (byte)(p.H >> 16); h[6] = (byte)(p.H >> 8); h[7] = (byte)p.H; h[8] = 8; h[9] = 6;
-            Chunk("IHDR", h); Chunk("IDAT", ms.ToArray()); Chunk("IEND", new byte[0]); return f.ToArray();
+            Chunk("IHDR", h); byte[] Ints(int size, params int[] v) { var o = new byte[size]; for (int i = 0; i < 4 * v.Length; i++) o[i] = (byte)(v[i / 4] >> 24 - 8 * (i % 4)); return o; }
+            if (p.Origin != null) { Chunk("oFFs", Ints(9, p.Origin)); if (p.Canvas != null) Chunk("caNv", Ints(16, p.Canvas[0], p.Canvas[1], p.Origin[0], p.Origin[1])); }
+            Chunk("IDAT", ms.ToArray()); Chunk("IEND", new byte[0]); return f.ToArray();
         }
     }
 }
