@@ -14,7 +14,7 @@ on:
   workflow_dispatch:
     inputs:
       tag:
-        description: A release to check and to tell of it, v0.8.0 or newer. Empty checks this branch and tells nobody
+        description: A release to check and to tell of it, v0.7.1 or newer. Empty checks this branch and tells nobody
         required: false
 permissions:
   contents: read
