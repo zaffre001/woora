@@ -1,0 +1,31 @@
+<!DOCTYPE html>
+<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>woora in the browser: 2D skeletal animation demo</title>
+<meta name="description" content="Live demo of woora, open-source 2D skeletal animation: play clips, change outfits and turn the head of a character rigged from one text file. Runs on WebAssembly and WebGL 2.">
+<link rel="canonical" href="https://zaffre001.github.io/woora/demo/">
+<meta property="og:type" content="website"><meta property="og:site_name" content="woora"><meta property="og:url" content="https://zaffre001.github.io/woora/demo/"><meta property="og:title" content="woora in the browser: 2D skeletal animation demo"><meta property="og:description" content="Live demo of woora, open-source 2D skeletal animation: play clips, change outfits and turn the head of a character rigged from one text file. Runs on WebAssembly and WebGL 2."><meta property="og:image" content="https://zaffre001.github.io/woora/img/woora.png"><meta property="og:image:width" content="1200"><meta property="og:image:height" content="630"><meta property="og:image:alt" content="woora, 2D skeletal animation for AI agents, beside three cards from the game Machina, the front one with its bones and hair chains drawn on top"><meta name="twitter:card" content="summary_large_image">
+<style>
+  :root { color-scheme: dark; /* Happy Hues palette 4 */ --bg: #16161a; --head: #fffffe; --fg: #94a1b2; --line: #72757e; --on: #7f5af0 } h1, h2 { color: var(--head) }
+  * { box-sizing: border-box } body { margin: 0; height: 100dvh; display: grid; grid-template-columns: 1fr 260px; background: var(--bg); color: var(--fg); font: 15px/1.45 system-ui, sans-serif }
+  canvas { width: 100%; height: 100%; min-height: 0; display: block; touch-action: none } aside { padding: 20px; overflow: auto; border-left: 1px solid var(--line) } h1 { font-size: 20px; margin: 0 0 4px } h2 { font-size: 14px; margin: 20px 0 8px } p { margin: 0 }
+  .row { display: flex; flex-wrap: wrap; gap: 6px } button { font: inherit; color: inherit; background: none; border: 1px solid var(--line); border-radius: 6px; padding: 4px 10px; min-height: 32px; cursor: pointer } button[aria-pressed=true] { border-color: var(--on); color: var(--on) }
+  a { color: var(--head); text-decoration: underline } label { display: grid; grid-template-columns: 70px 1fr; gap: 8px; align-items: center } input { accent-color: var(--on); min-width: 0 } #stats { font-variant-numeric: tabular-nums; white-space: pre-line }
+  @media (max-width: 700px) { body { grid-template: 60dvh 1fr / 1fr } aside { border: 0; border-top: 1px solid var(--line) } }
+</style>
+<canvas aria-label="the figure"></canvas>
+<aside><h1>woora</h1><p id="note">Loading…</p><h2>Clips</h2><div class="row" id="clips"></div><h2>Outfits</h2><div class="row" id="outfits"></div><h2>Controls</h2><div id="controls"></div><h2>Cost</h2><p id="stats"></p><p><a href="jelly/">Play Christmas jelly</a></p><p><a href="alive/">Pat her head and she reacts</a></p><p><a href="bend/">Pull her hair</a></p><p><a href="cut/">Cut her hair</a></p><p><a href="closet/">Dress her: tucked in or not?</a></p><p><a href="https://github.com/zaffre001/woora">woora on GitHub</a></p></aside>
+<script type="module">
+  import { load } from '../woora.js'
+  const $ = q => document.querySelector(q), t0 = performance.now()
+  try {
+    const f = window.figure = await load($('canvas'), { rig: 'claude/rig.json', atlas: 'claude/atlas.json' }), ready = performance.now() - t0
+    $('#note').innerHTML = 'Drag across the picture to make her look around<span data-vtuber>, or let her <a href="face.html">follow your face</a></span>.'
+    const pick = (box, names, on, act) => { for (const n of names) { const b = document.createElement('button'); b.textContent = n.replace('=', ': '); b.setAttribute('aria-pressed', n === on); b.onclick = () => { act(n); const g = n.split('=')[0]; for (const o of box.children) if (!n.includes('=') || o.dataset.n.startsWith(g + '=')) o.setAttribute('aria-pressed', o === b) }; b.dataset.n = n; box.append(b) } }
+    const first = f.clips.includes('idle') ? 'idle' : f.clips[0]; f.play(first, { fade: 0 }); pick($('#clips'), f.clips, first, n => f.play(n))
+    pick($('#outfits'), f.outfits, null, n => f.wear(...n.split('=')))
+    for (const n of ['turn', 'nod', 'happy', 'blink', 'lookX']) { const c = f.controls.find(c => c.name === n); if (!c) continue; const l = document.createElement('label'), i = document.createElement('input'); i.type = 'range'; i.min = c.min; i.max = c.max; i.step = (c.max - c.min) / 200; i.value = 0; i.dataset.n = n; i.oninput = () => f.set(n, +i.value); l.append(n, i); $('#controls').append(l) }
+    const look = (n, v) => { const i = document.querySelector(`input[data-n=${n}]`); if (i) { i.value = v; i.oninput() } }, range = n => f.controls.find(c => c.name === n)?.max ?? 0
+    const drag = e => { if (!e.buttons) return; const r = e.target.getBoundingClientRect(); look('turn', range('turn') * (2 * (e.clientX - r.left) / r.width - 1)); look('nod', range('nod') * (2 * (e.clientY - r.top) / r.height - 0.6)) }
+    $('canvas').onpointerdown = drag; $('canvas').onpointermove = drag; let n = 0, ms = 0, since = performance.now()
+    const count = () => { n++; ms += f.ms; const now = performance.now(); if (now - since > 1000) { $('#stats').textContent = `${(1000 * n / (now - since)).toFixed(0)} frames per second\n${(ms / n).toFixed(2)} ms for motion and mesh\n${f.draws} draw calls\nready after ${(ready / 1000).toFixed(2)} s`; n = ms = 0; since = now } requestAnimationFrame(count) }; count()
+  } catch (e) { $('#note').textContent = 'Could not start: ' + e.message; console.error(e) }
+</script></html>

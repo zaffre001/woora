@@ -1,0 +1,121 @@
+<!DOCTYPE html>
+<html lang="ja"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>PSDからVTuberモデルを作る: 絵の準備からOBS配信まで | woora</title>
+<meta name="description" content="レイヤーを分けたPSDをAIエージェントに渡して、自分の顔に合わせて動くVTuber(バーチャルYouTuber)モデルを作る方法です。用意するもの、PSDのレイヤーの分け方、かかる時間と費用、OBSへの接続まで説明します。無料のオープンソースです。">
+<link rel="canonical" href="https://zaffre001.github.io/woora/ja/psd-vtuber.html">
+<link rel="alternate" hreflang="ja" href="https://zaffre001.github.io/woora/ja/psd-vtuber.html"><link rel="alternate" hreflang="ko" href="https://zaffre001.github.io/woora/ko/psd-vtuber.html">
+<meta property="og:type" content="article"><meta property="og:site_name" content="woora"><meta property="og:locale" content="ja_JP"><meta property="og:url" content="https://zaffre001.github.io/woora/ja/psd-vtuber.html">
+<meta property="og:title" content="PSDからVTuberモデルを作る: 絵の準備からOBS配信まで">
+<meta property="og:description" content="レイヤーを分けたPSDをAIエージェントに渡して、自分の顔に合わせて動くVTuberモデルを作る方法。無料のオープンソース。">
+<meta property="og:image" content="https://zaffre001.github.io/woora/img/woora.png"><meta property="og:image:width" content="1200"><meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@type": "TechArticle",
+  "headline": "PSDからVTuberモデルを作る: 絵の準備からOBS配信まで",
+  "description": "レイヤーを分けたPSDをAIエージェントに渡して、自分の顔に合わせて動くVTuberモデルを作る方法。無料のオープンソース。",
+  "inLanguage": "ja",
+  "url": "https://zaffre001.github.io/woora/ja/psd-vtuber.html",
+  "image": "https://zaffre001.github.io/woora/img/danmu-bones.png",
+  "datePublished": "2026-12-21",
+  "author": {
+    "@type": "Person",
+    "name": "Heejeong Park",
+    "url": "https://github.com/zaffre001"
+  }
+}
+</script>
+<style>
+  :root { color-scheme: dark; /* Happy Hues palette 4 */ --bg: #16161a; --head: #fffffe; --fg: #94a1b2; --line: #72757e; --on: #7f5af0 } h1, h2, b, th { color: var(--head) }
+  * { box-sizing: border-box } body { margin: 0 auto; max-width: 720px; padding: 40px 20px 64px; background: var(--bg); color: var(--fg); font: 16px/1.8 system-ui, sans-serif; line-break: strict }
+  h1 { font-size: 30px; line-height: 1.3; margin: 0 0 12px } h2 { font-size: 20px; margin: 36px 0 8px } p { margin: 0 0 12px } ul, ol { margin: 0 0 12px; padding-left: 20px } li { margin: 6px 0 } a { color: var(--head); text-decoration: underline }
+  pre { margin: 0 0 12px; padding: 12px; overflow: auto; border: 1px solid var(--line); border-radius: 6px; font-size: 14px; white-space: pre-wrap } .row { display: flex; flex-wrap: wrap; gap: 16px; align-items: flex-end; margin: 24px 0 } img, video { max-width: 100%; height: auto }
+  .wide { overflow-x: auto; margin: 0 0 12px } table { border-collapse: collapse; width: 100%; min-width: 560px } th, td { border: 1px solid var(--line); padding: 6px 10px; text-align: left; vertical-align: top }
+  nav, footer { font-size: 14px } nav { margin: 0 0 24px } footer { margin: 48px 0 0; padding-top: 16px; border-top: 1px solid var(--line) }
+</style>
+<main>
+<nav><a href="./">woora</a> · <a href="see-through.html">イラスト1枚をレイヤー分けする</a> · <a href="live2d-alternative.html">Live2DなしでVTuberになる</a> · <a href="spine-alternative.html">Spineの無料代替</a> · <a href="../ko/psd-vtuber.html" hreflang="ko" lang="ko">한국어</a> · <a href="../" hreflang="en" lang="en">English</a></nav>
+<h1>PSDからVTuberモデルを作る</h1>
+<p>レイヤーを分けたPSDがあれば、Live2Dを覚えなくてもVTuber(バーチャルYouTuber)のモデルを作れます。PSDをAIエージェントに渡すと、エージェントが<a href="./">woora</a>でボーン、髪の物理、まばたき、口の動きを入れ、モデルファイル(<code>.woora</code>)を1つ返します。このファイルをブラウザーで開くと、キャラクターがウェブカメラに映るあなたの顔に合わせて動き、OBSに透明な背景で表示されます。</p>
+<p>wooraは無料のオープンソース(MIT)です。試す前に、<a href="../demo/face.html">フェイスページ</a>でサンプルのキャラクターを自分の顔で動かしてみることができます。</p>
+<p><img src="../img/danmu-bones.png" width="300" height="300" alt="ボーンと髪のチェーンを重ねて描いたキャラクター"></p>
+
+<h2>用意するもの</h2>
+<ul>
+  <li><b>レイヤーを分けたPSD。</b> CLIP STUDIO PAINTやProcreateでもPSDで保存できます。Live2Dのモデルの元になったPSDがあれば、そのまま使えます。</li>
+  <li><b>あなたのコンピューターでコマンドを実行できるAIエージェント。</b> Claude CodeやCodexなどです。ウェブページのチャットだけでは足りません。</li>
+  <li><b>.NET SDK 8以降。</b> エージェントにインストールを頼んでもかまいません。</li>
+  <li><b>配信には: Chrome、OBS 28以降、ウェブカメラ。</b> マイクはなくてもかまいません。</li>
+</ul>
+<p><b>絵を渡す前に確認してください。</b> エージェントは、絵をAI企業のサーバーに送って見ます。絵を描いた人との契約で、AIツールの使用と動くモデルの制作が認められているか確かめてください。</p>
+
+<h2>1. PSDのレイヤーを分ける</h2>
+<p>動くものはすべて別々のレイヤーにし、<b>その後ろに隠れる部分も描いておく</b>必要があります。頭の向きが変わると、そこが見えるからです。</p>
+<div class="wide"><table>
+  <tr><th>パーツ</th><th>レイヤー</th><th>ない場合</th></tr>
+  <tr><td>目(左右別々に)</td><td>白目、瞳、上まつげ、下まつげ</td><td>まばたきも、視線の移動もできない</td></tr>
+  <tr><td>口</td><td>閉じた口の線、口の中、舌</td><td>話しても口が開かない</td></tr>
+  <tr><td>眉</td><td>左、右</td><td>眉が動かない</td></tr>
+  <tr><td>顔</td><td>目・口・髪のない肌。前髪の下の額も描く</td><td>頭の向きが変わると隙間ができる</td></tr>
+  <tr><td>髪</td><td>前髪、横髪、後ろ髪</td><td>全体がひとかたまりで動く</td></tr>
+  <tr><td>首と体</td><td>首はあごの下まで、体は髪の下まで</td><td>うなずくと首に隙間が見える</td></tr>
+  <tr><td>揺れるもの</td><td>リボン、イヤリング、しっぽ、けもの耳</td><td>揺れない</td></tr>
+  <tr><td>着替える服</td><td>1着ごとに1レイヤー</td><td>切り替えるボタンができない</td></tr>
+</table></div>
+<ul>
+  <li>開いた口や閉じた目の絵を別に用意する必要はありません。上のレイヤーがあれば、線そのものを動かします。</li>
+  <li>8ビットのRGBで保存し、影や縁取りなどのレイヤー効果はラスタライズしてください。</li>
+  <li>1枚に統合された絵はそのままでは使えません。描いた人に分けてもらうか、<a href="see-through.html">See-throughで自分のPCでレイヤー分け</a>してください。</li>
+</ul>
+
+<h2>2. エージェントに頼む</h2>
+<p>PSDを空のフォルダーに入れ、そこでエージェントを開きます。次の文を貼り付け、角かっこの部分を書き換えてください。</p>
+<pre><code>https://github.com/zaffre001/woora をダウンロードして、skills/woora/vtuber.md を読み、そのとおりに進めてください。
+[mycharacter.psd] を、私の顔に合わせて動く配信用モデルにしてください。
+
+- 揺れるもの: [髪、リボン、しっぽ]
+- ボタンにしたいもの: [衣装2着、笑顔]
+- 雰囲気: [落ち着いていて、髪は長くて重い]
+
+元の絵は変えないでください。足りないレイヤーがあればまず教えてください。新しく何かを描く前には私に聞いてください。
+インストールが必要なものがあれば、それが何かを伝えたうえで、先に私に聞いてください。
+終わったら、.woora ファイルと確認用の画像を渡し、うまくいかなかったことを正直に教えてください。</code></pre>
+
+<h2>3. 結果を確認して直す</h2>
+<p>エージェントが渡す確認用の画像には、正面、左右、上下、まばたき、笑顔、口の形が1枚に並んでいます。エージェントがすべて終わったと言っても、自分で拡大して確かめてください。次に、Chromeで<a href="../demo/face.html">フェイスページ</a>を開き、<b>モデルファイルを開く</b>で<code>.woora</code>ファイルを指定して、カメラを開始します。映像もモデルも、あなたのコンピューターの外には出ません。</p>
+<p>直したいところは、<b>いつ、どこが、どう</b>おかしく見えるかを言葉で伝えます。たとえば「左を向くと、奥の目が顔からはみ出す」のように言います。数値も専門用語もいりません。</p>
+
+<h2>4. OBSで配信する</h2>
+<ol>
+  <li>OBSで<b>ツール &gt; WebSocketサーバー設定</b>を開き、サーバーを有効にして、パスワードをコピーします。</li>
+  <li>フェイスページの<b>OBSに表示</b>の下に貼り付けて接続します。</li>
+  <li><b>現在のシーンに追加</b>を押します。背景は透明です。</li>
+  <li>配信中はページを開いたままにします。ほかのウィンドウに隠れていてもかまいません。</li>
+</ol>
+<p>自前のサーバーも、OBSのプラグインもいりません。</p>
+
+<h2>時間と費用</h2>
+<p>woora自体は無料です。かかるのはAIエージェントの利用料だけです。1280×1280、25レイヤーのPSDで2回試したところ、Claude Sonnet 5.5は最初のモデルにそれぞれ約4分と約6分かかり、2026年11月時点のAPI料金で1回あたり1ドルほどでした。修正には別に費用がかかります。最初の結果は完成品ではなく、これから良くしていくものと考えてください。</p>
+
+<h2>知っておくとよいこと</h2>
+<ul>
+  <li>仕上がりは、絵がどれだけうまく分けられているかに大きく左右されます。プロが手作業で作ったLive2Dモデルほど精密ではありません。</li>
+  <li>正面から少し向きを変える程度なら自然に見えますが、1枚の絵から横顔は作れません。</li>
+  <li>手と体はカメラに追従しません。手を振るなどのジェスチャーはボタンになります。</li>
+</ul>
+
+<h2>よくある質問</h2>
+<p><b>Live2Dのモデルファイルは開けますか。</b> 開けません。そのモデルの元になったPSDは使えます。</p>
+<p><b>レイヤーのない1枚の絵でもできますか。</b> そのままではできません。先にレイヤーに分ける必要があります。方法は<a href="see-through.html">イラスト1枚をレイヤー分けする</a>にあります。</p>
+<p><b>配信で収益があっても無料ですか。</b> はい。wooraのコードはMITライセンスなので、商用でも使えます。</p>
+<p><b>コードを書ける必要はありますか。</b> いいえ。絵を用意し、頼み、結果を見て、直したいところを伝えるだけです。</p>
+
+<h2>もっと詳しく</h2>
+<ul>
+  <li><a href="https://github.com/zaffre001/woora/blob/main/docs/vtuber-model.ja.md">自分の絵から配信用モデルを作る</a>: 描いてくれる人に送る文面、確認項目、修正の頼み方まで載せたガイド</li>
+  <li><a href="see-through.html">イラスト1枚をレイヤー分けする</a>: レイヤーのない絵から始めるとき</li>
+  <li><a href="live2d-alternative.html">Live2DなしでVTuberになる</a>: ほかの方法との比較</li>
+  <li><a href="https://github.com/zaffre001/woora">GitHubのwoora</a></li>
+</ul>
+<footer>Live2DはLive2D Inc.の商標です。wooraはLive2D Inc.とは関係がありません。</footer>
+</main></html>

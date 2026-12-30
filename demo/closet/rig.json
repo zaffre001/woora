@@ -1,0 +1,65 @@
+{
+  "woora": 1,
+  "canvas": [480, 720],
+  "images": "layers",
+  "notes": "Clothes that know the order they are put on in. A top put on after the trousers hangs over them, and trousers put on after the top take it in. Compare: view --tuck top=in and view --tuck top=over",
+
+  "bones": {
+    "root": { "at": [240, 680], "tip": [240, 640] },
+    "body": { "parent": "root", "at": [240, 660], "tip": [240, 260] },
+    "head": { "parent": "body", "at": [240, 246], "tip": [240, 80] }
+  },
+
+  "chains": {
+    "tailL":  { "parent": "body", "path": [[186, 400], [176, 516]], "bones": 3 },
+    "tailR":  { "parent": "body", "path": [[294, 400], [304, 516]], "bones": 3 },
+    "skirtL": { "parent": "body", "path": [[190, 420], [140, 550]], "bones": 3 },
+    "skirtC": { "parent": "body", "path": [[240, 420], [240, 560]], "bones": 3 },
+    "skirtR": { "parent": "body", "path": [[290, 420], [340, 550]], "bones": 3 }
+  },
+  "hair": {
+    "tails": { "chains": ["tailL", "tailR"], "feel": "cloth", "freq": 1.8 },
+    "hem":   { "chains": ["skirtL", "skirtC", "skirtR"], "feel": "cloth", "freq": 1.6 }
+  },
+
+  "layers": [
+    { "name": "hair back", "at": [123, 53], "bind": "head" },
+    { "name": "arms", "at": [124, 253], "bind": "body" },
+    { "name": "body", "at": [153, 241], "bind": "body" },
+    { "name": "jeans", "at": [156, 387], "bind": "body" },
+    { "name": "skirt", "at": [107, 377], "bind": { "base": "body", "chains": ["skirtL", "skirtC", "skirtR"], "fade": 60 } },
+    { "name": "tee", "at": [143, 245], "bind": "body" },
+    { "name": "tee stripes", "at": [167, 323], "bind": "body", "clip": "tee" },
+    { "name": "shirt", "at": [131, 242], "bind": { "base": "body", "chains": ["tailL", "tailR"], "fade": 70 } },
+    { "name": "tee sleeves", "at": [125, 247], "bind": "body" },
+    { "name": "shirt sleeves", "at": [115, 245], "bind": "body" },
+    { "name": "head", "at": [153, 78], "bind": "head" },
+    { "name": "fringe", "at": [151, 53], "bind": "head" }
+  ],
+
+  "skins": {
+    "bottom": {
+      "options": {
+        "jeans": { "show": ["jeans"], "waist": [[178, 394], [240, 397], [302, 394]] },
+        "skirt": { "show": ["skirt"], "waist": [[182, 384], [240, 387], [298, 384]], "with": ["skirtL", "skirtC", "skirtR"] }
+      }
+    },
+    "top": {
+      "options": {
+        "tee":   { "show": ["tee", "tee stripes", "tee sleeves"], "tuck": ["tee", "tee stripes"] },
+        "shirt": { "show": ["shirt", "shirt sleeves"], "tuck": ["shirt"], "with": ["tailL", "tailR"] }
+      }
+    }
+  },
+
+  "clips": {
+    "sway": {
+      "length": 3,
+      "tracks": {
+        "body.rot": { "wave": [[2.5, 1, 0]] },
+        "body.y": { "wave": [[3, 2, 0.2]] },
+        "head.rot": { "wave": [[4, 1, 0.9]] }
+      }
+    }
+  }
+}

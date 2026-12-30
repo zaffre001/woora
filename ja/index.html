@@ -1,0 +1,62 @@
+<!DOCTYPE html>
+<html lang="ja"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>woora: AIエージェントがリギングする2Dスケルタルアニメーション (Unity、Godot)</title>
+<meta name="description" content="無料のオープンソース(MIT)の2Dスケルタルアニメーション。AIエージェントが、レイヤーを分けたPSDやPNGのキャラクターをテキストファイル1つでリギングします。髪の物理、頭の向き、IK、衣装。Unity、Godot、ブラウザーで再生でき、OBSであなたの顔に合わせて動くVTuberモデルにもなります。">
+<link rel="canonical" href="https://zaffre001.github.io/woora/ja/">
+<link rel="alternate" hreflang="ja" href="https://zaffre001.github.io/woora/ja/"><link rel="alternate" hreflang="ko" href="https://zaffre001.github.io/woora/ko/"><link rel="alternate" hreflang="en" href="https://zaffre001.github.io/woora/"><link rel="alternate" hreflang="x-default" href="https://zaffre001.github.io/woora/">
+<meta property="og:type" content="website"><meta property="og:site_name" content="woora"><meta property="og:locale" content="ja_JP"><meta property="og:url" content="https://zaffre001.github.io/woora/ja/">
+<meta property="og:title" content="woora: AIエージェントがリギングする2Dスケルタルアニメーション">
+<meta property="og:description" content="AIエージェントが、レイヤーを分けたPSDやPNGのキャラクターをテキストファイル1つでリギングし、画像と数値で確かめます。無料のオープンソース、MIT。">
+<meta property="og:image" content="https://zaffre001.github.io/woora/img/woora.png"><meta property="og:image:width" content="1200"><meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
+<style>
+  :root { color-scheme: dark; /* Happy Hues palette 4 */ --bg: #16161a; --head: #fffffe; --fg: #94a1b2; --line: #72757e; --on: #7f5af0 } h1, h2, b, th { color: var(--head) }
+  * { box-sizing: border-box } body { margin: 0 auto; max-width: 720px; padding: 40px 20px 64px; background: var(--bg); color: var(--fg); font: 16px/1.8 system-ui, sans-serif; line-break: strict }
+  h1 { font-size: 30px; line-height: 1.3; margin: 0 0 12px } h2 { font-size: 20px; margin: 36px 0 8px } p { margin: 0 0 12px } ul, ol { margin: 0 0 12px; padding-left: 20px } li { margin: 6px 0 } a { color: var(--head); text-decoration: underline }
+  pre { margin: 0 0 12px; padding: 12px; overflow: auto; border: 1px solid var(--line); border-radius: 6px; font-size: 14px; white-space: pre-wrap } .row { display: flex; flex-wrap: wrap; gap: 16px; align-items: flex-end; margin: 24px 0 } img, video { max-width: 100%; height: auto }
+  .wide { overflow-x: auto; margin: 0 0 12px } table { border-collapse: collapse; width: 100%; min-width: 560px } th, td { border: 1px solid var(--line); padding: 6px 10px; text-align: left; vertical-align: top }
+  nav, footer { font-size: 14px } nav { margin: 0 0 24px } footer { margin: 48px 0 0; padding-top: 16px; border-top: 1px solid var(--line) }
+</style>
+<main>
+<nav><a href="../ko/" hreflang="ko" lang="ko">한국어</a> · <a href="../" hreflang="en" lang="en">English</a></nav>
+<h1>woora: AIエージェントがリギングする2Dスケルタルアニメーション</h1>
+<p>レイヤーを分けた2Dのキャラクター(PSDまたはPNG)を、Claude CodeやCodexなど、コマンドを実行できるエージェントに渡します。エージェントはテキストファイルを1つ書き、コマンドを実行して、結果を画像と数値で確かめます。できたキャラクターはUnity、Godot、ブラウザーで再生でき、配信であなたの顔に合わせて動くVTuberモデルにもなります。無料のオープンソース(MIT)です。</p>
+<p><a href="../demo/">ブラウザーで試す</a>、ウェブカメラで<a href="../demo/face.html">自分の顔に合わせて動かす</a>、<a href="https://github.com/zaffre001/woora">GitHubのwoora</a>。</p>
+<div class="row"><img src="../img/danmu-bones.png" width="300" height="300" alt="ボーンと髪のチェーンを重ねて描いたキャラクター"><img src="../img/walker.gif" width="200" height="260" alt="IKで脚を動かして、その場で歩くキャラクター"></div>
+
+<h2>ガイド</h2>
+<ul>
+  <li><a href="psd-vtuber.html"><b>PSDからVTuberモデルを作る</b></a>: 絵の準備からOBSでの配信まで</li>
+  <li><a href="see-through.html"><b>イラスト1枚をレイヤー分けする</b></a>: See-throughとComfyUIで、自分のPCで</li>
+  <li><a href="live2d-alternative.html"><b>Live2DなしでVTuberになる</b></a>: 4つの方法の比較</li>
+  <li><a href="spine-alternative.html"><b>Spineの無料代替</b></a>: Unityで使える2Dスケルタルアニメーション</li>
+</ul>
+
+<h2>指示するのはあなた、リギングするのはエージェント</h2>
+<p>wooraには、ビジュアルエディターの代わりに、キャラクターの上に印を描いて、変えたい内容を書くページがあります。エージェントがメモを読んでリグを直すと、ページが更新され、メモごとに返事が付きます。</p>
+<video src="../img/ask.mp4" width="1440" height="810" autoplay muted loop playsinline controls aria-label="キャラクターを止めて顔を丸で囲み、ここで笑顔にして、目はやさしく閉じて、と書く。エージェントがリグを直すとページが更新され、メモの下に返事が現れる"></video>
+<p>試すには、エージェントに「woora askを開いて」と言うか、<code>./woora ask hero/rig.json</code>を実行します。このページはあなたのコンピューターで動き、リグそのものは変更しません。</p>
+
+<h2>できること</h2>
+<ul>
+  <li><b>テキストファイル1つ。</b> ボーン、物理、衣装、クリップはすべて<code>rig.json</code>に入ります。頂点もウェイトも書きません。</li>
+  <li><b>髪と布の物理。</b> 根元から先端まで線を1本引くと、風と重力を受けるばねのチェーンになります。</li>
+  <li><b>1枚の絵から向きを変える頭。</b> 近くで見る顔には、角度ごとの形を指定できます。</li>
+  <li><b>IK、まばたき、口、衣装</b>、重ねて再生するクリップ、イベント、当たり判定の領域、取り付け位置。</li>
+  <li><b>どこでも同じコア。</b> 1つのC#のコアがコマンドラインで描画し、UnityとGodot、そしてWebAssemblyとしてブラウザーで再生します。</li>
+</ul>
+
+<h2>エージェントと使う</h2>
+<p>Claude Codeでは、プラグインをインストールします。</p>
+<pre><code>/plugin install woora --marketplace zaffre001/woora</code></pre>
+<p>ほかのエージェントでは、リポジトリをクローンして<code>AGENTS.md</code>を読ませてください。Linux、macOS、Windowsで、.NET SDK 8以降が必要です。</p>
+
+<h2>自分に合うか</h2>
+<p>リギングをエージェントに任せ、読めて差分を取れるリグがほしいなら合います。指示するのはあなたで、編集するのはエージェントです。手作業でアニメーションを作るエディターはありません。Live2Dのファイルは開けません。Spineのエクスポートはwooraのリグに変換できますが、どちらの形式にも書き出しません。</p>
+
+<h2>ドキュメント</h2>
+<ul>
+  <li><a href="https://github.com/zaffre001/woora/blob/main/docs/vtuber-model.ja.md">自分の絵から配信用モデルを作る</a>: VTuberモデルのガイド</li>
+  <li><a href="https://github.com/zaffre001/woora/blob/main/SPEC.ja.md">仕様</a>: ファイル形式、コマンド、API</li>
+  <li><a href="https://github.com/zaffre001/woora#readme" hreflang="en">README</a>(英語): 概要、要件、Unity・Godot・ウェブの設定</li>
+</ul>
+</main></html>

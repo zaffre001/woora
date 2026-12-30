@@ -1,0 +1,20 @@
+{
+  "wooraAtlas": 1,
+  "pages": [
+    { "image": "atlas_0.png", "size": [1024, 1024] }
+  ],
+  "images": {
+    "hair back.png": { "page": 0, "at": [184, 4], "size": [234, 205], "grid": [18, 16], "cells": "1ffe1fffefffffffffffffffffffffffffffffffffffffffffffffffffdfffe7fff87ff8" },
+    "arms.png": { "page": 0, "at": [276, 740], "size": [232, 179], "grid": [19, 15], "cells": "1e0f07c1f0f83e1f07c7e0fcf80f9f01f7c01ff803ff007fc007f800ff001fe003fc0078" },
+    "body.png": { "page": 0, "at": [4, 4], "size": [174, 452], "grid": [11, 26], "cells": "7fcff9ff3fe7fcff8fe3fe7fcff9ff3fe7fdffbff7fefbdf79ef3de7bcf79ef7dffbff7c" },
+    "jeans.png": { "page": 0, "at": [228, 468], "size": [168, 268], "grid": [13, 21], "cells": "7ff7ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff8" },
+    "skirt.png": { "page": 0, "at": [4, 760], "size": [266, 193], "grid": [19, 14], "cells": "0ffe01ffc07ffc0fff83fff87fff1ffff3fffe7fffdffffffffffffffffffeffff8" },
+    "tee.png": { "page": 0, "at": [228, 216], "size": [194, 248], "grid": [25, 32], "cells": "07f7f00ffffe07ffff07ffffc3ffffe1fffff0fffff87ffffc7fffff3fffff9fffffcfffffe7fffff3fffff9fffffcfffffe7fffff3fffff9fffffcfffffe7fffff7fffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffe7ffffc" },
+    "tee stripes.png": { "page": 0, "at": [4, 960], "size": [146, 59], "grid": [25, 11], "cells": "ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffe" },
+    "shirt.png": { "page": 0, "at": [4, 460], "size": [218, 293], "grid": [28, 37], "cells": "03f9f8007fffe00fffff00fffff00fffff00fffff01fffff81fffff81fffff81fffff81fffff81fffff81fffff81fffff81fffff81fffff83fffffc3fffffc3fffffc3fffffc3fffffc3fffffc3fffffc7fffffe7fffffe7fffffe7fffffe7fffffefffffffffffffffffffffffffffffffffffffffffffffffff3fffffc0ff9ff0" },
+    "tee sleeves.png": { "page": 0, "at": [680, 4], "size": [230, 118], "grid": [23, 12], "cells": "1f83f07f07f0fc07e3f80fe7f01fdfc03fff803fff007ffe00fff800fff001fbe003e" },
+    "shirt sleeves.png": { "page": 0, "at": [424, 4], "size": [250, 174], "grid": [20, 14], "cells": "1f0f81f0f83f0fc3e07c7e07e7e07e7e07e7c03efc03ffc03ff803ff801ff801ff801f" },
+    "head.png": { "page": 0, "at": [400, 468], "size": [174, 187], "grid": [16, 17], "cells": "3ffc7ffefffeffffffffffffffffffffffffffffffff7ffe7ffe3ff80fe003c003c0" },
+    "fringe.png": { "page": 0, "at": [680, 128], "size": [180, 114], "grid": [21, 13], "cells": "0fff00fffe1ffff9ffffeffffffffffffffffffffffffffffcf7fcc31fc000fc00038" }
+  }
+}

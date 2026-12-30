@@ -1,0 +1,37 @@
+# woora
+
+> Open-source (MIT) 2D skeletal animation for AI agents, Unity and Godot. An agent rigs a layered PSD or PNG character by writing one text file and running commands, and checks the result in images and numbers. The same C# core draws on the command line and plays in Unity, Godot and the browser. A rig can also follow a face and a voice as a VTuber model in OBS.
+
+Runs on Linux, macOS and Windows with the .NET SDK, 8 or newer, or with a prebuilt binary from a release. Unity or Godot is needed only to play rigs in a game. There is no visual editor: with `woora ask` a person plays the figure in the browser, draws on it and describes a change, and the agent reads that with `woora notes` and edits. Spine exports (`.json`, `.skel`) can be turned into rigs with `woora convert`, but nothing is exported to Spine. Live2D files cannot be opened or exported, but the PSD a Live2D model was made from can be used.
+
+Install in Claude Code with `/plugin install woora --marketplace zaffre001/woora`. With any other agent, run `git clone https://github.com/zaffre001/woora` and follow `skills/woora/SKILL.md`.
+
+## Use
+
+- [Rigging guide for agents](https://raw.githubusercontent.com/zaffre001/woora/main/skills/woora/SKILL.md): the steps from a PSD to a checked animation
+- [Streaming model guide for agents](https://raw.githubusercontent.com/zaffre001/woora/main/skills/woora/vtuber.md): from a PSD to a VTuber model that follows a face in OBS
+- [Streaming model guide for people](https://github.com/zaffre001/woora/blob/main/docs/vtuber-model.md): how to prepare the art, what to ask an agent and what to check
+- [Specification](https://raw.githubusercontent.com/zaffre001/woora/main/SPEC.md): file format, commands, C# API, Unity and Godot
+- [Guide and specification in one file](https://zaffre001.github.io/woora/llms-full.txt): the guides for agents and the specification, about 150 KB
+- [README](https://raw.githubusercontent.com/zaffre001/woora/main/README.md): overview, requirements and licences
+
+## Try
+
+- [Browser demo](https://zaffre001.github.io/woora/demo/): clips, outfits and controls of the claude example
+- [Face demo](https://zaffre001.github.io/woora/demo/face.html): the character follows your face through the webcam; the video never leaves the page
+- [Christmas jelly](https://zaffre001.github.io/woora/demo/jelly/): a game with jelly emoji rigged automatically from SVG files, with a new daily puzzle and shareable replays
+- [Source code](https://github.com/zaffre001/woora): the repository
+
+## Examples
+
+- [claude](https://raw.githubusercontent.com/zaffre001/woora/main/examples/claude/rig.json): a full figure from one picture, with one clip for each big feature
+- [bear](https://raw.githubusercontent.com/zaffre001/woora/main/examples/bear/rig.json): helper joints for elbows, muscles and a soft belly
+- [walker](https://raw.githubusercontent.com/zaffre001/woora/main/examples/walker/rig.json): walking with IK
+- [danmu](https://raw.githubusercontent.com/zaffre001/woora/main/danmu/rig.json): hair physics, head turns, blinking and outfits
+- [robot](https://raw.githubusercontent.com/zaffre001/woora/main/examples/robot/rig.json): clips on lanes, events, drawing order, hit areas, attachment points, outfits with their own bones, stretching arms and shapes
+
+## Optional
+
+- [Guide for changing woora itself](https://raw.githubusercontent.com/zaffre001/woora/main/AGENTS.md)
+- [Specification in Korean](https://raw.githubusercontent.com/zaffre001/woora/main/SPEC.ko.md)
+- [Specification in Japanese](https://raw.githubusercontent.com/zaffre001/woora/main/SPEC.ja.md)
